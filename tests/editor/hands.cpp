@@ -125,14 +125,18 @@ void Hands::build() {
     tell_pointer();
 }
 
-// A window never scrolls beyond the end of what it shows.
-void Hands::stop_at_the_end() {
+float Hands::scroll_end() const {
     for (bamboo::NodeId id = 0; id < static_cast<bamboo::NodeId>(m_frame.node_count()); ++id) {
         if (m_frame.node(id).scroll_key != "test/scroll") continue;
-        const float height = m_frame.node(m_frame.node(id).children.front()).style.height.value;
-        float& top = ui.scroll["test/scroll"];
-        top = std::clamp(top, 0.0f, std::max(height - m_area.h, 0.0f));
+        return std::max(m_frame.node(m_frame.node(id).children.front()).style.height.value - m_area.h, 0.0f);
     }
+    return 0;
+}
+
+// A window never scrolls beyond the end of what it shows.
+void Hands::stop_at_the_end() {
+    float& top = ui.scroll["test/scroll"];
+    top = std::clamp(top, 0.0f, scroll_end());
 }
 
 void Hands::lay_out(bamboo::Rect area) {

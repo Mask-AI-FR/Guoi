@@ -1,7 +1,7 @@
 // A monkey at the keyboard: random keys, clicks, commands and changes from
 // outside. The seed makes every run the same. It finds what nobody thought of.
+#include "editor/eyes.hpp"
 #include "editor/hands.hpp"
-#include "editor/screen.hpp"
 #include "platform/tasks.hpp"
 #include "text/encoding.hpp"
 
@@ -9,9 +9,7 @@
 
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <cstdlib>
-#include <optional>
 #include <random>
 #include <string>
 #include <string_view>
@@ -21,6 +19,7 @@
 namespace {
 
 using guoi::editor::Cursor;
+using guoi::test::Eyes;
 using guoi::test::Hands;
 using guoi::text::Change;
 using guoi::text::Position;
@@ -73,53 +72,6 @@ private:
 
 // A byte that is not the first one of its letter.
 bool goes_on(char byte) { return (static_cast<unsigned char>(byte) & 0xC0) == 0x80; }
-
-// Whoever types looks at the caret. While it is well inside the window, neither
-// a letter nor a step along the line is a reason to move the text.
-class Eyes {
-public:
-    Eyes(Hands& hands, const guoi::editor::Options& options)
-        : m_hands(hands), m_sizes(guoi::editor::sizes_for(options.font_size, hands.document.text().line_count())), m_before(look(options)) {}
-
-    // Empty when the text stayed where it was.
-    [[nodiscard]] std::string trouble() {
-        if (!m_before || m_hands.view.caret().line != m_before->place.line) return "";
-        const std::optional<int> before = cells(m_before->text, m_before->place);
-        const std::optional<int> after = cells(m_hands.document.text(), m_hands.view.caret());
-        const std::optional<bamboo::Rect> now = m_hands.caret_box();
-        if (now && std::abs(now->y - m_before->box.y) > 0.5f) return "the text jumped up or down";
-        if (!before || !after) return "";
-        const float x = m_before->box.x + static_cast<float>(*after - *before) * m_sizes.cell;
-        if (x < m_sizes.text + 4 * m_sizes.cell || x > m_hands.area().w - 6 * m_sizes.cell) return "";
-        if (!now) return "the caret went out of sight";
-        return std::abs(now->x - x) > 1.5f ? "the text jumped sideways, the caret is at " + std::to_string(now->x) + " instead of " + std::to_string(x) : "";
-    }
-
-private:
-    struct Seen {
-        Text text;
-        Position place;
-        bamboo::Rect box;
-    };
-    [[nodiscard]] std::optional<Seen> look(const guoi::editor::Options& options) {
-        const std::vector<Cursor>& cursors = m_hands.document.cursors();
-        const std::optional<bamboo::Rect> box = m_hands.caret_box();
-        if (options.wrap || cursors.size() != 1 || !cursors.front().empty() || !box) return std::nullopt;
-        if (box->y < 2 * m_sizes.row || box->y > m_hands.area().h - 3 * m_sizes.row) return std::nullopt;
-        return Seen{m_hands.document.text(), m_hands.view.caret(), *box};
-    }
-    // Only where a letter is a cell. The one behind the caret counts too: it may
-    // be a sign that joins the letter before it.
-    [[nodiscard]] static std::optional<int> cells(const Text& text, Position place) {
-        const std::string line = text.line(place.line).substr(0, static_cast<std::size_t>(place.column) + 1);
-        const bool plain = std::all_of(line.begin(), line.end(), [](char letter) { return letter >= ' ' && letter <= '~'; });
-        return plain ? std::optional(place.column) : std::nullopt;
-    }
-
-    Hands& m_hands;
-    guoi::editor::Sizes m_sizes;
-    std::optional<Seen> m_before;
-};
 
 class Monkey {
 public:

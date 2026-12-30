@@ -108,6 +108,7 @@ public:
     // another one without that: a person would not see it before the next key.
     [[nodiscard]] bool changed_silently() const { return m_silently; }
     [[nodiscard]] float scrolled() { return ui.scroll_offset("test/scroll"); }
+    [[nodiscard]] float scroll_end() const; // as far as the wheel goes
     [[nodiscard]] std::pair<float, float> pixel(At at);
     // Everything written on the screen, row after row, and the boxes behind it.
     [[nodiscard]] std::vector<std::string> written() const;
