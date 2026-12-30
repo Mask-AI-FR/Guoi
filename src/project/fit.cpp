@@ -10,15 +10,15 @@ namespace guoi::project {
 
 namespace {
 
-constexpr int kNext = 200;      // right after the letter before it
-constexpr int kPart = 180;      // first of the name, or of a folder in the path
-constexpr int kWord = 160;      // after "-", "_", "." or a space
-constexpr int kCapital = 140;   // "T" in "FooterTest"
-constexpr int kDigit = 120;     // "2" in "file2"
-constexpr int kGap = 2;         // for each letter between two finds
-constexpr int kEdge = 1;        // for each letter before the first and after the last
+constexpr int kNext = Fit::kMostForLetter; // right after the letter before it
+constexpr int kPart = 180;                 // first of the name, or of a folder in the path
+constexpr int kWord = 160;                 // after "-", "_", "." or a space
+constexpr int kCapital = 140;              // "T" in "FooterTest"
+constexpr int kDigit = 120;                // "2" in "file2"
+constexpr int kGap = 2;                    // for each letter between two finds
+constexpr int kEdge = 1;                   // for each letter before the first and after the last
 constexpr std::size_t kMostLetters = 1500; // of a text; longer paths are cut
-constexpr std::size_t kMostWanted = 100;
+constexpr std::size_t kMostWanted = 1000;  // enough for a whole path that is pasted
 
 bool is_small(char32_t c) { return c >= 'a' && c <= 'z'; }
 bool is_capital(char32_t c) { return (c >= 'A' && c <= 'Z') || (c >= 0xC0 && c <= 0xDE && c != 0xD7); }

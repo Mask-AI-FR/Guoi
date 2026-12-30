@@ -5,7 +5,9 @@
 #include "project/files_state.hpp"
 #include "project/listing.hpp"
 
+#include <string_view>
 #include <utility>
+#include <vector>
 
 namespace guoi::project {
 
@@ -82,6 +84,12 @@ void FilesView::State::choose(const std::string& path, bool with_keyboard) {
     platform::repaint();
 }
 
+// A name that is being typed is still taken, but this row stays the chosen one.
+void FilesView::State::point_at(const std::string& path) {
+    if (naming) naming->went_on = true;
+    choose(path, false);
+}
+
 void FilesView::State::open(const Entry& entry) {
     if (entry.folder) tree.set_open(entry.path, !tree.is_open(entry.path));
     else if (hooks.open) hooks.open(entry.path);
@@ -90,6 +98,13 @@ void FilesView::State::open(const Entry& entry) {
 
 void FilesView::State::take_keyboard() {
     if (ui) ui->request_focus(key);
+}
+
+// Something outside the tree has it: a text, a menu, a list.
+bool FilesView::State::keyboard_elsewhere() const {
+    if (!ui) return false;
+    const std::string_view field = ui->focused_edit_key(), surface = ui->focused_surface_key();
+    return (!field.empty() && field != field_key()) || (!surface.empty() && surface != key);
 }
 
 void FilesView::State::come_in() {
@@ -106,7 +121,9 @@ void FilesView::State::come_in() {
 
 void FilesView::State::renamed(const std::string& from, const std::string& to) {
     tree.moved(from, to);
-    for (std::string* path : {&chosen, &open_file}) {
+    std::vector<std::string*> places = {&chosen, &open_file};
+    if (naming) places.insert(places.end(), {&naming->folder, &naming->from});
+    for (std::string* path : places) {
         if (is_inside(*path, from)) *path = to + path->substr(from.size());
     }
     if (hooks.moved) hooks.moved(from, to);

@@ -22,6 +22,8 @@ struct FilesDesk {
     std::unique_ptr<project::Index> index;
     std::unique_ptr<project::FilesView> files;
     std::unique_ptr<Stage> stage;
+    bool with_text = false; // under the tree, where a window has its code
+    std::string text;
 
     // The files have to be there first.
     void open() {
@@ -39,10 +41,21 @@ struct FilesDesk {
         files = std::make_unique<project::FilesView>(*index, hooks);
         stage = std::make_unique<Stage>([this](bamboo::Ui& ui) {
             bamboo::Element side = bamboo::div().flex_col().w(bamboo::px(250)).h(bamboo::px(500)).child(files->build(ui));
-            return bamboo::div().flex_col().size_full().bg(look::tokens().frame).child(std::move(side)).child(look::overlays(ui));
+            bamboo::Element page = bamboo::div().flex_col().size_full().bg(look::tokens().frame).child(std::move(side));
+            if (with_text) page.child(text_field(ui));
+            return page.child(look::overlays(ui));
         });
     }
     ~FilesDesk() { ::unsetenv("XDG_DATA_HOME"); }
+
+    [[nodiscard]] bamboo::Element text_field(bamboo::Ui& ui) {
+        look::Field field;
+        field.key = "text";
+        field.value = text;
+        field.hint = "Some text";
+        field.change = [this](const std::string& now) { text = now; };
+        return look::field(ui, field);
+    }
 
     void note(const std::string& words) {
         std::string short_words = words;
@@ -56,6 +69,13 @@ struct FilesDesk {
     }
     [[nodiscard]] bool loses(const std::string& words) const {
         return soon([&] { return stage->draw_when_asked(), !stage->shows(words); });
+    }
+    // Until the disk has nothing to do any more. For what must not happen.
+    void finish() const {
+        for (int i = 0; i < 3; ++i) {
+            platform::settle();
+            stage->draw();
+        }
     }
 };
 

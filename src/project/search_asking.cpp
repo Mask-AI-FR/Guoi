@@ -74,7 +74,7 @@ void SearchView::State::ask_again() {
 }
 
 void SearchView::State::go_through(std::shared_ptr<const std::vector<std::string>> files) {
-    SearchRun::Job job{question.wanted, index.root(), std::move(files), unsaved_texts(), OnlyIn(question.only_in), own_files};
+    SearchRun::Job job{question.wanted, index.root(), std::move(files), unsaved_texts(), OnlyIn(question.only_in, index.root()), own_files};
     run = SearchRun::start(std::move(job), [weak = weak_from_this()](SearchRun::News news) {
         if (const auto state = weak.lock()) state->take_in(std::move(news));
     });

@@ -59,19 +59,26 @@ std::string FilesView::State::folder_for_new() {
 void FilesView::State::name_new(Naming::What what, const std::string& folder) {
     if (folder != index.root()) tree.set_open(folder, true);
     tree.open_above(folder);
-    naming = Naming{};
-    naming->what = what;
-    naming->folder = folder;
-    platform::repaint();
+    open_field(what, folder);
 }
 
 void FilesView::State::name_again(const std::string& path) {
     if (path == index.root()) return;
-    naming = Naming{};
-    naming->what = Naming::What::new_name;
-    naming->folder = parent_of(path);
+    open_field(Naming::What::new_name, parent_of(path));
     naming->from = path;
     naming->typed = name_of(path);
+}
+
+// What was typed in a field that is still open is taken first, as by a click
+// elsewhere.
+void FilesView::State::open_field(Naming::What what, const std::string& folder) {
+    if (naming) {
+        naming->went_on = true;
+        accept_name();
+    }
+    naming = std::make_shared<Naming>();
+    naming->what = what;
+    naming->folder = folder;
     platform::repaint();
 }
 
@@ -90,6 +97,8 @@ std::optional<FilesView::State::FieldPlace> FilesView::State::field_place() {
     return FieldPlace{place, place < rows.size() && rows[place].note == Tree::Row::Note::empty};
 }
 
+bool FilesView::State::at_the_field() const { return ui && ui->focused_edit_key() == field_key(); }
+
 // Runs at each drawing. Gives a new field the keyboard, and takes the name when
 // somebody goes on somewhere else, as a file manager does.
 void FilesView::State::watch_field() {
@@ -101,12 +110,11 @@ void FilesView::State::watch_field() {
         look::fill_field(*ui, field_key(), naming->typed, 0, stem_of(naming->typed, folder));
         return;
     }
-    const bool has_keyboard = ui->focused_edit_key() == field_key();
-    if (has_keyboard) naming->had_keyboard = true;
-    if (has_keyboard || naming->busy || !naming->had_keyboard) return;
-    platform::on_window([weak = weak_from_this()] {
+    if (at_the_field()) naming->had_keyboard = true;
+    if (at_the_field() || naming->busy || !naming->had_keyboard) return;
+    platform::on_window([weak = weak_from_this(), left = naming] {
         const auto state = weak.lock();
-        if (state && state->naming && state->ui->focused_edit_key() != state->field_key()) state->accept_name(true);
+        if (state && state->naming == left && !state->at_the_field()) state->accept_name();
     });
 }
 
@@ -126,10 +134,13 @@ Element FilesView::State::field_row() {
         if (const auto state = weak.lock()) state->typed(text);
     };
     field.enter = [weak] {
-        if (const auto state = weak.lock()) state->accept_name(false);
+        if (const auto state = weak.lock()) state->accept_name();
     };
     field.escape = [weak] {
-        if (const auto state = weak.lock()) state->drop_name();
+        const auto state = weak.lock();
+        if (!state) return;
+        state->close_field();
+        state->take_keyboard(); // Escape took it from the field already
     };
     Element out = div().flex_row().items_center().h(px(look::kRow)).gap(6).shrink(0);
     out.pl((folder ? 23.0f : 9.0f) + step_in(depth));
@@ -164,14 +175,15 @@ void FilesView::State::typed(const std::string& text) {
     platform::repaint();
 }
 
-void FilesView::State::accept_name(bool keyboard_left) {
+void FilesView::State::accept_name() {
     if (!naming || naming->busy) return;
     std::string name = trimmed(naming->typed);
     const bool same = naming->what == Naming::What::new_name && name == name_of(naming->from);
     const bool folder = makes_folder(*naming, name);
     if (folder && name.size() > 1 && name.ends_with('/')) name.pop_back();
     const std::string trouble = trouble_with(name);
-    if (same || (keyboard_left && !trouble.empty())) return drop_name();
+    // Whoever went on elsewhere does not look at what is wrong with it.
+    if (same || (!trouble.empty() && !at_the_field())) return close_field();
     if (!trouble.empty()) {
         naming->trouble = trouble;
         return platform::repaint();
@@ -180,39 +192,38 @@ void FilesView::State::accept_name(bool keyboard_left) {
     if (folder) naming->what = Naming::What::folder;
     const std::string path = path_in(naming->folder, name);
     platform::in_background([now = *naming, path, folder] { return carry_out(now, path, folder); },
-                            [weak = weak_from_this(), path, keyboard_left](const platform::Result<platform::Done>& result) {
-                                if (const auto state = weak.lock()) state->finish_name(path, result, keyboard_left);
+                            [weak = weak_from_this(), done = naming, path](const platform::Result<platform::Done>& result) {
+                                if (const auto state = weak.lock()) state->finish_name(done, path, result);
                             });
 }
 
-void FilesView::State::finish_name(const std::string& path, const platform::Result<platform::Done>& result, bool keyboard_left) {
-    if (!naming) return;
-    if (!result) {
-        // The field is no longer looked at when the keyboard went elsewhere.
-        if (keyboard_left) {
-            look::say(result.reason(), true);
-            return drop_name();
-        }
-        naming->busy = false;
-        naming->trouble = result.reason();
+void FilesView::State::finish_name(const std::shared_ptr<Naming>& done, const std::string& path, const platform::Result<platform::Done>& result) {
+    const bool still_open = naming == done; // the disk may be slow, and the next field open by now
+    if (!result && still_open && at_the_field()) {
+        done->busy = false;
+        done->trouble = result.reason();
         return platform::repaint();
     }
-    const Naming done = *std::exchange(naming, std::nullopt);
-    if (done.what == Naming::What::new_name) {
-        renamed(done.from, path);
+    if (still_open) close_field();
+    if (!result) return look::say(result.reason(), true); // nobody looks at the field any more
+    if (done->what == Naming::What::new_name) {
+        renamed(done->from, path);
     } else {
-        index.touched(steps_to(path, done.folder));
+        index.touched(steps_to(path, done->folder));
         tree.open_above(path);
     }
+    if (!still_open || done->went_on) return;
     choose(path, false);
     to_reveal = path;
-    if (!keyboard_left) take_keyboard();
-    if (done.what == Naming::What::file && hooks.open) hooks.open(path);
+    // Whoever clicked into a text while the name was typed goes on with that one:
+    // letters must not end up in a file that came in front of it.
+    if (done->what == Naming::What::file && hooks.open && !keyboard_elsewhere()) hooks.open(path);
 }
 
-void FilesView::State::drop_name() {
+// The tree gets the keyboard from the field, but never from anything else.
+void FilesView::State::close_field() {
+    if (at_the_field()) take_keyboard();
     naming.reset();
-    take_keyboard();
     platform::repaint();
 }
 

@@ -171,7 +171,9 @@ void SearchView::State::look_again(const std::vector<std::string>& files) {
 // everything is searched again: only that knows where in the list it belongs.
 void SearchView::State::look_for_new(const std::vector<std::string>& paths) {
     ++looks;
-    const auto newcomers = std::make_shared<const Newcomers>(with_texts(paths, own_files, hooks), answer.question.wanted, OnlyIn(answer.question.only_in), index.root());
+    const Question& asked = answer.question;
+    const auto newcomers = std::make_shared<const Newcomers>(with_texts(paths, own_files, hooks), asked.wanted,
+                                                             OnlyIn(asked.only_in, index.root()), index.root());
     index.list_files([weak = weak_from_this(), mine = turn, newcomers, paths](std::shared_ptr<const std::vector<std::string>> all) {
         platform::in_background([newcomers, all] { return newcomers->one_belongs(*all); },
                                 [weak, mine, paths](bool belongs) {

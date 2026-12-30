@@ -54,7 +54,8 @@ public:
     };
     // The best files for a few typed letters, best first. Answers on the window
     // thread, and a second time when not every folder was read yet. Only the
-    // newest question gets an answer. No letters: the files opened last.
+    // newest question gets an answer. No letters: the files opened last. A path
+    // may also be the full one.
     void find(const std::string& typed, int most, std::function<void(std::vector<Found>)> answer);
     // All files. Slow in a big project: helper threads only.
     [[nodiscard]] std::shared_ptr<const std::vector<std::string>> files() const;

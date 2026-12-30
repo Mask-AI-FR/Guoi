@@ -263,6 +263,11 @@ stopped (`MERGE_HEAD` and the like). Without it, every changed file is copied.
 
 * Helper threads read every folder once and keep the names of all files, except
   the ones Git ignores. Finding a file and searching text both use that list.
+* Every letter somebody types asks about all files again. A quick look at each
+  name says how many points it could get at most, and only files that could
+  still be among the best are compared letter by letter (`src/project/rank.cpp`).
+* Finding a file and "Only in" take a path as it was copied: in full, or with
+  `./` or `~/` in front (`pasted_path()`).
 * What Git ignores comes from `.gitignore`, `.git/info/exclude` and the person's
   own list (`core.excludesFile`), read without starting Git for each file; a
   test compares the answers with `git check-ignore`. Where no `.gitignore` says

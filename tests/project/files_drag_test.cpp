@@ -63,6 +63,26 @@ TEST_CASE("a closed folder opens when a dragged file rests on it") {
     CHECK(test::fs::exists(desk.bakery.path / "shop/bread/readme.md"));
 }
 
+TEST_CASE("the folder under a dragged file opens, also while a new name is typed above it") {
+    Desk desk;
+    desk.bakery.write("api/client.ts");
+    desk.bakery.write("shop/bread.txt");
+    desk.bakery.write("web/cart.js");
+    desk.bakery.write("readme.md");
+    desk.open();
+    if (!desk.stage->works()) return;
+    REQUIRE(desk.sees("readme.md"));
+    desk.files->new_file(); // its field pushes all of them down
+    desk.stage->draw();
+    REQUIRE(desk.stage->pick_up("readme.md"));
+    REQUIRE(desk.stage->carry_to("shop"));
+    desk.stage->wait(0.8f);
+    CHECK(desk.sees("bread.txt"));
+    CHECK_FALSE(desk.stage->shows("cart.js"));
+    desk.stage->let_go();
+    CHECK(desk.sees("readme.md is in shop now"));
+}
+
 TEST_CASE("the list rolls on while a file is dragged to its end, and the folder that comes under the pointer gets it") {
     Desk desk;
     for (int i = 10; i < 60; ++i) test::fs::create_directory(desk.bakery.path / ("folder-" + std::to_string(i)));

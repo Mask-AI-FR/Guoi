@@ -45,12 +45,6 @@ constexpr std::size_t kMostWatches = 20'000;
 constexpr std::uint32_t kMoves = IN_CREATE | IN_DELETE | IN_MOVED_FROM | IN_MOVED_TO;
 constexpr std::uint32_t kEvents = kMoves | IN_CLOSE_WRITE | IN_MODIFY | IN_DELETE_SELF | IN_MOVE_SELF | IN_ONLYDIR | IN_EXCL_UNLINK;
 
-std::size_t most_watches() {
-    const auto bytes = platform::read_file("/proc/sys/fs/inotify/max_user_watches", 100);
-    const long allowed = bytes ? std::strtol(bytes->c_str(), nullptr, 10) : 8192;
-    return std::clamp<std::size_t>(static_cast<std::size_t>(std::max(allowed, 0L)) / 2, 64, kMostWatches);
-}
-
 // What other computers do on a shared disk never reaches this one.
 bool on_other_computer(const std::string& folder) {
     struct statfs info {};
@@ -72,14 +66,17 @@ struct Watcher::State {
     std::function<void(News)> tell;
     int events = ::inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
     int wake = ::eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
-    const std::size_t most = most_watches();
+    std::size_t most = 0;
     std::atomic<bool> stop = false;
     std::atomic<bool> all = true;
 
-    std::mutex mutex; // for the three below
+    struct Watch {
+        int number = 0;
+        Need need = Need::nice;
+    };
+    std::mutex mutex; // for the two below
     std::unordered_map<int, std::string> folder_of;
-    std::map<std::string, int> watch_of; // ordered, so that what is below a folder is together
-    std::vector<std::string> spare;      // watched only because it is nice
+    std::map<std::string, Watch> watch_of; // ordered, so that what is below a folder is together
 
     // Only for the watcher's thread.
     std::set<std::string> moved, written, growing;
@@ -95,7 +92,7 @@ struct Watcher::State {
     }
 
     // Says no when the system has no room for more, or no such folder.
-    bool add(const std::string& folder);
+    bool add(const std::string& folder, Need need);
     void remove(const std::string& folder);
     bool give_one_up();
 
@@ -108,7 +105,7 @@ struct Watcher::State {
     void tell_news();
 };
 
-bool Watcher::State::add(const std::string& folder) {
+bool Watcher::State::add(const std::string& folder, Need need) {
     const int watch = ::inotify_add_watch(events, folder.c_str(), kEvents);
     if (watch < 0) {
         if (errno == ENOSPC || errno == ENOMEM) all = false;
@@ -117,28 +114,26 @@ bool Watcher::State::add(const std::string& folder) {
     // The same folder under a new name keeps its number.
     if (const auto known = folder_of.find(watch); known != folder_of.end() && known->second != folder) watch_of.erase(known->second);
     folder_of[watch] = folder;
-    watch_of[folder] = watch;
+    watch_of[folder] = {watch, need};
     return true;
 }
 
 void Watcher::State::remove(const std::string& folder) {
     const auto found = watch_of.find(folder);
     if (found == watch_of.end()) return;
-    ::inotify_rm_watch(events, found->second);
-    folder_of.erase(found->second);
+    ::inotify_rm_watch(events, found->second.number);
+    folder_of.erase(found->second.number);
     watch_of.erase(found);
 }
 
+// One that nobody looks at; from the end, because the folder where Git says that
+// something was committed comes first. Says no when there is none.
 bool Watcher::State::give_one_up() {
-    while (!spare.empty()) {
-        const std::string folder = std::move(spare.back());
-        spare.pop_back();
-        if (!watch_of.contains(folder)) continue;
-        remove(folder);
-        all = false;
-        return true;
-    }
-    return false;
+    const auto spare = std::find_if(watch_of.rbegin(), watch_of.rend(), [](const auto& one) { return one.second.need == Need::nice; });
+    if (spare == watch_of.rend()) return false;
+    remove(std::string(spare->first));
+    all = false;
+    return true;
 }
 
 std::optional<milliseconds> Watcher::State::wait_time() const {
@@ -227,8 +222,15 @@ void Watcher::State::tell_news() {
     tell(std::move(news));
 }
 
-Watcher::Watcher(std::function<void(News)> tell) : m_state(std::make_unique<State>()) {
+std::size_t Watcher::fair_share() {
+    const auto bytes = platform::read_file("/proc/sys/fs/inotify/max_user_watches", 100);
+    const long allowed = bytes ? std::strtol(bytes->c_str(), nullptr, 10) : 8192;
+    return std::clamp<std::size_t>(static_cast<std::size_t>(std::max(allowed, 0L)) / 2, 64, kMostWatches);
+}
+
+Watcher::Watcher(std::function<void(News)> tell, std::size_t most) : m_state(std::make_unique<State>()) {
     m_state->tell = std::move(tell);
+    m_state->most = most;
     // Fails open: when the system allows no watching at all, sees_all() says so.
     if (m_state->events < 0 || m_state->wake < 0) m_state->all = false;
     else m_state->thread = std::thread([state = m_state.get()] { state->run(); });
@@ -244,14 +246,14 @@ Watcher::~Watcher() {
 bool Watcher::watch(const std::string& folder, Need need) {
     if (on_other_computer(folder)) m_state->all = false;
     const std::lock_guard lock(m_state->mutex);
-    if (m_state->watch_of.contains(folder)) return true;
-    const bool room = m_state->watch_of.size() < m_state->most || (need == Need::must && m_state->give_one_up());
-    if (room && m_state->add(folder)) {
-        if (need == Need::nice) m_state->spare.push_back(folder);
+    if (const auto known = m_state->watch_of.find(folder); known != m_state->watch_of.end()) {
+        if (need == Need::must) known->second.need = need; // it came on the screen since
         return true;
     }
+    const bool room = m_state->watch_of.size() < m_state->most || (need == Need::must && m_state->give_one_up());
+    if (room && m_state->add(folder, need)) return true;
     if (!room) m_state->all = false;
-    return need == Need::must && m_state->give_one_up() && m_state->add(folder);
+    return need == Need::must && m_state->give_one_up() && m_state->add(folder, need);
 }
 
 void Watcher::forget(const std::string& folder) {

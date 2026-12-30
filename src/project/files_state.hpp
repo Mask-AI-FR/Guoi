@@ -27,6 +27,7 @@ struct Naming {
     std::string trouble; // shown under the field
     bool placed = false;       // the field is on screen
     bool had_keyboard = false; // when it no longer has it, somebody went on elsewhere
+    bool went_on = false;      // with another row or field of the tree, which counts from then on
     bool busy = false;         // the disk is at work
 };
 
@@ -51,12 +52,15 @@ struct FilesView::State : std::enable_shared_from_this<FilesView::State> {
     [[nodiscard]] bamboo::Element empty_page();
     void follow_changes();
     void choose(const std::string& path, bool with_keyboard);
+    void point_at(const std::string& path); // with the mouse
     void open(const Entry& entry); // a click, or Enter
     void take_keyboard();
+    [[nodiscard]] bool keyboard_elsewhere() const;
     void come_in(); // the keyboard, from another part of the window
     void renamed(const std::string& from, const std::string& to);
 
     // files_rows.cpp
+    [[nodiscard]] std::optional<std::size_t> place_at(std::size_t number) const;
     [[nodiscard]] bamboo::Element row(std::size_t number);
     [[nodiscard]] bamboo::Element entry_row(const Tree::Row& row);
     [[nodiscard]] bamboo::Element note_row(const Tree::Row& row);
@@ -80,18 +84,20 @@ struct FilesView::State : std::enable_shared_from_this<FilesView::State> {
         std::size_t row = 0;
         bool instead = false;
     };
-    std::optional<Naming> naming;
+    std::shared_ptr<Naming> naming;     // shared: the disk may be busy with one when the next field opens
     std::optional<FieldPlace> field_at; // worked out once for each drawing
     void name_new(Naming::What what, const std::string& folder);
     void name_again(const std::string& path);
+    void open_field(Naming::What what, const std::string& folder);
     [[nodiscard]] std::optional<FieldPlace> field_place();
     [[nodiscard]] bamboo::Element field_row();
     [[nodiscard]] std::string field_key() const { return key + " name"; }
+    [[nodiscard]] bool at_the_field() const;
     void watch_field();
     void typed(const std::string& text);
-    void accept_name(bool keyboard_left);
-    void finish_name(const std::string& path, const platform::Result<platform::Done>& result, bool keyboard_left);
-    void drop_name();
+    void accept_name();
+    void finish_name(const std::shared_ptr<Naming>& done, const std::string& path, const platform::Result<platform::Done>& result);
+    void close_field();
     [[nodiscard]] std::string folder_for_new();
     [[nodiscard]] std::string trouble_with(const std::string& name);
 

@@ -57,11 +57,12 @@ char32_t fold(char32_t c) {
 bool comes_before(std::string_view a, std::string_view b) {
     Walk left{a}, right{b};
     while (true) {
-        const std::size_t left_start = left.at, right_start = right.at;
         const char32_t x = left.next(), y = right.next();
         if (is_digit(x) && is_digit(y)) {
-            left.at = left_start;
-            right.at = right_start;
+            // Back to the digit itself, which is one byte. Not to where the step
+            // began: a loose accent may stand before the digit.
+            --left.at;
+            --right.at;
             const std::string_view first = left.number(), second = right.number();
             if (first.size() != second.size()) return first.size() < second.size();
             if (first != second) return first < second;

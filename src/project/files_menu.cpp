@@ -123,6 +123,9 @@ std::string FilesView::State::row_after(const std::string& path) {
 }
 
 void FilesView::State::delete_now(const std::string& path) {
+    // Now and not when it is done: the disk may be slow, and somebody may write
+    // in a text again by then.
+    take_keyboard();
     const std::string next = row_after(path);
     platform::in_background([path] { return platform::move_to_trash(path); },
                             [weak = weak_from_this(), path, next](const platform::Result<platform::Done>& result) {
@@ -132,7 +135,6 @@ void FilesView::State::delete_now(const std::string& path) {
                                 state->index.touched({path});
                                 if (state->hooks.deleted) state->hooks.deleted(path);
                                 state->choose(next, state->by_keyboard);
-                                state->take_keyboard();
                             });
 }
 

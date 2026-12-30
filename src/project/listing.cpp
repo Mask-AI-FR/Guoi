@@ -1,5 +1,6 @@
 #include "project/listing.hpp"
 
+#include "platform/files.hpp"
 #include "project/order.hpp"
 
 #include <dirent.h>
@@ -64,6 +65,14 @@ std::string name_of(const std::string& path) { return path.substr(path.rfind('/'
 std::string path_in(const std::string& folder, const std::string& name) { return (folder == "/" ? folder : folder + "/") + name; }
 
 std::string from_root(const std::string& path, const std::string& root) { return path.substr(root == "/" ? 1 : root.size() + 1); }
+
+std::optional<std::string> pasted_path(std::string_view typed, const std::string& root) {
+    if (typed.starts_with("./")) return std::string(typed.substr(2));
+    std::string path(typed);
+    if (typed.starts_with("~/")) path = path_in(platform::home_folder().string(), path.substr(2));
+    if (!is_inside(path, root)) return std::nullopt;
+    return path == root ? std::string() : from_root(path, root);
+}
 
 std::string real_path(const std::string& path) {
     std::error_code error;

@@ -4,7 +4,9 @@
 #include "project/index.hpp"
 #include "project/rules.hpp"
 
+#include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace guoi::project {
@@ -25,6 +27,9 @@ struct Listing {
 [[nodiscard]] std::string path_in(const std::string& folder, const std::string& name);
 // "shop/orders.py" for a file of the project in `root`.
 [[nodiscard]] std::string from_root(const std::string& path, const std::string& root);
+// The same for a path a person copied somewhere else: "/work/shop/src/app.py",
+// "~/shop/src/app.py" or "./src/app.py". Nothing when it is none of these.
+[[nodiscard]] std::optional<std::string> pasted_path(std::string_view typed, const std::string& root);
 // Where a link leads, with all links on the way followed. Empty when nowhere.
 [[nodiscard]] std::string real_path(const std::string& path);
 // True for `folder` itself and everything below it.

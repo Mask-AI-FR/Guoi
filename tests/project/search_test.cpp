@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <fstream>
 #include <map>
 #include <memory>
 #include <string>
@@ -20,6 +21,7 @@ namespace {
 
 struct Answer {
     std::vector<FileHits> files;
+    std::vector<std::string> left_out;
     SearchRun::News last;
 
     // "shop/orders.py:1:4 shop/orders.py:3:0"
@@ -51,9 +53,10 @@ Answer search(const test::Project& project, const text::SearchFor& wanted, const
     Index index(project.path.string(), {});
     platform::settle();
     Answer out;
-    const auto run = SearchRun::start({wanted, index.root(), index.files(), std::move(open), OnlyIn(only_in)}, [&](SearchRun::News news) {
+    const auto run = SearchRun::start({wanted, index.root(), index.files(), std::move(open), OnlyIn(only_in, index.root())}, [&](SearchRun::News news) {
         for (FileHits& file : news.files) out.files.push_back(std::move(file));
         news.files.clear();
+        for (const std::string& path : news.left_out) out.left_out.push_back(path);
         CHECK_FALSE(out.last.over); // nothing comes after the end
         out.last = std::move(news);
     });
@@ -61,6 +64,15 @@ Answer search(const test::Project& project, const text::SearchFor& wanted, const
     CHECK(out.last.over);
     std::ranges::sort(out.files, {}, &FileHits::place);
     return out;
+}
+
+// By all of this program, since it began.
+std::size_t bytes_read() {
+    std::ifstream numbers("/proc/self/io");
+    std::string name; // "rchar:"
+    std::size_t bytes = 0;
+    numbers >> name >> bytes;
+    return bytes;
 }
 
 text::SearchFor pattern(const std::string& words) { return {.words = words, .match_case = true, .pattern = true}; }
@@ -114,7 +126,21 @@ TEST_CASE("a file over 10 MB is left out, and named when it holds text") {
     project.write("middle.csv", std::string(2 * 1024 * 1024, 'x') + "price");
     const Answer answer = search(project, {"price"});
     CHECK(answer.places() == "middle.csv:1:2097152");
-    CHECK(answer.last.left_out.empty() == false);
+    CHECK(answer.left_out == std::vector<std::string>{project.full("big.csv")});
+}
+
+TEST_CASE("a big picture is not read to its end, and big text in UTF-16 is found all the same") {
+    const test::Project project;
+    project.write("picture.png", std::string("\x89PNG\0", 5) + std::string(9 * 1024 * 1024, 'x') + "price");
+    // A sign of four bytes lies across the end of what is looked at first.
+    std::string wide = "\xFF\xFE";
+    for (int i = 0; i < 4094; ++i) wide += std::string("x\0", 2);
+    wide += "\x3E\xD8\x50\xDD"; // U+1F950
+    for (int i = 0; i < 40'000; ++i) wide += std::string("y\0", 2);
+    project.write("wide.txt", wide + std::string("p\0r\0i\0c\0e\0", 10));
+    const std::size_t before = bytes_read();
+    CHECK(search(project, {"price"}).places() == "wide.txt:1:44098");
+    CHECK(bytes_read() - before < 1024 * 1024);
 }
 
 TEST_CASE("a search with too many matches stops and says so") {

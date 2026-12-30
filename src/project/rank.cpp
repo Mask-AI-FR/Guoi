@@ -4,6 +4,9 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <functional>
+#include <limits>
+#include <queue>
 #include <string_view>
 #include <unordered_map>
 #include <unordered_set>
@@ -21,11 +24,14 @@ constexpr int kLessRecent = 4;
 // From here on (for each letter) the letters stand together, or start words.
 // Letters scattered over a name mean less than a folder of that name.
 constexpr int kGood = 110;
+// Nobody types more. A whole text may be pasted by mistake.
+constexpr std::size_t kMostWords = 30;
 
 struct Word {
     Fit fit;
     std::uint64_t letters = 0;
     std::size_t in_folder = 0; // how many letters the path of the current folder has, in order
+    int most = 0;              // points the current file can get for it
 };
 
 struct Hit {
@@ -54,7 +60,7 @@ std::string_view without_line(std::string_view typed) {
 std::vector<Word> words_of(std::string_view typed) {
     std::vector<Word> words;
     typed = without_line(typed);
-    while (!typed.empty()) {
+    while (!typed.empty() && words.size() < kMostWords) {
         const std::size_t space = std::min(typed.find(' '), typed.size());
         const std::string_view word = typed.substr(0, space);
         if (Fit fit(word); fit.count() > 0) words.push_back({std::move(fit), Catalog::letters_of(word), 0});
@@ -65,7 +71,8 @@ std::vector<Word> words_of(std::string_view typed) {
 
 class Ranking {
 public:
-    Ranking(const Catalog::Folders& folders, const Question& question) : m_folders(folders), m_words(words_of(question.typed)) {
+    Ranking(const Catalog::Folders& folders, const Question& question)
+        : m_folders(folders), m_words(words_of(question.typed)), m_most(static_cast<std::size_t>(question.most)) {
         for (const std::string& path : question.recent) m_recent.emplace(path, static_cast<int>(m_recent.size()));
     }
 
@@ -75,24 +82,17 @@ public:
         const Catalog::Folder& folder = *m_folders[folder_number];
         for (Word& word : m_words) word.in_folder = word.fit.reach(folder.path);
         for (std::uint32_t file = 0; file < folder.count(); ++file) {
-            int score = 0;
-            for (Word& word : m_words) {
-                const int one = score_of(word, folder, file);
-                if (one == Fit::kNone) {
-                    score = Fit::kNone;
-                    break;
-                }
-                score += one;
-            }
+            const int score = score_of_all(folder, file);
             if (score == Fit::kNone) continue;
             const auto length = static_cast<std::uint32_t>(folder.path.size() + folder.name(file).size());
             m_hits.push_back({score, length, folder_number, file});
+            raise_needed(score);
         }
     }
 
-    [[nodiscard]] std::vector<Index::Found> best(std::size_t most) {
+    [[nodiscard]] std::vector<Index::Found> best() {
         lift_recent();
-        const std::size_t count = std::min(most, m_hits.size());
+        const std::size_t count = std::min(m_most, m_hits.size());
         std::partial_sort(m_hits.begin(), m_hits.begin() + static_cast<std::ptrdiff_t>(count), m_hits.end(), better);
         std::vector<Index::Found> out;
         out.reserve(count);
@@ -101,7 +101,36 @@ public:
     }
 
 private:
-    [[nodiscard]] int score_of(Word& word, const Catalog::Folder& folder, std::uint32_t file) {
+    // What the file can get for all words at best, by a quick look at its name.
+    // kNone when a letter is missing.
+    [[nodiscard]] int most_of_all(const Catalog::Folder& folder, std::uint32_t file) {
+        const std::uint64_t letters = folder.letters[file];
+        int most = 0;
+        for (Word& word : m_words) {
+            if (((letters | folder.path_letters) & word.letters) != word.letters) return Fit::kNone;
+            const int step = static_cast<int>(word.fit.whole(folder.name(file))) + ((letters & word.letters) == word.letters ? 1 : 0);
+            word.most = step * kStep + Fit::kMostForLetter * word.fit.count();
+            most += word.most;
+        }
+        return most;
+    }
+
+    // kNone when a word is not there, or when the file cannot be one of the best.
+    [[nodiscard]] int score_of_all(const Catalog::Folder& folder, std::uint32_t file) {
+        int possible = most_of_all(folder, file);
+        if (possible == Fit::kNone || possible < m_needed) return Fit::kNone;
+        int score = 0;
+        for (Word& word : m_words) {
+            possible -= word.most; // what the words after this one can add
+            const int one = score_of(word, folder, file, m_needed - score - possible);
+            if (one == Fit::kNone) return Fit::kNone;
+            score += one;
+        }
+        return score;
+    }
+
+    // Less than `needed` is as good as nothing.
+    [[nodiscard]] int score_of(Word& word, const Catalog::Folder& folder, std::uint32_t file, int needed) {
         const std::uint64_t letters = folder.letters[file];
         const std::string_view name = folder.name(file);
         const auto wanted = static_cast<std::size_t>(word.fit.count());
@@ -109,18 +138,30 @@ private:
             const int step = static_cast<int>(word.fit.whole(name)) + 1;
             const int score = word.fit.score(name);
             if (step > 1) return step * kStep + score;
-            return score >= kGood * word.fit.count() ? kStep + score : std::max(score, in_path(word, folder, file));
+            return score >= kGood * word.fit.count() ? kStep + score : std::max(score, in_path(word, folder, file, needed));
         }
-        if (((letters | folder.path_letters) & word.letters) != word.letters) return Fit::kNone;
-        return word.fit.reach(name, word.in_folder) == wanted ? in_path(word, folder, file) : Fit::kNone;
+        return in_path(word, folder, file, needed);
     }
 
-    [[nodiscard]] int in_path(Word& word, const Catalog::Folder& folder, std::uint32_t file) {
+    // Looking at whole paths takes most of the time. With enough good names, a
+    // file that only its folders would bring in cannot win any more.
+    [[nodiscard]] int in_path(Word& word, const Catalog::Folder& folder, std::uint32_t file, int needed) {
+        const std::string_view name = folder.name(file);
+        const int steps = static_cast<int>(word.fit.whole(name)) * kStep;
+        if (steps + Fit::kMostForLetter * word.fit.count() < needed) return Fit::kNone;
+        if (word.fit.reach(name, word.in_folder) < static_cast<std::size_t>(word.fit.count())) return Fit::kNone;
         m_path = folder.path;
-        m_path += folder.name(file);
+        m_path += name;
         const int score = word.fit.score(m_path);
-        const int step = score == Fit::kNone ? 0 : static_cast<int>(word.fit.whole(folder.name(file)));
-        return step * kStep + score;
+        return score == Fit::kNone ? Fit::kNone : steps + score;
+    }
+
+    // The file opened last may still go up by kRecent, so it needs less.
+    void raise_needed(int score) {
+        if (m_best.size() == m_most && score <= m_best.top()) return;
+        m_best.push(score);
+        if (m_best.size() > m_most) m_best.pop();
+        if (m_best.size() == m_most) m_needed = m_best.top() - kRecent;
     }
 
     void lift_recent() {
@@ -162,8 +203,11 @@ private:
 
     const Catalog::Folders& m_folders;
     std::vector<Word> m_words;
+    const std::size_t m_most;
     std::unordered_map<std::string, int> m_recent; // 0 for the last one
     std::vector<Hit> m_hits;
+    std::priority_queue<int, std::vector<int>, std::greater<>> m_best; // the scores of the best so far
+    int m_needed = std::numeric_limits<int>::min() / 2;                // to be one of them
     std::string m_path;
 };
 
@@ -204,13 +248,14 @@ std::vector<Index::Found> first_files(const Catalog::Folders& folders, const Que
 } // namespace
 
 std::vector<Index::Found> best_files(const Catalog::Folders& folders, const Question& question, const std::function<bool()>& given_up) {
+    if (question.most <= 0) return {};
     Ranking ranking(folders, question);
     if (ranking.asks_nothing()) return first_files(folders, question);
     for (std::uint32_t i = 0; i < folders.size(); ++i) {
         if (given_up()) return {};
         ranking.look_at(i);
     }
-    return ranking.best(static_cast<std::size_t>(std::max(question.most, 0)));
+    return ranking.best();
 }
 
 } // namespace guoi::project

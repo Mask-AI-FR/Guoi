@@ -1,6 +1,7 @@
 #include "project/index.hpp"
 #include "support.hpp"
 
+#include <algorithm>
 #include <vector>
 
 using namespace guoi;
@@ -13,8 +14,8 @@ struct Finder {
     Project project;
     std::unique_ptr<Index> index;
 
-    explicit Finder(const std::vector<const char*>& names) {
-        for (const char* name : names) project.write(name);
+    explicit Finder(const std::vector<std::string>& names) {
+        for (const std::string& name : names) project.write(name);
         index = std::make_unique<Index>(project.path.string(), nullptr);
         platform::settle();
     }
@@ -92,6 +93,52 @@ TEST_CASE("a line number at the end does not disturb") {
     CHECK(find("app.py:12", 1) == "app.py");
     CHECK(find("app2.py:12:4") == "app2.py");
     CHECK(find("app2.py:") == "app2.py");
+}
+
+TEST_CASE("a path that was copied somewhere else finds its file") {
+    const Finder find({"src/app.py", "src/old/app.py", "tests/src/app.py", "map.py"});
+    CHECK(find(find.project.full("src/app.py"), 1) == "src/app.py");
+    CHECK(find(find.project.full("src/old/app.py")) == "src/old/app.py");
+    CHECK(find("./src/app.py", 1) == "src/app.py");
+    CHECK(find.marked("./map") == "[map].py");
+    CHECK(find(find.project.full("src/other.py")).empty());
+}
+
+TEST_CASE("a very long path finds just its file") {
+    const std::string folder = "server/src/main/java/com/example/bakery/orders/deliveries/planning/services/implementation/";
+    const Finder find({folder + "DeliveryPlanningServiceImplementation.java", folder + "DeliveryPlanningServiceImplementationTest.java",
+                       folder + "a.java", folder + "DeliveryService.java"});
+    CHECK(find(folder + "DeliveryPlanningServiceImplementationTest.java") == folder + "DeliveryPlanningServiceImplementationTest.java");
+    CHECK(find(folder + "DeliveryService.java", 1) == folder + "DeliveryService.java");
+}
+
+TEST_CASE("a whole text that is pasted by mistake does no harm") {
+    const Finder find({"one.txt", "two.txt"});
+    std::string text;
+    for (int i = 0; i < 20'000; ++i) text += "one ";
+    CHECK(find(text) == "one.txt");
+    CHECK(find(std::string(2'000'000, 'o')).empty());
+}
+
+TEST_CASE("asking for a few files gives the first ones of all") {
+    std::vector<std::string> names;
+    for (const char* folder : {"", "shop/", "shop/orders/", "web/src/", "web/src/parts/", "docs/old/"}) {
+        for (const char* name : {"index.ts", "order_list.tsx", "OrderList.css", "readme.md", "src.txt", "shop.py", "view.py", "viewer.py", "latest_orders.sql", "list.ts"}) {
+            names.push_back(std::string(folder) + name);
+        }
+    }
+    const Finder find(names);
+    for (const char* name : {"docs/old/latest_orders.sql", "web/src/parts/viewer.py", "shop/orders/order_list.tsx"}) find.index->opened(find.project.full(name));
+    for (const char* typed : {"o", "li", "ord", "vie", "view.py", "src/", "shop/ord", "orders list", "list o r", "web", "lo"}) {
+        CAPTURE(typed);
+        const auto all = find.all(typed, 1000);
+        CHECK(all.size() > 3);
+        for (const std::size_t most : {std::size_t{1}, std::size_t{3}, std::size_t{10}}) {
+            const auto few = find.all(typed, static_cast<int>(most));
+            REQUIRE(few.size() == std::min(most, all.size()));
+            for (std::size_t i = 0; i < few.size(); ++i) CHECK(few[i].shown == all[i].shown);
+        }
+    }
 }
 
 TEST_CASE("a file opened a moment ago comes a little higher") {

@@ -91,7 +91,8 @@ std::string FilesView::State::drop_folder() {
     if (dragged.empty()) return {};
     const auto number = list.number_at(*ui, bamboo::dragdrop::x(), bamboo::dragdrop::y());
     if (!number) return {};
-    const std::string folder = *number < tree.rows().size() ? folder_of(tree.rows()[*number]) : index.root();
+    const auto place = place_at(*number);
+    const std::string folder = place && *place < tree.rows().size() ? folder_of(tree.rows()[*place]) : index.root();
     return folder == parent_of(dragged) || is_inside(folder, dragged) ? std::string() : folder;
 }
 

@@ -2,6 +2,7 @@
 // its own that sleeps until something happens.
 #pragma once
 
+#include <cstddef>
 #include <functional>
 #include <memory>
 #include <string>
@@ -17,8 +18,8 @@ public:
         std::vector<std::string> written; // files with new content
         bool lost = false;                // too much at once: anything may have changed
     };
-    // `tell` runs on the watcher's own thread.
-    explicit Watcher(std::function<void(News)> tell);
+    // `tell` runs on the watcher's own thread. Never watches more than `most` folders.
+    explicit Watcher(std::function<void(News)> tell, std::size_t most = fair_share());
     ~Watcher();
     Watcher(const Watcher&) = delete;
     Watcher& operator=(const Watcher&) = delete;
@@ -32,6 +33,8 @@ public:
     [[nodiscard]] bool watches(const std::string& folder) const;
     // False after a folder could not be watched: something may go unnoticed.
     [[nodiscard]] bool sees_all() const;
+    // How many folders this computer allows, without the part other programs may want.
+    [[nodiscard]] static std::size_t fair_share();
 
 private:
     struct State;

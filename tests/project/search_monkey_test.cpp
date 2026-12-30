@@ -87,7 +87,7 @@ private:
     }
     // The text with one match replaced, or all of them; how many there are.
     std::size_t replaced(const std::string& path, std::string& text, int only = -1) const {
-        if (!project::OnlyIn(m_only_in).takes(path)) return 0;
+        if (!project::OnlyIn(m_only_in, m_desk.bakery.path.string()).takes(path)) return 0;
         text::Matcher matcher(m_wanted);
         std::size_t count = 0, from = 0;
         std::string out;
@@ -149,9 +149,9 @@ private:
     // What stands in the field for the files.
     [[nodiscard]] std::string only_in_field() const { return m_only_in.empty() ? "Files, such as *.py or shop/" : m_only_in; }
     void filter() {
-        static const std::vector<std::string> kFilters = {"*.py", "shop/", "!web", "", "", ".ts", "nowhere"};
+        const std::vector<std::string> filters = {"*.py", "shop/", "!web", "", "", ".ts", "nowhere", m_desk.bakery.full("shop")};
         if (!m_desk.stage->click(only_in_field())) return blame("the field for the files is gone");
-        m_only_in = one_of(kFilters);
+        m_only_in = one_of(filters);
         say(m_only_in);
         fill(m_only_in);
     }

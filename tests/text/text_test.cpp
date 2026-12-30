@@ -139,6 +139,14 @@ TEST_CASE("files that are not text are refused, broken UTF-16 too") {
     CHECK(from_bytes(std::string("\xFF\xFEh\0i", 5)).binary);
 }
 
+TEST_CASE("the start of a file says that it is not text, or leaves it open") {
+    CHECK(surely_binary(std::string("\x7F" "ELF\0\0", 6)));
+    CHECK_FALSE(surely_binary("plain words"));
+    // Half of a sign that takes four bytes in UTF-16.
+    CHECK_FALSE(surely_binary(std::string("\xFF\xFEh\0\x3E\xD8", 6)));
+    CHECK_FALSE(surely_binary(std::string("\xEF\xBB\xBF" "a\0", 5)));
+}
+
 TEST_CASE("saving tells when the encoding cannot hold a character") {
     int lost = 0;
     CHECK(to_bytes(Text("a→b"), {Encoding::windows_1252, LineEnding::lf}, &lost) == "a?b");

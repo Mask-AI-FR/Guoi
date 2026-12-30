@@ -299,7 +299,8 @@ std::uint64_t Index::version() const { return m_state->version; }
 
 void Index::find(const std::string& typed, int most, std::function<void(std::vector<Found>)> answer) {
     const std::uint64_t number = ++m_state->newest;
-    const auto ask = [weak = std::weak_ptr<State>(m_state), number, question = Question{typed, most, m_state->recent}, answer = std::move(answer)] {
+    Question asked{pasted_path(typed, m_state->root).value_or(typed), most, m_state->recent};
+    const auto ask = [weak = std::weak_ptr<State>(m_state), number, question = std::move(asked), answer = std::move(answer)] {
         const auto state = weak.lock();
         if (!state || number != state->newest) return;
         platform::in_background(

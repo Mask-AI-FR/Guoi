@@ -4,6 +4,7 @@
 
 #include "text/text.hpp"
 
+#include <cstddef>
 #include <string>
 #include <string_view>
 
@@ -25,6 +26,10 @@ struct Loaded {
 };
 
 [[nodiscard]] Loaded from_bytes(std::string_view bytes);
+// So much of the start is enough to know most files that are not text.
+inline constexpr std::size_t kStartOfFile = 8192;
+// Whether the start of a file says so already. When not, only all of it can tell.
+[[nodiscard]] bool surely_binary(std::string_view start);
 // `lost` tells how many characters the encoding could not hold (they become '?').
 [[nodiscard]] std::string to_bytes(const Text& text, Format format, int* lost = nullptr);
 

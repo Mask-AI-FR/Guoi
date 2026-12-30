@@ -21,7 +21,8 @@ public:
     [[nodiscard]] std::size_t reach(std::string_view text, std::size_t from = 0) const;
 
     static constexpr int kNone = -1'000'000;
-    // kNone when the letters are not there. At most about 200 for each letter.
+    static constexpr int kMostForLetter = 200;
+    // kNone when the letters are not there.
     [[nodiscard]] int score(std::string_view text);
     // The bytes of `text` that belong to the letters, for marking them. Empty
     // when they do not fit.

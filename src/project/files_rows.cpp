@@ -6,6 +6,7 @@
 #include "project/listing.hpp"
 
 #include <algorithm>
+#include <optional>
 #include <string>
 
 namespace guoi::project {
@@ -33,10 +34,18 @@ float step_in(int depth) { return static_cast<float>(std::min(depth, 3) * 18 + s
 
 std::size_t FilesView::State::row_count() { return tree.rows().size() + (field_at && !field_at->instead ? 1 : 0); }
 
+// Which row of the tree is drawn there. None for the field of a new name, which
+// pushes the others down.
+std::optional<std::size_t> FilesView::State::place_at(std::size_t number) const {
+    if (!field_at || number < field_at->row) return number;
+    if (number == field_at->row) return std::nullopt;
+    return field_at->instead ? number : number - 1;
+}
+
 Element FilesView::State::row(std::size_t number) {
-    if (field_at && field_at->row == number) return field_row();
-    const bool moved_down = field_at && !field_at->instead && number > field_at->row;
-    const Tree::Row& row = tree.rows()[number - (moved_down ? 1 : 0)];
+    const auto place = place_at(number);
+    if (!place) return field_row();
+    const Tree::Row& row = tree.rows()[*place];
     return row.entry ? entry_row(row) : note_row(row);
 }
 
@@ -61,7 +70,7 @@ Element FilesView::State::entry_row(const Tree::Row& row) {
     out.click = [weak, entry] {
         const auto state = weak.lock();
         if (!state) return;
-        state->choose(entry.path, false);
+        state->point_at(entry.path);
         // First the tree, then the window decides whether the text gets the keyboard.
         state->take_keyboard();
         state->open(entry);
@@ -69,7 +78,7 @@ Element FilesView::State::entry_row(const Tree::Row& row) {
     out.menu = [weak, path = entry.path](float x, float y) {
         const auto state = weak.lock();
         if (!state) return;
-        state->choose(path, false);
+        state->point_at(path);
         state->open_menu(path, x, y);
     };
     Element line = look::row(*ui, out);

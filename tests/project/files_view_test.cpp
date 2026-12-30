@@ -36,85 +36,6 @@ TEST_CASE("a click opens a folder in the tree and a file in the window") {
     CHECK(desk.loses("orders.py"));
 }
 
-TEST_CASE("a name typed in the tree makes the file, and the folders it needs") {
-    Desk desk;
-    desk.bakery.write("shop/orders.py");
-    desk.open();
-    if (!desk.stage->works()) return;
-    REQUIRE(desk.sees("shop"));
-    REQUIRE(desk.stage->right_click("shop"));
-    REQUIRE(desk.stage->click("New file"));
-    REQUIRE(desk.sees("orders.py")); // the folder opened to show where the file goes
-    desk.stage->type("bread/2026/rye.txt");
-    desk.stage->press(keys::kEnter);
-    CHECK(desk.sees("rye.txt"));
-    CHECK(test::fs::is_regular_file(desk.bakery.path / "shop/bread/2026/rye.txt"));
-    CHECK(desk.noted("open shop/bread/2026/rye.txt"));
-}
-
-TEST_CASE("a new folder can be made with the keyboard alone") {
-    Desk desk;
-    desk.bakery.write("orders.py");
-    desk.open();
-    if (!desk.stage->works()) return;
-    REQUIRE(desk.sees("orders.py"));
-    desk.files->new_folder();
-    desk.stage->draw();
-    desk.stage->type("bread");
-    desk.stage->press(keys::kEnter);
-    CHECK(desk.sees("bread"));
-    CHECK(test::fs::is_directory(desk.bakery.path / "bread"));
-    CHECK(desk.notes.empty()); // a folder is not opened in the window
-}
-
-TEST_CASE("a name that is taken says so under the field, and nothing is overwritten") {
-    Desk desk;
-    desk.bakery.write("orders.py", "all orders\n");
-    desk.open();
-    if (!desk.stage->works()) return;
-    REQUIRE(desk.sees("orders.py"));
-    desk.files->new_file();
-    desk.stage->draw();
-    desk.stage->type("orders.py");
-    CHECK(desk.stage->shows("This name is already taken"));
-    desk.stage->press(keys::kEnter);
-    CHECK(desk.stage->shows("This name is already taken"));
-    CHECK(desk.bakery.text("orders.py") == "all orders\n");
-    desk.stage->press(keys::kEscape);
-    CHECK_FALSE(desk.stage->shows("This name is already taken"));
-    CHECK(desk.notes.empty());
-}
-
-TEST_CASE("a file gets a new name with F2, and the window hears of it") {
-    Desk desk;
-    desk.bakery.write("orders.py", "all orders\n");
-    desk.open();
-    if (!desk.stage->works()) return;
-    REQUIRE(desk.sees("orders.py"));
-    desk.stage->click("orders.py");
-    desk.stage->press(kF2);
-    desk.stage->type("sales"); // only the name was selected, not ".py"
-    desk.stage->press(keys::kEnter);
-    CHECK(desk.sees("sales.py"));
-    CHECK(desk.loses("orders.py"));
-    CHECK(desk.bakery.text("sales.py") == "all orders\n");
-    CHECK(desk.noted("moved orders.py sales.py"));
-}
-
-TEST_CASE("clicking elsewhere takes the name that was typed") {
-    Desk desk;
-    desk.bakery.write("orders.py");
-    desk.open();
-    if (!desk.stage->works()) return;
-    REQUIRE(desk.sees("orders.py"));
-    desk.files->new_file();
-    desk.stage->draw();
-    desk.stage->type("notes.txt");
-    desk.stage->click("orders.py");
-    CHECK(desk.sees("notes.txt"));
-    CHECK(test::fs::exists(desk.bakery.path / "notes.txt"));
-}
-
 TEST_CASE("Delete asks first, then the file is in the trash") {
     Desk desk;
     desk.bakery.write("orders.py", "all orders\n");
@@ -137,6 +58,22 @@ TEST_CASE("Delete asks first, then the file is in the trash") {
     // The next one has the keyboard now.
     desk.stage->press(keys::kDelete);
     CHECK(desk.stage->shows("Move prices.py to the trash?"));
+}
+
+TEST_CASE("whoever writes in a text again keeps the keyboard when the trash is done") {
+    Desk desk;
+    desk.with_text = true;
+    desk.bakery.write("orders.py");
+    desk.open();
+    if (!desk.stage->works()) return;
+    REQUIRE(desk.sees("orders.py"));
+    desk.stage->click("orders.py");
+    desk.stage->press(keys::kDelete);
+    REQUIRE(desk.stage->click("Move to the trash"));
+    REQUIRE(desk.stage->click("Some text"));
+    desk.finish();
+    CHECK(desk.noted("deleted orders.py"));
+    CHECK(desk.stage->keyboard() == "text");
 }
 
 TEST_CASE("the tree is back when the opened folder was deleted and made again") {

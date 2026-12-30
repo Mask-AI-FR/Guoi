@@ -1,4 +1,5 @@
 // From the bytes of a file to the lines of the result list.
+#include "platform/files.hpp"
 #include "project/contents.hpp"
 #include "project/hits.hpp"
 #include "project/only_in.hpp"
@@ -25,6 +26,8 @@ std::vector<Hit> hits_of(const std::string& words, const std::string& text) {
 std::string marked(const Hit& hit) { return hit.line.substr(0, hit.from) + "[" + hit.line.substr(hit.from, hit.to - hit.from) + "]" + hit.line.substr(hit.to); }
 
 text::Range range(int line, int from, int to) { return {{line, from}, {line, to}}; }
+
+OnlyIn only_in(const std::string& typed) { return {typed, "/work/bakery"}; }
 
 FileHits file(std::size_t place, const std::string& name, std::size_t hits) {
     FileHits out;
@@ -87,29 +90,52 @@ TEST_CASE("a file is searched as the editor shows it, whatever it uses on disk")
 }
 
 TEST_CASE("only the files that are asked for are searched") {
-    CHECK(OnlyIn("").takes("shop/orders.py"));
-    CHECK(OnlyIn("*.py").takes("shop/orders.py"));
-    CHECK_FALSE(OnlyIn("*.py").takes("web/App.tsx"));
-    CHECK(OnlyIn("*.py, *.tsx").takes("web/App.tsx"));
-    CHECK(OnlyIn("shop/").takes("shop/tests/orders.py"));
-    CHECK(OnlyIn("shop/").takes("old/shop/orders.py"));
-    CHECK_FALSE(OnlyIn("shop/").takes("shop.py"));
-    CHECK(OnlyIn("/shop").takes("shop/orders.py"));
-    CHECK_FALSE(OnlyIn("/shop").takes("old/shop/orders.py"));
-    CHECK(OnlyIn("./shop/orders.py").takes("shop/orders.py"));
+    CHECK(only_in("").takes("shop/orders.py"));
+    CHECK(only_in("*.py").takes("shop/orders.py"));
+    CHECK_FALSE(only_in("*.py").takes("web/App.tsx"));
+    CHECK(only_in("*.py, *.tsx").takes("web/App.tsx"));
+    CHECK(only_in("shop/").takes("shop/tests/orders.py"));
+    CHECK(only_in("shop/").takes("old/shop/orders.py"));
+    CHECK_FALSE(only_in("shop/").takes("shop.py"));
+    CHECK(only_in("/shop").takes("shop/orders.py"));
+    CHECK_FALSE(only_in("/shop").takes("old/shop/orders.py"));
+    CHECK(only_in("./shop/orders.py").takes("shop/orders.py"));
     // A word alone, the way people type it.
-    CHECK(OnlyIn("test").takes("shop/test_orders.py"));
-    CHECK(OnlyIn("test").takes("tests/orders.py"));
-    CHECK(OnlyIn(".py").takes("orders.py"));
-    CHECK_FALSE(OnlyIn("test").takes("shop/orders.py"));
+    CHECK(only_in("test").takes("shop/test_orders.py"));
+    CHECK(only_in("test").takes("tests/orders.py"));
+    CHECK(only_in(".py").takes("orders.py"));
+    CHECK_FALSE(only_in("test").takes("shop/orders.py"));
 }
 
 TEST_CASE("files can be left out of a search") {
-    CHECK(OnlyIn("!test").takes("shop/orders.py"));
-    CHECK_FALSE(OnlyIn("!test").takes("shop/test_orders.py"));
-    CHECK_FALSE(OnlyIn("*.py, !test").takes("shop/test_orders.py"));
-    CHECK(OnlyIn("*.py, ! test/").takes("shop/test_orders.py"));
-    CHECK(OnlyIn(" , ,").takes("shop/orders.py"));
+    CHECK(only_in("!test").takes("shop/orders.py"));
+    CHECK_FALSE(only_in("!test").takes("shop/test_orders.py"));
+    CHECK_FALSE(only_in("*.py, !test").takes("shop/test_orders.py"));
+    CHECK(only_in("*.py, ! test/").takes("shop/test_orders.py"));
+    CHECK(only_in(" , ,").takes("shop/orders.py"));
+}
+
+TEST_CASE("a path that was copied somewhere else can be searched") {
+    CHECK(only_in("/work/bakery/shop").takes("shop/orders.py"));
+    CHECK_FALSE(only_in("/work/bakery/shop").takes("old/shop/orders.py"));
+    CHECK(only_in("*.txt, /work/bakery/shop/orders.py").takes("shop/orders.py"));
+    CHECK_FALSE(only_in("!/work/bakery/shop/").takes("shop/orders.py"));
+    CHECK_FALSE(only_in("/work/bakery2/shop").takes("shop/orders.py"));
+    CHECK(OnlyIn("~/bakery/shop", (platform::home_folder() / "bakery").string()).takes("shop/orders.py"));
+    // The whole project.
+    CHECK(only_in("/work/bakery").takes("shop/orders.py"));
+    CHECK(only_in("./").takes("shop/orders.py"));
+}
+
+TEST_CASE("brackets are part of a name, or a choice of letters") {
+    CHECK(only_in("[id]").takes("app/[id]/page.tsx"));
+    CHECK(only_in("app/[id]/").takes("app/[id]/page.tsx"));
+    CHECK(only_in("/work/bakery/app/[id]/page.tsx").takes("app/[id]/page.tsx"));
+    CHECK(only_in("[...sl").takes("app/[...slug]/page.tsx"));
+    CHECK_FALSE(only_in("[id]").takes("app/orders/page.tsx"));
+    CHECK(only_in("*.[ch]").takes("src/main.c"));
+    CHECK_FALSE(only_in("*.[ch]").takes("src/main.d"));
+    CHECK(only_in("part[12]").takes("part2"));
 }
 
 TEST_CASE("results stay in the order of the project, whoever finds them first") {

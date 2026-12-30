@@ -3,6 +3,7 @@
 #include "platform/files.hpp"
 #include "project/contents.hpp"
 #include "project/listing.hpp"
+#include "text/encoding.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -17,12 +18,20 @@ using Clock = std::chrono::steady_clock;
 
 constexpr int kThreads = 3;
 constexpr std::size_t kBigFile = 1024 * 1024;
-constexpr std::size_t kSniff = 8192;
+// A smaller file is read as fast as its start alone.
+constexpr std::size_t kWorthALook = 64 * 1024;
 // One strange file, such as a program squeezed into a single line, must not end
 // the whole search. A pattern that is hard in more files than this does.
 constexpr int kMostHardFiles = 5;
 constexpr auto kTurn = std::chrono::milliseconds(25);
 constexpr float kBetweenNews = 0.06f; // seconds
+
+// Pictures, programs and archives are known by their start, so nobody waits
+// until all of them is read. What cannot be read has nothing to show either.
+bool nothing_to_search(const std::string& path) {
+    const auto start = platform::read_start(path, text::kStartOfFile);
+    return !start || text::surely_binary(*start);
+}
 
 } // namespace
 
@@ -90,18 +99,19 @@ void SearchRun::look_into(std::size_t place, bool big, text::Matcher& matcher) {
     }
     std::error_code error;
     const std::uintmax_t size = std::filesystem::file_size(path, error);
+    if (!big && !error && size > kWorthALook && nothing_to_search(path)) {
+        ++m_looked_at;
+        return;
+    }
     if (!big && !error && size > kBigFile) {
         const std::lock_guard lock(m_mutex);
         m_big.emplace_back(size, place);
         return;
     }
     if (!error && size > kLargestSearched) {
-        // Only worth a word when somebody could have expected matches in it.
-        const auto start = platform::read_start(path, kSniff);
-        if (start && !text::from_bytes(*start).binary) {
-            const std::lock_guard lock(m_mutex);
-            m_news.left_out.push_back(path);
-        }
+        // It begins like text, so somebody may expect matches in it.
+        const std::lock_guard lock(m_mutex);
+        m_news.left_out.push_back(path);
         ++m_looked_at;
         return;
     }

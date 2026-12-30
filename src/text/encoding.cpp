@@ -11,7 +11,6 @@ namespace guoi::text {
 namespace {
 
 constexpr std::string_view kBom = "\xEF\xBB\xBF";
-constexpr std::size_t kSniff = 8192;
 
 // What Windows-1252 has where Latin-1 has control characters. The five empty
 // places keep their own number, so every byte survives a round trip.
@@ -153,10 +152,16 @@ bool valid_utf8(std::string_view bytes) {
     return true;
 }
 
+bool surely_binary(std::string_view start) {
+    // UTF-16 is full of zeros, and a start may end in the middle of a letter.
+    const bool marked = start.starts_with(kBom) || start.starts_with("\xFF\xFE") || start.starts_with("\xFE\xFF");
+    return !marked && start.substr(0, kStartOfFile).find('\0') != std::string_view::npos;
+}
+
 Loaded from_bytes(std::string_view bytes) {
     if (bytes.starts_with(kBom) && valid_utf8(bytes)) return finish(bytes.substr(kBom.size()), Encoding::utf8_bom);
     if (bytes.starts_with("\xFF\xFE") || bytes.starts_with("\xFE\xFF")) return load_utf16(bytes);
-    if (bytes.substr(0, kSniff).find('\0') != std::string_view::npos) {
+    if (bytes.substr(0, kStartOfFile).find('\0') != std::string_view::npos) {
         Loaded out;
         out.binary = true;
         return out;
