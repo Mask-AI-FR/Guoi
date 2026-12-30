@@ -58,6 +58,20 @@ bool set_key(Chord& chord, const std::string& name) {
     return true;
 }
 
+// The keys of the number pad have numbers of their own. For a shortcut a '+' is
+// a '+', wherever it is; on a French keyboard the one on the pad is the only one
+// that needs no Shift.
+int without_number_pad(int key) {
+    if (key >= kNumberPad0 && key <= kNumberPad9) return '0' + key - kNumberPad0;
+    switch (key) {
+    case kNumberPadDivide: return '/';
+    case kNumberPadMinus: return '-';
+    case kNumberPadPlus: return '+';
+    case kNumberPadEnter: return kEnter;
+    default: return key;
+    }
+}
+
 } // namespace
 
 std::optional<Chord> parse(std::string_view text) {
@@ -110,13 +124,13 @@ std::string written(const Chord& chord) {
 bool matches(const Chord& chord, const bamboo::GlobalKeyEvent& event) {
     const int mods = event.mods & (kShift | kCtrl | kAlt | kSuper);
     if (mods != chord.mods) return false;
+    const int key = without_number_pad(event.key);
     if (chord.sign) {
         if (event.label == chord.sign) return true;
         // The key a US keyboard has there. On a French one '-' is on the 6.
-        return event.label == 0 && event.key == static_cast<int>(chord.sign);
+        return event.label == 0 && key == static_cast<int>(chord.sign);
     }
-    if (chord.key == kEnter && event.key == kNumberPadEnter) return true;
-    return event.key == chord.key;
+    return key == chord.key;
 }
 
 std::vector<Chord> chords(std::initializer_list<std::string_view> texts) {

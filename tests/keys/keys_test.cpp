@@ -52,3 +52,12 @@ TEST_CASE("signs follow what is printed on the key") {
     CHECK_FALSE(matches(*parse("Ctrl+K"), press('K', kCtrl | kShift)));
     CHECK(matches(*parse("Ctrl+Enter"), press(kNumberPadEnter, kCtrl)));
 }
+
+TEST_CASE("the number pad is as good as the other keys for a shortcut") {
+    CHECK(matches(*parse("Ctrl++"), press(kNumberPadPlus, kCtrl)));
+    CHECK(matches(*parse("Ctrl+-"), press(kNumberPadMinus, kCtrl)));
+    CHECK(matches(*parse("Ctrl+/"), press(kNumberPadDivide, kCtrl)));
+    CHECK(matches(*parse("Ctrl+0"), press(kNumberPad0, kCtrl)));
+    CHECK_FALSE(matches(*parse("Ctrl+0"), press(kNumberPad0 + 1, kCtrl)));
+    CHECK_FALSE(matches(*parse("Ctrl++"), press(kNumberPadPlus, 0))); // that types a '+'
+}

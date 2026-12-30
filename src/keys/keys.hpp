@@ -17,7 +17,8 @@ namespace guoi::keys {
 enum Key : int {
     kEscape = 256, kEnter = 257, kTab = 258, kBackspace = 259, kInsert = 260, kDelete = 261,
     kRight = 262, kLeft = 263, kDown = 264, kUp = 265, kPageUp = 266, kPageDown = 267,
-    kHome = 268, kEnd = 269, kF1 = 290, kF12 = 301, kNumberPadEnter = 335
+    kHome = 268, kEnd = 269, kF1 = 290, kF12 = 301,
+    kNumberPad0 = 320, kNumberPad9 = 329, kNumberPadDivide = 331, kNumberPadMinus = 333, kNumberPadPlus = 334, kNumberPadEnter = 335
 };
 
 inline constexpr int kShift = int(bamboo::KeyMod::Shift);
