@@ -2,6 +2,8 @@
 // numbers: nothing here draws.
 #pragma once
 
+#include <string_view>
+
 namespace guoi::window {
 
 enum class SideView { files, search, changes, problems };
@@ -27,7 +29,7 @@ struct Layout {
 struct TitleRoom {
     float name = 0;   // the first column, as wide as the side bar
     float search = 0; // the search box; 0 when only a button fits
-    bool search_words = true;
+    std::string_view search_words; // the longest that fit into it
     bool search_shortcut = true;
     bool run_word = true;
 };

@@ -5,6 +5,7 @@
 #include "window/layout.hpp"
 
 #include <bamboo/core/app.hpp>
+#include <bamboo/core/window_extras.hpp>
 
 #include <functional>
 #include <string>
@@ -14,6 +15,7 @@ namespace guoi::window {
 struct TitleBar {
     std::string folder; // its name; empty when none is open
     TitleRoom room;
+    bamboo::WindowAbilities desktop; // what it can do with a window
     bool can_run = false;
     bool running = false;
     std::string find_keys;

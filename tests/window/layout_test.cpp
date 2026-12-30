@@ -27,11 +27,14 @@ TEST_CASE("the terminal never covers the code") {
 TEST_CASE("the title bar gives up its shortcut first and the search box last") {
     const Layout layout;
     const auto wide = title_room(1280, layout);
-    CHECK((wide.search_shortcut && wide.run_word && wide.search_words && wide.search == 296));
+    CHECK((wide.search_shortcut && wide.run_word && wide.search == 296));
+    CHECK(wide.search_words == "Find a file, some text, a command");
     const auto small = title_room(700, layout);
     CHECK_FALSE(small.search_shortcut);
-    CHECK((small.run_word || small.search_words));
-    CHECK(small.search > 0);
+    CHECK(small.search_words == "Find a file, some text, a command");
+    // A third of a usual screen, as tiling desktops give it.
+    CHECK(title_room(632, layout).search_words == "Find anything");
+    CHECK(title_room(520, layout).search_words == "Find");
     CHECK(title_room(480, layout).search == 0);
 }
 

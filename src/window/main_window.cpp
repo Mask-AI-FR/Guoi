@@ -104,6 +104,7 @@ TitleBar MainWindow::State::title(const Layout& layout) {
     TitleBar out;
     out.folder = std::filesystem::path(now.workspace->root()).filename().string();
     out.room = title_room(now.ui.width(), layout);
+    out.desktop = bamboo::window_abilities(now.ui);
     out.can_run = !now.workspace->root().empty() || now.workspace->files().current_text();
     out.running = now.runner.running();
     out.find_keys = now.keys.of("go.anything");

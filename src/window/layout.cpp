@@ -20,6 +20,12 @@ constexpr float kRunIcon = 62;
 constexpr float kWidestSearch = 296;
 constexpr float kNarrowestSearch = 90;
 
+// Whole words instead of the beginning of a sentence.
+std::string_view words_for(float search_box) {
+    if (search_box >= 240) return "Find a file, some text, a command";
+    return search_box >= 130 ? "Find anything" : "Find";
+}
+
 } // namespace
 
 Layout fitted(Layout wanted, float width, float height) {
@@ -42,7 +48,7 @@ TitleRoom title_room(float window_width, const Layout& layout) {
     room.run_word = with_word >= 200;
     const float left = room.run_word ? with_word : beside_name - kRunIcon;
     room.search = left < kNarrowestSearch ? 0 : std::min(left, kWidestSearch);
-    room.search_words = room.search >= 130;
+    room.search_words = words_for(room.search);
     return room;
 }
 
