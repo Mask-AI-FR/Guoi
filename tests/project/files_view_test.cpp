@@ -1,6 +1,7 @@
 // The tree of files, used like a person uses it.
 #include "keys/keys.hpp"
 #include "project/files_desk.hpp"
+#include "support/seen.hpp"
 
 #include <doctest/doctest.h>
 
@@ -300,6 +301,20 @@ TEST_CASE("speed of a folder with 200,000 files" * doctest::skip()) {
         }
     });
     MESSAGE("the longest the window was busy meanwhile: " << longest << " ms");
+}
+
+TEST_CASE("the name of a file that Git leaves out is paler than the others, and can still be read") {
+    Desk desk;
+    desk.bakery.write(".gitignore", "*.log\nold/\n");
+    for (const char* name : {"server.log", "server.py", "old/prices.py"}) desk.bakery.write(name);
+    desk.open();
+    if (!desk.stage->works()) return;
+    REQUIRE(desk.sees("server.log"));
+    // That "faint" can be read on the side bar is measured in the test of the colours.
+    const bamboo::Frame& frame = bamboo::detail::frame();
+    CHECK(test::painted_in(frame, "server.log", look::tokens().faint));
+    CHECK(test::painted_in(frame, "old", look::tokens().faint));
+    CHECK(test::painted_in(frame, "server.py", look::tokens().soft));
 }
 
 // Look at them after changing how the tree looks; run with --no-skip.

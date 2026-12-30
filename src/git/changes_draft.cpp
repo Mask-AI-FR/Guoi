@@ -66,7 +66,7 @@ CommitButton commit_button(const Draft& draft, const Status& status, bool workin
     }
     // Going on with a rebase uses the messages the commits already have.
     const bool needs_message = status.busy != "rebase";
-    if (needs_message && is_empty(draft.message)) out.tip = "Write what you changed first";
+    if (needs_message && is_empty(draft.message)) out.tip = "First write what you changed";
     else if (chosen == 0 && status.busy.empty()) out.tip = "Choose at least one file first";
     else out = {out.words, true, "Ctrl Enter"};
     return out;

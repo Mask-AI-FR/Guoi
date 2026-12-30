@@ -115,7 +115,7 @@ Element writing_group(Ui& ui) {
     out.child(switch_line(ui, &Settings::smart_help, "Smart help", "Finds errors, suggests names after a dot and shows where a name comes from. Needs a small program for each language."));
     out.child(switch_line(ui, &Settings::close_brackets, "Close brackets and quotes", "Writing ( adds the ) behind it."));
     out.child(switch_line(ui, &Settings::format_on_save, "Tidy up the code when a file is saved", "Spaces and line breaks as the language wants them. Needs smart help."));
-    out.child(switch_line(ui, &Settings::trim_on_save, "Remove spaces at the end of lines when a file is saved", "Nobody sees them, but Git counts them as changes."));
+    out.child(switch_line(ui, &Settings::trim_on_save, "Remove spaces at the end of lines", "When a file is saved. Nobody sees them, but Git counts them as changes."));
     out.child(switch_line(ui, &Settings::save_on_leave, "Save when I go to another window", "Files that are not saved yet are saved by themselves."));
     return out;
 }

@@ -1,5 +1,7 @@
 #include "support/seen.hpp"
 
+#include <algorithm>
+
 namespace guoi::test {
 
 namespace {
@@ -76,6 +78,17 @@ NodeId element_named(const Frame& frame, std::string_view key) {
         if (frame.node(id).key == key) return id;
     }
     return bamboo::kInvalidNode;
+}
+
+bool painted_in(const Frame& frame, std::string_view words, bamboo::Color colour) {
+    const std::vector<SeenText> texts = seen_texts(frame);
+    const auto text = std::ranges::find(texts, words, &SeenText::words);
+    if (text == texts.end()) return false;
+    for (NodeId id = text->id; id != bamboo::kInvalidNode; id = frame.node(id).parent) {
+        if (frame.node(id).style.opacity < 1) return false;
+    }
+    const bamboo::Color own = frame.node(text->id).style.text_color;
+    return own.r == colour.r && own.g == colour.g && own.b == colour.b && own.a == colour.a;
 }
 
 } // namespace guoi::test

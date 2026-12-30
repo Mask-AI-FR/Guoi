@@ -155,7 +155,7 @@ bamboo::ScrollOptions thin_bar(bamboo::ScrollAxis axis) {
     bamboo::ScrollOptions out;
     out.enabled = true;
     out.axis = axis;
-    out.width = 6; // the same as in every list
+    out.width = look::kScrollBar;
     out.hover_width = 8;
     out.reserve_space = false;
     out.reveal = bamboo::ScrollbarReveal::OnContainerHover;

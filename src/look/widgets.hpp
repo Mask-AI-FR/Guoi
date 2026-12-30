@@ -96,6 +96,7 @@ struct Row {
     bool keyboard = false;  // the list has the keyboard and it is on this row
     bool raised = false;    // the list floats: a menu, the palette
     bool strong = false;    // full colour although it is not chosen, for folders
+    bool pale = false;      // can be passed over: what Git leaves out, a hint. It can still be read
     // Parts of the words that match what was typed: first byte and the one after the last.
     std::vector<std::pair<std::size_t, std::size_t>> marks;
     std::function<void()> click;
@@ -106,6 +107,11 @@ struct Row {
 
 // A column that scrolls. The thin bar shows only when there is more than fits.
 [[nodiscard]] Element scroll_area(std::string_view key);
+// For a list, when all its rows are in its area: the bar stands beside them, in
+// the room that is free there, and not over their ends, where shortcuts and
+// numbers are. What comes back is as wide as the rows; what the list itself
+// should do, such as keys, belongs there.
+[[nodiscard]] Element bar_beside(Element area, float room = kScrollRoom);
 // What a view shows while it has nothing: a drawing, a sentence, maybe a button.
 [[nodiscard]] Element empty_state(Ui& ui, std::string_view icon, std::string_view words);
 [[nodiscard]] Element empty_state(Ui& ui, std::string_view icon, std::string_view words, const Button& button);

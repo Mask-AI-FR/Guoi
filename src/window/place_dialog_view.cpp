@@ -44,16 +44,16 @@ Element PlaceDialog::path_line(Ui& ui) {
 }
 
 Element PlaceDialog::places_view(Ui& ui) {
-    Element out = look::scroll_area("place dialog places").grow(0).w(px(kPlaces)).shrink(0);
+    Element rows = look::scroll_area("place dialog places");
     for (const KnownPlace& place : m_places) {
         look::Row row;
         row.words = place.words;
         row.icon = place.icon;
         row.chosen = place.path == m_typed.folder;
         row.click = [this, path = place.path] { go_into(path); };
-        out.child(look::row(ui, row));
+        rows.child(look::row(ui, row));
     }
-    return out;
+    return look::bar_beside(std::move(rows)).grow(0).w(px(kPlaces)).shrink(0);
 }
 
 Element PlaceDialog::row_view(Ui& ui, int number) {

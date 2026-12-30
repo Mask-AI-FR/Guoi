@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <utility>
 
 namespace guoi::look {
 
@@ -71,10 +72,12 @@ Element keyboard_ring(float corners) {
 // From left to right: the drawing, the words, their place and the note.
 void add_parts(Element& out, const Row& row) {
     const Tokens& t = tokens();
-    const Color words = row.chosen || row.strong || row.raised ? t.text : t.soft;
+    const Color at_rest = row.pale ? t.faint : row.strong ? t.text : t.soft;
+    const Color words = row.chosen || row.raised ? t.text : at_rest;
     const Color weak = row.chosen || row.raised ? t.soft : t.faint; // faint is too weak on a raised surface
-    if (!row.icon.empty()) out.child(icon(row.icon, 15, row.chosen ? t.text : t.soft).shrink(0));
-    if (!row.file.empty()) out.child(file_icon(row.file).shrink(0));
+    const float drawn = row.pale && !row.chosen ? 0.7f : 1; // nobody has to read a drawing
+    if (!row.icon.empty()) out.child(icon(row.icon, 15, row.chosen ? t.text : t.soft).shrink(0).opacity(drawn));
+    if (!row.file.empty()) out.child(file_icon(row.file).shrink(0).opacity(drawn));
     out.child(marked_words(row, words));
     if (!row.place.empty()) out.child(words_of_place(row, weak));
     if (!row.note.empty()) out.child(bamboo::spacer()).child(label(row.note, weak, 11.5f).shrink(0));
@@ -108,13 +111,24 @@ Element row(Ui& ui, const Row& row) {
 Element scroll_area(std::string_view key) {
     bamboo::ScrollOptions options;
     options.enabled = true;
-    options.width = 6;
+    options.width = kScrollBar;
     options.hover_width = 8;
     // The bar lies over the rows: with a lane of its own the whole list would
     // jump to the side when the first row too many arrives.
     options.reserve_space = false;
     options.reveal = bamboo::ScrollbarReveal::OnContainerHover;
     return div().flex_col().grow().min_h(px(0)).min_w(px(0)).scroll_options(options).scroll_key(key);
+}
+
+// The area is wider than its place, and the rows end where they would without
+// that. It has to be absolute: of everything else bamboui takes a press only
+// inside the parent, and nobody could take hold of the bar.
+Element bar_beside(Element area, float room) {
+    bamboo::Frame& frame = bamboo::detail::frame();
+    for (const bamboo::NodeId row : frame.node(area.id()).children) frame.node(row).style.margin.right = room;
+    area.style().scroll.inset = room - kScrollBar; // from the edge: it begins where the rows end
+    area.absolute().left(0).top(0).right(-room).bottom(0);
+    return div().flex_col().grow().min_h(px(0)).min_w(px(0)).child(std::move(area));
 }
 
 Element empty_state(Ui&, std::string_view name, std::string_view words) {

@@ -130,6 +130,41 @@ TEST_CASE("the menu stays inside the window") {
     look::close_overlays();
 }
 
+TEST_CASE("a menu that is higher than the window scrolls along with the arrow keys") {
+    test::Stage stage(test::with_overlays([](bamboo::Ui&) { return bamboo::div(); }), 500, 320);
+    if (!stage.works()) return;
+    std::string last;
+    std::vector<look::MenuItem> items;
+    for (const char* words : {"Bread", "Cake", "Dough", "Eggs", "Flour", "Grain", "Honey", "Icing", "Jam", "Knead", "Loaf", "Muffin"}) {
+        items.push_back({.words = words, .run = [&last, words] { last = words; }});
+        items.push_back({});
+    }
+    const auto seen = [&](const char* words) {
+        const bamboo::Rect place = stage.place_of(words);
+        return stage.shows(words) && place.y >= 8 && place.y + place.h <= 312; // the edges of the menu
+    };
+    look::open_menu(20, 20, items);
+    stage.draw();
+    CHECK(seen("Bread"));
+    CHECK_FALSE(seen("Muffin"));
+    for (const char* words : {"Bread", "Cake", "Dough", "Eggs", "Flour", "Grain", "Honey", "Icing", "Jam", "Knead", "Loaf", "Muffin", "Bread"}) {
+        stage.press(keys::kDown);
+        CAPTURE(words);
+        CHECK(seen(words));
+    }
+    stage.press(keys::kUp); // around, to the last one
+    CHECK(seen("Muffin"));
+    stage.press(keys::kEnter);
+    CHECK(last == "Muffin");
+    // The next one begins at its beginning.
+    look::open_menu(20, 20, items);
+    stage.draw();
+    CHECK(seen("Bread"));
+    stage.type("j");
+    CHECK(seen("Jam"));
+    look::close_overlays();
+}
+
 TEST_CASE("a menu under the right end of a button ends there, however short its words are") {
     test::Stage stage(test::with_overlays([](bamboo::Ui&) { return bamboo::div(); }), 500, 400);
     if (!stage.works()) return;

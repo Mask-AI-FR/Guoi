@@ -76,6 +76,8 @@ inline constexpr float kStatusBar = 29;
 inline constexpr float kTabBar = 40;
 inline constexpr float kRow = 26;
 inline constexpr float kRowRoom = 9; // between the edge of a row and its words
+inline constexpr float kScrollBar = 4;  // how wide every scroll bar is
+inline constexpr float kScrollRoom = 6; // free beside the rows of a list, for its bar
 inline constexpr float kTextSize = 13;
 inline constexpr float kSmallText = 12;
 

@@ -27,6 +27,8 @@ constexpr float kLongestName = 180;
 constexpr float kShortestTab = 58; // "vim" can still be read beside the cross
 constexpr float kFieldWidth = 150;
 constexpr int kMiddleButton = 2;
+// As in the row of tabs above the code: after the first try the row can scroll further.
+constexpr int kTries = 2;
 
 // The cross lies over the end of the name, so nothing moves when it comes.
 Element cross(Ui& ui, std::function<void()> close) {
@@ -139,10 +141,13 @@ void TabRow::follow_field(Ui& ui) {
 // ── The row ────────────────────────────────────────────────────────────────
 
 void TabRow::bring_into_view(Ui& ui, bamboo::Rect tab) {
-    if (!m_bring_into_view || m_room.w <= 0) return;
-    m_bring_into_view = false;
+    // A name follows its folder and its program, and the window can get narrower.
+    const std::pair widths(tab.w, m_room.w);
+    if (std::exchange(m_widths, widths) != widths) m_tries = kTries;
+    if (m_tries == 0 || m_room.w <= 0) return;
+    --m_tries;
     const float before = m_room.x - tab.x;
-    const float after = tab.x + tab.w - (m_room.x + m_room.w);
+    const float after = std::min(tab.x + tab.w - (m_room.x + m_room.w), -before);
     if (before <= 0 && after <= 0) return;
     ui.set_scroll_offset_x(kScroll, std::max(0.0f, ui.scroll_offset_x(kScroll) + (before > 0 ? -before : after)));
     platform::repaint();
@@ -151,8 +156,9 @@ void TabRow::bring_into_view(Ui& ui, bamboo::Rect tab) {
 Element TabRow::build(Ui& ui, const std::vector<TabView>& tabs, int chosen) {
     follow_field(ui);
     m_count = tabs.size();
-    if (std::exchange(m_shown, chosen) != chosen) m_bring_into_view = true;
-    Element list = div().flex_row().items_center().gap(2).h(px(kInner)).shrink(0);
+    if (std::exchange(m_shown, chosen) != chosen) m_tries = kTries;
+    // As wide as the tabs need: stretched to its room there is nothing to scroll.
+    Element list = div().flex_row().items_center().gap(2).fit_width().h(px(kInner)).shrink(0);
     for (const TabView& tab : tabs) {
         Element element = one(ui, tab, tab.id == chosen);
         if (tab.id == chosen) element.on_layout(callback([&ui](TabRow& own, bamboo::Rect box) { own.bring_into_view(ui, box); }));
@@ -164,7 +170,10 @@ Element TabRow::build(Ui& ui, const std::vector<TabView>& tabs, int chosen) {
     sideways.mode = bamboo::ScrollbarMode::Hidden;
     sideways.reserve_space = false;
     Element room = div().flex_col().h(px(kInner)).shrink(1).min_w(px(0)).scroll_options(sideways).scroll_key(kScroll);
-    room.on_layout(callback([](TabRow& own, bamboo::Rect box) { own.m_room = box; }));
+    room.on_layout(callback([](TabRow& own, bamboo::Rect box) {
+        // The tabs are told their places before this one is.
+        if (std::exchange(own.m_room, box).w != box.w) platform::repaint();
+    }));
     room.on_wheel([&ui](float x, float y) {
         ui.set_scroll_offset_x(kScroll, std::max(0.0f, ui.scroll_offset_x(kScroll) - (x + y) * kWheelStep));
         platform::repaint();

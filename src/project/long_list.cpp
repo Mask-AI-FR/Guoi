@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace guoi::project {
 
@@ -28,16 +29,18 @@ Element LongList::build(Ui& ui, std::size_t count, const MakeRow& make_row) {
     const auto first = static_cast<std::size_t>(std::max(std::floor(top / m_row) - kAround, 0.0f));
     const auto end = std::min(count, static_cast<std::size_t>(std::ceil((top + height) / m_row) + kAround));
 
-    Element out = look::scroll_area(m_key);
-    out.virtualized().virtual_row_height(m_row).virtual_overscan_rows(kAround - 2);
+    Element rows = look::scroll_area(m_key);
+    rows.virtualized().virtual_row_height(m_row).virtual_overscan_rows(kAround - 2);
+    if (first > 0) rows.child(space(static_cast<float>(first) * m_row));
+    for (std::size_t i = first; i < end; ++i) rows.child(make_row(i));
+    if (end < count) rows.child(space(static_cast<float>(count - end) * m_row));
+
+    Element out = look::bar_beside(std::move(rows));
     out.on_layout([box = m_box](bamboo::Rect now) {
         const bool other = now.w != box->w || now.h != box->h;
         *box = now;
         if (other) platform::repaint(); // more rows may fit now, or more words in a row
     });
-    if (first > 0) out.child(space(static_cast<float>(first) * m_row));
-    for (std::size_t i = first; i < end; ++i) out.child(make_row(i));
-    if (end < count) out.child(space(static_cast<float>(count - end) * m_row));
     return out;
 }
 

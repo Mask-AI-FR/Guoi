@@ -23,8 +23,8 @@ namespace {
 
 using Rects = std::vector<bamboo::RectPaint>;
 
-constexpr float kThumbWidth = 6;
 constexpr float kSmallestThumb = 28;
+constexpr float kBesideThumb = 2; // as beside the bar of the code above it
 
 char32_t sign_in(const Line& row, int cell) {
     return cell >= 0 && cell < static_cast<int>(row.cells.size()) ? row.cells[static_cast<std::size_t>(cell)] : U'\0';
@@ -213,7 +213,7 @@ bamboo::Rect thumb_of(const Pane& pane, std::int64_t oldest, std::int64_t end, s
     if (all <= fits || track <= kSmallestThumb) return {};
     const float height = std::max(track * fits / all, kSmallestThumb);
     const float place = std::clamp(static_cast<float>(first - oldest) / (all - fits), 0.0f, 1.0f);
-    return {pane.area.w - kThumbWidth - 3, 4 + (track - height) * place, kThumbWidth, height};
+    return {pane.area.w - look::kScrollBar - kBesideThumb, 4 + (track - height) * place, look::kScrollBar, height};
 }
 
 void draw_scene(const Pane& pane, const Scene& scene, Element& surface) {

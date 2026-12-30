@@ -170,7 +170,7 @@ std::string inside(const std::string& root, const std::string& path) {
 }
 
 Outcome commit_files(const std::string& root, const std::string& message, const std::vector<std::string>& paths) {
-    if (message.find_first_not_of(" \t\r\n") == std::string::npos) return {false, "Write what you changed first."};
+    if (message.find_first_not_of(" \t\r\n") == std::string::npos) return {false, "First write what you changed."};
     if (!Settings::of(root).knows_author()) return {false, "Git needs your name and e-mail first."};
     const Fresh fresh = read_listing(root);
     if (!fresh.good) return {false, fresh.problem};

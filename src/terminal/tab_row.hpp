@@ -7,6 +7,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace guoi::terminal {
@@ -58,7 +59,8 @@ private:
     bool m_field_was_used = false; // it had the keyboard: losing it ends the renaming
     int m_shown = 0;
     std::size_t m_count = 0;
-    bool m_bring_into_view = false;
+    int m_tries = 0; // left, to bring the shown tab into view
+    std::pair<float, float> m_widths; // of the shown tab and of the room, at the last look
     bamboo::Rect m_room{};
 };
 

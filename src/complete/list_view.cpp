@@ -147,15 +147,16 @@ Element draw_rows(bamboo::Ui& ui, List& list, const std::function<void(int)>& ta
     list.first = std::clamp(static_cast<int>(offset / look::kRow), 0, count);
     const int first = std::max(0, list.first - 2);
     const int last = std::min(count, first + kRowsShown + 5);
-    Element out = div().flex_col().h(px(seen)).shrink(0).scroll_enabled().scroll_key(kScroll);
-    out.style().scroll.reserve_space = false; // the bar fits into the empty end of the rows
-    out.virtualized().virtual_row_height(look::kRow).virtual_overscan_rows(2);
-    out.child(div().h(px(static_cast<float>(first) * look::kRow)).shrink(0));
+    Element rows = look::scroll_area(kScroll);
+    // One goes through it with the keyboard: the bar says without the mouse that more comes.
+    rows.style().scroll.reveal = bamboo::ScrollbarReveal::Visible;
+    rows.virtualized().virtual_row_height(look::kRow).virtual_overscan_rows(2);
+    rows.child(div().h(px(static_cast<float>(first) * look::kRow)).shrink(0));
     for (int i = first; i < last; ++i) {
-        out.child(draw_row(list.rows[static_cast<std::size_t>(i)], i == list.chosen, list.width).on_click([take, i] { take(i); }));
+        rows.child(draw_row(list.rows[static_cast<std::size_t>(i)], i == list.chosen, list.width).on_click([take, i] { take(i); }));
     }
-    out.child(div().h(px(static_cast<float>(count - last) * look::kRow)).shrink(0));
-    return out;
+    rows.child(div().h(px(static_cast<float>(count - last) * look::kRow)).shrink(0));
+    return look::bar_beside(std::move(rows), kPadding).grow(0).h(px(seen)).shrink(0);
 }
 
 // A line without the spaces around it and without the signs of a heading.

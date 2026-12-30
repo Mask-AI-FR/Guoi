@@ -43,7 +43,7 @@ void add_keywords(std::vector<Candidate>& out, const Spot& spot) {
         if (fit(spot.word, keyword) == 0) continue;
         Item item;
         item.label = keyword;
-        item.about = "Keyword of " + spot.language->name;
+        item.about = "Word of " + spot.language->name; // names such as abs are among them, not only keywords
         item.kind = ItemKind::keyword;
         out.push_back(made(std::move(item), Trust::keyword, spot.word));
     }

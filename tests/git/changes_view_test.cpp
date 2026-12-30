@@ -5,6 +5,7 @@
 #include "git/plain_words.hpp"
 #include "open_folder.hpp"
 #include "settings/trust.hpp"
+#include "support/seen.hpp"
 
 using namespace guoi;
 using namespace guoi::git;
@@ -29,7 +30,7 @@ TEST_CASE("the button waits for a sentence, then one click saves the changed fil
     CHECK(commits(root) == "1\n");
     open.stage.hover("Commit 2 files");
     open.stage.wait(1);
-    CHECK(open.stage.shows("Write what you changed first"));
+    CHECK(open.stage.shows("First write what you changed"));
 
     open.write_message("Round the prices");
     open.stage.click("Commit 2 files");
@@ -53,6 +54,9 @@ TEST_CASE("a file without its tick stays out of the commit") {
     open.click_tick("orders.py");
     REQUIRE(open.stage.shows("Commit 1 of 2 files"));
     CHECK(open.asked.empty()); // the tick is not the row
+    // Its name is paler now, but it can be read: that of "faint" is measured in the test of the colours.
+    CHECK(test::painted_in(bamboo::detail::frame(), "orders.py", look::tokens().faint));
+    CHECK(test::painted_in(bamboo::detail::frame(), "prices.py", look::tokens().soft));
     open.click_tick("prices.py");
     CHECK(open.stage.shows("Commit")); // nothing is chosen
     open.stage.click("Commit");

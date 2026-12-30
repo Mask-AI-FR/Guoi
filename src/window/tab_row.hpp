@@ -6,6 +6,7 @@
 #include <bamboo/core/app.hpp>
 
 #include <functional>
+#include <utility>
 
 namespace guoi::window {
 
@@ -32,6 +33,7 @@ private:
     int m_under_pointer = 0;
     int m_shown = 0;
     int m_tries = 0; // left, to bring the shown tab into view
+    std::pair<float, float> m_widths; // of the shown tab and of the room, at the last look
     bamboo::Rect m_room;
 };
 

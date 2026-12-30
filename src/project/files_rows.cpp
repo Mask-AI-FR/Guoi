@@ -52,6 +52,7 @@ Element FilesView::State::entry_row(const Tree::Row& row) {
     out.words = entry.name;
     out.chosen = entry.path == open_file || has_keyboard;
     out.keyboard = has_keyboard && by_keyboard;
+    out.pale = entry.ignored;
     if (entry.folder) {
         out.icon = row.open ? "FolderOpen" : "Folder";
         out.strong = true;
@@ -79,7 +80,6 @@ Element FilesView::State::entry_row(const Tree::Row& row) {
     };
     Element line = look::row(*ui, out);
     if (entry.folder) line.child(chevron(row.open, kChevron + step_in(row.depth)));
-    if (entry.ignored) line.opacity(0.7f);
     if (dragged.empty()) look::tip(*ui, line, platform::shown(entry.path));
     make_draggable(line, entry);
     accept_drops(line, entry.folder ? entry.path : parent_of(entry.path));
@@ -94,6 +94,7 @@ Element FilesView::State::note_row(const Tree::Row& row) {
     out.indent = look::kRowRoom + step_in(row.depth);
     out.icon = trouble ? "AlertTriangle" : "FileAdd";
     out.words = trouble ? index.trouble(row.folder) : "New file";
+    out.pale = !trouble;
     if (!trouble) {
         out.click = [weak = weak_from_this(), folder = row.folder] {
             if (const auto state = weak.lock()) state->name_new(Naming::What::file, folder);
@@ -101,7 +102,6 @@ Element FilesView::State::note_row(const Tree::Row& row) {
     }
     Element line = look::row(*ui, out);
     if (trouble) look::tip(*ui, line, out.words);
-    else line.opacity(0.8f);
     accept_drops(line, row.folder);
     mark_target(line, row.folder + "/");
     return line;

@@ -1,0 +1,35 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Guoi builder <builder@guoi.invalid>
+Date: Thu, 31 Dec 2026 00:17:51 +0100
+Subject: [PATCH] A click never reaches what a box cuts off
+
+A click never reaches what a box cuts off. The parts of a row that lie over it (a tick, the arrow of a folder) took the pointer also when their row was scrolled out of its list, above or below it: a click on the button over a list could untick a file nobody saw. Painting cuts them off, so the hit tests do too.
+
+diff --git a/src/input/input.cpp b/src/input/input.cpp
+index 805656f..b6c29a1 100644
+--- a/src/input/input.cpp
++++ b/src/input/input.cpp
+@@ -67,11 +67,22 @@ T find_first(const Frame& frame, const Node& node, T miss, Fn&& query) {
+     return found;
+ }
+ 
++// A box that cuts off its children when it is painted (child_clip in
++// Renderer::paint): what lies outside of it is not on the screen.
++bool cuts_off(const Node& node) {
++    return node.style.clip ||
++           (node.style.scroll.enabled && (node.scroll_max > 0.0f || node.scroll_max_x > 0.0f));
++}
++
+ // An absolutely positioned child escapes its parent's box: that is how a menu
+ // hangs below its trigger. Flow children stay inside the box they were laid
+-// out in, so scrolled-out content is not clickable.
++// out in, so scrolled-out content is not clickable. Nothing escapes a box that
++// cuts it off: the tick of a row that is scrolled out of its list lies behind
++// what stands above the list, and the pointer means what it sees.
+ bool reachable(const Frame& frame, NodeId child, bool contains, float x, float y) {
+     if (contains) return true;
++    const NodeId parent = frame.node(child).parent;
++    if (parent != kInvalidNode && cuts_off(frame.node(parent))) return false;
+     if (frame.node(child).style.position == PositionMode::Absolute) return true;
+     // A flow child still hosts absolutely positioned descendants (a menu
+     // hanging below a short row): descend when they cover the point.

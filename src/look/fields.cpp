@@ -81,7 +81,7 @@ Element window_on(const Field& field, Element text) {
     options.enabled = true;
     options.axis = field.many_lines ? bamboo::ScrollAxis::Vertical : bamboo::ScrollAxis::Horizontal;
     options.mode = field.many_lines ? bamboo::ScrollbarMode::Auto : bamboo::ScrollbarMode::Hidden;
-    options.width = 6;
+    options.width = kScrollBar;
     options.reserve_space = false;
     Element out = div().flex_col().grow().min_w(px(0)).h(bamboo::pct(100)).items_start().clip();
     out.scroll_options(options).scroll_key(field.key + "::scroll");

@@ -28,7 +28,7 @@ TEST_CASE("the button says why it cannot be pressed") {
     const Status status = three_files();
     Draft draft;
     CHECK_FALSE(commit_button(draft, status, false).enabled);
-    CHECK(commit_button(draft, status, false).tip == "Write what you changed first");
+    CHECK(commit_button(draft, status, false).tip == "First write what you changed");
     draft.message = "Change";
     CHECK(commit_button(draft, status, false).enabled);
     CHECK_FALSE(commit_button(draft, status, true).enabled);

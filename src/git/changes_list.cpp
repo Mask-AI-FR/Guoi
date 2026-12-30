@@ -44,7 +44,7 @@ Element tick(const ChangesList& list, int at, bool chosen) {
     const bool fixed = !can_choose(list.status, list.status.files[static_cast<std::size_t>(at)]);
     Element box = div().flex_row().items_center().justify_center().w(px(kTick)).h(px(kTick)).rounded(4);
     if (chosen) box.bg(tokens().pick).child(look::icon("Checkmark", 11, tokens().text));
-    else box.border(1, tokens().edge);
+    else box.bg(tokens().slab).border(1, tokens().faint); // as an empty box in the settings
     // Wider than the box, so it is easy to hit.
     Element out = div().absolute().left(0).top(0).w(px(kLeft + kTick + 5)).h(px(look::kRow)).flex_row().items_center().pl(kLeft);
     if (fixed) box.opacity(0.5f);
@@ -84,6 +84,7 @@ Element file_row(Ui& ui, const ChangesList& list, int at) {
     const bool conflict = change.what == What::conflict;
     if (!conflict) row.note = note;
     row.indent = kLeft + kTick + 9;
+    row.pale = !chosen; // but not too pale: it is read before it gets its tick
     row.chosen = change.path == list.shown;
     row.keyboard = list.cursor == at && ui.surface_focused(kChangesList);
     row.click = [show = list.show, at] { show(at); };
@@ -91,7 +92,6 @@ Element file_row(Ui& ui, const ChangesList& list, int at) {
     Element out = look::row(ui, row);
     if (conflict) out.child(bamboo::spacer()).child(look::label(note, tokens().warning, 11.5f).shrink(0));
     if (!fit.all) look::tip(ui, out, folder.empty() ? name : folder + "/" + name);
-    if (!chosen) out.opacity(0.55f);
     return out.child(tick(list, at, chosen));
 }
 
@@ -106,14 +106,17 @@ Element changes_list(Ui& ui, const ChangesList& list) {
     const int top = static_cast<int>(std::min(ui.scroll_offset(kChangesList), lowest) / look::kRow);
     const int first = std::clamp(top - kSpare, 0, all);
     const int last = std::clamp(top + static_cast<int>(height / look::kRow) + 2 + kSpare, first, all);
-    Element out = look::scroll_area(kChangesList).grow().min_h(px(0)).key(kChangesList).focusable();
-    out.virtualized().virtual_row_height(look::kRow).virtual_overscan_rows(static_cast<float>(kSpare));
+    Element rows = look::scroll_area(kChangesList);
+    rows.virtualized().virtual_row_height(look::kRow).virtual_overscan_rows(static_cast<float>(kSpare));
+    const auto space = [](int count) { return div().h(px(static_cast<float>(count) * look::kRow)).shrink(0); };
+    rows.child(space(first));
+    for (int at = first; at < last; ++at) rows.child(file_row(ui, list, at));
+    rows.child(space(all - last));
+
+    Element out = look::bar_beside(std::move(rows)).key(kChangesList).focusable();
     out.on_layout(list.laid_out);
     out.on_key([press = list.press](int key, int action, int mods) { return action != 0 && press(key, mods); });
-    const auto space = [](int rows) { return div().h(px(static_cast<float>(rows) * look::kRow)).shrink(0); };
-    out.child(space(first));
-    for (int at = first; at < last; ++at) out.child(file_row(ui, list, at));
-    return out.child(space(all - last));
+    return out;
 }
 
 } // namespace guoi::git

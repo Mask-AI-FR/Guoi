@@ -3,6 +3,7 @@
 #include "keys/keys.hpp"
 #include "look/control.hpp"
 #include "look/floating.hpp"
+#include "look/keyboard.hpp"
 #include "look/tips.hpp"
 #include "look/widgets.hpp"
 #include "platform/tasks.hpp"
@@ -13,6 +14,7 @@
 #include <algorithm>
 #include <cmath>
 #include <optional>
+#include <span>
 
 namespace guoi::look {
 
@@ -26,6 +28,8 @@ constexpr float kGroupLine = 9;
 constexpr float kLeast = 180;
 constexpr float kMost = 380;
 constexpr float kAway = 8; // from the edge of the window
+constexpr float kBeside = kPadding + 1; // the border is a pixel
+constexpr std::string_view kList = "look/menu"; // the area it scrolls in
 
 struct Menu {
     std::vector<MenuItem> items;
@@ -55,14 +59,29 @@ void run_item(int at) {
     item.run();
 }
 
+float height_of(std::span<const MenuItem> items) {
+    float height = 0;
+    for (const MenuItem& item : items) height += item.words.empty() ? kGroupLine : kRow;
+    return height;
+}
+
+// A menu that is higher than the window scrolls along with the keyboard.
+void choose(Menu& menu, int at) {
+    menu.chosen = at;
+    if (Ui* const ui = window(); ui && menu.window_height > 0) {
+        const float top = height_of(std::span(menu.items).first(static_cast<std::size_t>(at)));
+        const float seen = menu.window_height - 2 * (kAway + kBeside);
+        ui->set_scroll_offset(kList, std::clamp(ui->scroll_offset(kList), top + kRow - seen, top));
+    }
+    platform::repaint();
+}
+
 // Steps over lines and items that are off, and goes around at the ends.
 void step(Menu& menu, int start, int by) {
     const int count = static_cast<int>(menu.items.size());
     for (int i = 0, at = start; i < count; ++i) {
         at = (at + by + count) % count;
-        if (!can_choose(menu.items[static_cast<std::size_t>(at)])) continue;
-        menu.chosen = at;
-        return platform::repaint();
+        if (can_choose(menu.items[static_cast<std::size_t>(at)])) return choose(menu, at);
     }
 }
 
@@ -75,8 +94,7 @@ void jump(Menu& menu, char32_t sign) {
         const int at = (std::max(menu.chosen, -1) + i + count) % count;
         const MenuItem& item = menu.items[static_cast<std::size_t>(at)];
         if (!can_choose(item) || small_letter(static_cast<unsigned char>(item.words.front())) != small_letter(sign)) continue;
-        menu.chosen = at;
-        return platform::repaint();
+        return choose(menu, at);
     }
 }
 
@@ -92,14 +110,8 @@ float width_of(const Menu& menu) {
         const float shortcut = item.shortcut.empty() ? 0 : wide(item.shortcut, kSmallText) + 28;
         widest = std::max(widest, wide(item.words, kTextSize) + shortcut);
     }
-    const float around = 2 * (kPadding + 1) + 18 + (has_drawings(menu) ? 24.0f : 0.0f);
+    const float around = 2 * kBeside + 18 + (has_drawings(menu) ? 24.0f : 0.0f);
     return std::clamp(widest + around + 2, kLeast, kMost);
-}
-
-float height_of(const Menu& menu) {
-    float height = 2 * (kPadding + 1);
-    for (const MenuItem& item : menu.items) height += item.words.empty() ? kGroupLine : kRow;
-    return height;
 }
 
 Element line_in_menu() {
@@ -149,6 +161,7 @@ Place place_of(const Menu& menu, float width, float height) {
 void show(Menu menu) {
     if (menu.items.empty()) return;
     hide_tip();
+    if (Ui* const ui = window()) ui->set_scroll_offset(kList, 0); // not where the last one was left
     open_one() = std::move(menu);
     platform::repaint();
 }
@@ -198,14 +211,14 @@ Element menu_view(Ui& ui) {
         return {};
     }
     const float width = width_of(menu);
-    const float height = std::min(height_of(menu), menu.window_height - 2 * kAway);
+    const float height = std::min(height_of(menu.items) + 2 * kBeside, menu.window_height - 2 * kAway);
     const Place place = place_of(menu, width, height);
-    Element box = floating_box(width, 10).absolute().left(place.left).top(place.top).h(px(height));
-    Element list = scroll_area("look/menu").p(kPadding);
+    Element box = floating_box(width, 10).absolute().left(place.left).top(place.top).h(px(height)).p(kPadding);
+    Element list = scroll_area(kList);
     for (int i = 0; i < static_cast<int>(menu.items.size()); ++i) {
         list.child(menu.items[static_cast<std::size_t>(i)].words.empty() ? line_in_menu() : item_view(ui, menu, i));
     }
-    box.child(std::move(list));
+    box.child(bar_beside(std::move(list), kPadding));
     Element out = catcher(menu.window_width, menu.window_height);
     out.on_click(close_menu).on_right_click([](float, float) { close_menu(); });
     return out.child(std::move(box));

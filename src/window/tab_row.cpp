@@ -28,6 +28,10 @@ constexpr float kWheelStep = 60;
 constexpr int kMiddleButton = 2;
 constexpr float kLongestName = 260;
 constexpr float kLongestFolder = 160;
+// To bring a tab into view. A new or a wider one makes the row longer, and how far
+// it can scroll is known only after that: the first try may fall short, the second
+// one gets there.
+constexpr int kTries = 2;
 // Layers: without them the letters below shine through.
 constexpr int kAboveNames = 1;
 constexpr int kDragged = 2;
@@ -156,10 +160,14 @@ void TabRow::dropped(const Tabs& tabs, const bamboo::DropEvent& drop) {
 }
 
 void TabRow::bring_into_view(Ui& ui, bamboo::Rect tab) {
+    // The dot of unsaved words makes a tab wider, and the window can get narrower.
+    const std::pair widths(tab.w, m_room.w);
+    if (std::exchange(m_widths, widths) != widths) m_tries = kTries;
     if (m_tries == 0 || m_room.w <= 0) return;
     --m_tries;
     const float before = m_room.x + kPad - tab.x;
-    const float after = tab.x + tab.w - (m_room.x + m_room.w - kPad);
+    // Of a tab that is wider than the room its beginning can be read.
+    const float after = std::min(tab.x + tab.w - (m_room.x + m_room.w - kPad), -before);
     if (before > 0) ui.set_scroll_offset_x(kScroll, std::max(0.0f, ui.scroll_offset_x(kScroll) - before));
     else if (after > 0) ui.set_scroll_offset_x(kScroll, ui.scroll_offset_x(kScroll) + after);
     else return;
@@ -169,10 +177,7 @@ void TabRow::bring_into_view(Ui& ui, bamboo::Rect tab) {
 Element TabRow::build(Ui& ui, Tabs& tabs) {
     const Tab* current = tabs.current();
     const int shown = current ? current->id : 0;
-    // A new tab makes the row longer, and how far it can scroll is known only
-    // after that: the first try may fall short, the second one gets there.
-    if (shown != m_shown) m_tries = 2;
-    m_shown = shown;
+    if (std::exchange(m_shown, shown) != shown) m_tries = kTries;
 
     // As wide as the tabs need: stretched to its room there is nothing to scroll.
     Element row = div().flex_row().items_center().gap(2).fit_width().h(px(look::kTabBar)).px(kPad).shrink(0).drag_bounds();
@@ -191,7 +196,10 @@ Element TabRow::build(Ui& ui, Tabs& tabs) {
     sideways.mode = bamboo::ScrollbarMode::Hidden;
     sideways.reserve_space = false;
     Element out = div().flex_col().h(px(look::kTabBar)).shrink(0).scroll_options(sideways).scroll_key(kScroll);
-    out.on_layout([this](bamboo::Rect box) { m_room = box; });
+    out.on_layout([this](bamboo::Rect box) {
+        // The tabs are told their places before this one is.
+        if (std::exchange(m_room, box).w != box.w) platform::repaint();
+    });
     // A mouse has one wheel, and there is nothing to scroll down here.
     out.on_wheel([&ui](float x, float y) {
         ui.set_scroll_offset_x(kScroll, std::max(0.0f, ui.scroll_offset_x(kScroll) - (x + y) * kWheelStep));

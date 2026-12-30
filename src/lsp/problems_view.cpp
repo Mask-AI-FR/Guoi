@@ -225,9 +225,15 @@ struct ProblemsView::State : std::enable_shared_from_this<ProblemsView::State> {
         const float seen = std::min(ui.scroll_offset(kList), std::max(0.0f, bottom - height));
         const int first = std::max(0, row_at(seen) - kSpare);
         const int last = std::min(all, row_at(seen + height) + 1 + kSpare);
-        Element out = look::scroll_area(kList).key(kList).focusable();
+        Element shown = look::scroll_area(kList);
         // The lowest row there is, so never more is scrolled than what was built.
-        out.virtualized().virtual_row_height(look::kRow).virtual_overscan_rows(static_cast<float>(kSpare));
+        shown.virtualized().virtual_row_height(look::kRow).virtual_overscan_rows(static_cast<float>(kSpare));
+        const auto space = [](float room) { return div().h(px(room)).shrink(0); };
+        shown.child(space(rows[static_cast<std::size_t>(first)].top));
+        for (int at = first; at < last; ++at) shown.child(rows[static_cast<std::size_t>(at)].mark < 0 ? file_row(ui, at) : mark_row(ui, at));
+        shown.child(space(last < all ? bottom - rows[static_cast<std::size_t>(last)].top : 0));
+
+        Element out = look::bar_beside(std::move(shown)).key(kList).focusable();
         out.on_layout([weak = weak_from_this()](bamboo::Rect now) {
             const auto self = weak.lock();
             if (!self) return;
@@ -238,10 +244,7 @@ struct ProblemsView::State : std::enable_shared_from_this<ProblemsView::State> {
             if (other) platform::repaint(); // more may fit now
         });
         out.on_key([self = shared_from_this(), &ui](int key, int action, int mods) { return action != 0 && self->key(ui, key, mods); });
-        const auto space = [](float room) { return div().h(px(room)).shrink(0); };
-        out.child(space(rows[static_cast<std::size_t>(first)].top));
-        for (int at = first; at < last; ++at) out.child(rows[static_cast<std::size_t>(at)].mark < 0 ? file_row(ui, at) : mark_row(ui, at));
-        return out.child(space(last < all ? bottom - rows[static_cast<std::size_t>(last)].top : 0));
+        return out;
     }
 
     // ── when nobody looks for problems ──────────────────────────────────────
