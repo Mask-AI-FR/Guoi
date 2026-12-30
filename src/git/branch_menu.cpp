@@ -86,7 +86,11 @@ void open_branch_menu(const std::shared_ptr<Repository>& repository, float x, fl
 }
 
 void open_branch_menu(const std::shared_ptr<Repository>& repository, float x, float y, BranchHooks hooks) {
-    if (!repository || !repository->status().known) return;
+    if (!repository) return;
+    const Status& status = repository->status();
+    // Nobody can say which branches there are. Whoever asks for them hears why.
+    if (!status.known && !status.problem.empty()) return look::say(status.problem, true);
+    if (!status.known) return;
     const Asked asked{repository, x, y, std::move(hooks)};
     repository->all_branches([asked](std::vector<Branch> all) {
         // Something else was opened while Git was slow: the menu comes too late.

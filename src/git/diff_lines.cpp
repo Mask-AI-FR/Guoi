@@ -200,7 +200,8 @@ Element diff_lines(Ui& ui, const DiffLines& lines) {
     const int first = std::clamp(top - kSpareRows, 0, all);
     const int last = std::clamp(top + static_cast<int>(lines.height / row) + 2 + kSpareRows, first, all);
 
-    Element scrolled = div().flex_col().size_full().min_h(px(0)).scroll_options(thin_bar(bamboo::ScrollAxis::Vertical)).scroll_key(lines.key);
+    // No height in percent, for the same reason as in DiffView::build().
+    Element scrolled = div().flex_col().grow().min_h(px(0)).scroll_options(thin_bar(bamboo::ScrollAxis::Vertical)).scroll_key(lines.key);
     scrolled.virtualized().virtual_row_height(row).virtual_overscan_rows(static_cast<float>(kSpareRows));
     scrolled.child(space(kDiffTop + static_cast<float>(first) * row));
     const Drawing drawing(ui, lines, sizes);

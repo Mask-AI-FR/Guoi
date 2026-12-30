@@ -26,7 +26,9 @@ struct FileChange {
 };
 
 struct Status {
-    bool known = false;    // false until Git answered for the first time
+    // False until Git answered for the first time, and while it cannot answer and
+    // there is no list from before: then nobody may say that nothing changed.
+    bool known = false;
     std::string problem;   // why Git could not answer the last time, for the screen
     std::string commit;    // the last commit; empty when there was none yet
     std::string branch;    // or a short commit when no branch is checked out

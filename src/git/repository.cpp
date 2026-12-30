@@ -111,7 +111,7 @@ struct Repository::State : std::enable_shared_from_this<Repository::State> {
         if (!fresh.problem.empty()) {
             // The last list stays. An empty one would say that everything is saved.
             Status kept = status;
-            kept.known = true;
+            kept.known = !kept.files.empty();
             kept.problem = std::move(fresh.problem);
             fresh = std::move(kept);
         }

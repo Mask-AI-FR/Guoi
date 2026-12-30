@@ -207,8 +207,8 @@ Element no_git_page(Ui& ui, const State& state) {
 Element page_of(Ui& ui, const State& state, const Owner& repository) {
     const Status& status = repository->status();
     const Desk& desk = state->desk(*repository);
-    if (!status.known) return div().grow();
     if (!status.problem.empty() && status.files.empty()) return problem_page(ui, repository);
+    if (!status.known) return div().grow();
     const bool clean = status.files.empty() && status.busy.empty();
     Element out = div().flex_col().grow().min_h(px(0)).gap(10);
     if (!status.busy.empty()) out.child(unfinished_notice(ui, state, repository));

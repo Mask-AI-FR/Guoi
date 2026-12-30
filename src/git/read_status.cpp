@@ -273,7 +273,6 @@ Fresh read_listing(const std::string& root) {
 
 Status read_status(const std::string& root) {
     Status out;
-    out.known = true;
     const Settings settings = Settings::of(root);
     out.problem = reason_to_stay_out(root, settings);
     if (!out.problem.empty()) return out;
@@ -283,6 +282,7 @@ Status read_status(const std::string& root) {
         out.problem = fresh.problem;
         return out;
     }
+    out.known = true;
     fill_place(out, root, fresh.listing, settings);
     out.busy = unfinished(root);
     if (!out.busy.empty()) out.proposed_message = proposed_message(root);

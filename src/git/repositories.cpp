@@ -33,9 +33,10 @@ struct Repositories::State : std::enable_shared_from_this<Repositories::State> {
     }
 
     void news() {
-        const bool all_known = std::all_of(all.begin(), all.end(), [](const auto& one) { return one->status().known; });
+        // One that Git cannot read has answered too: more will not come.
+        const bool all_answered = std::all_of(all.begin(), all.end(), [](const auto& one) { return one->status().known || !one->status().problem.empty(); });
         // From now on it stays: after a commit the view must not jump away.
-        if (chosen.empty() && looked && all_known && !all.empty()) chosen = pick()->root();
+        if (chosen.empty() && looked && all_answered && !all.empty()) chosen = pick()->root();
         if (changed) changed();
     }
 

@@ -245,7 +245,7 @@ TEST_CASE("a folder that Git cannot read says why and keeps quiet otherwise") {
     const std::string root = box.repository("broken");
     box.write(root + "/.git/config", "[core\n");
     const Status status = read_status(root);
-    CHECK(status.known);
+    CHECK_FALSE(status.known); // an empty list alone would say that nothing changed
     CHECK(status.files.empty());
     CHECK(status.problem.find("settings of Git") != std::string::npos);
 }

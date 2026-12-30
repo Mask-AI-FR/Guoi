@@ -357,7 +357,9 @@ bamboo::Element DiffView::build(bamboo::Ui& ui) {
     if (std::exchange(s.wants_keyboard, false)) ui.request_focus(s.key());
 
     const DiffBar bar = s.bar(ui);
-    Element out = div().flex_col().size_full().min_h(px(0)).bg(tokens().slab);
+    // Never a height in percent here: beside a list that is longer than the window
+    // it is as little as the bar above needs, and then no line of the file is seen.
+    Element out = div().flex_col().grow().min_h(px(0)).bg(tokens().slab);
     out.key(s.key()).focusable().on_key([&ui, weak = std::weak_ptr(m_state)](int pressed, int action, int mods) {
         const auto self = weak.lock();
         return self && action != 0 && self->press(ui, pressed, mods);

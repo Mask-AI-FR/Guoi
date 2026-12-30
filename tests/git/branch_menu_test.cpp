@@ -56,6 +56,17 @@ TEST_CASE("the menu shows where we are and the other branches, newest first") {
     CHECK_MESSAGE(seen.stage.shows("You are in cake now."), seen.stage.words());
 }
 
+TEST_CASE("where Git cannot read the project, whoever asks for its branches hears why") {
+    const Sandbox box;
+    const std::string root = box.repository("broken");
+    Sandbox::write(root + "/.git/config", "[core\n");
+    Seen seen(root);
+    if (!seen.stage.works()) return;
+    seen.open();
+    CHECK_MESSAGE(seen.stage.shows("The settings of Git cannot be read."), seen.stage.words());
+    CHECK_FALSE(seen.stage.shows("New branch"));
+}
+
 TEST_CASE("Git does not go to a branch where work would be lost, and one press shows that work") {
     const Sandbox box;
     const std::string root = make_bakery(box);
