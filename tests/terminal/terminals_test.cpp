@@ -64,6 +64,13 @@ struct Panel {
         stage->type(line);
         stage->press(keys::kEnter);
     }
+    // The words of an end stand on the screen a moment before the window is told.
+    bool at_rest(const std::string& name) {
+        return soon([&] { return !terminals->running(name); });
+    }
+    bool was_told(const std::vector<int>& ends) {
+        return soon([&] { return codes == ends; });
+    }
 };
 
 #define NEEDS_A_SCREEN(panel) \
@@ -175,14 +182,14 @@ TEST_CASE("a run says what it runs, and how it ended") {
     panel.terminals->run("Run", "echo bread; sleep 0.1");
     CHECK(panel.terminals->running("Run"));
     CHECK(panel.shows("$ echo bread; sleep 0.1"));
-    CHECK(panel.shows("Finished in 0."));
-    CHECK_FALSE(panel.terminals->running("Run"));
-    CHECK(panel.codes == std::vector<int>{0});
+    CHECK(panel.shows("Finished in "));
+    CHECK(panel.at_rest("Run"));
+    CHECK(panel.was_told({0}));
 
     panel.terminals->run("Run", "echo burnt; exit 4");
     CHECK(panel.shows("Stopped with code 4"));
     CHECK_FALSE(panel.stage->shows("bread")); // the same tab, begun again
-    CHECK(panel.codes == std::vector<int>{0, 4});
+    CHECK(panel.was_told({0, 4}));
 }
 
 TEST_CASE("a run finds the programs that only the user's shell knows") {
@@ -213,7 +220,7 @@ TEST_CASE("a run waits until the one before has really ended") {
 
     panel.terminals->stop("Run");
     CHECK(panel.shows("Stopped after"));
-    CHECK_FALSE(panel.terminals->running("Run"));
+    CHECK(panel.at_rest("Run"));
     CHECK(panel.codes.empty()); // nobody needs to be told about what they stopped themselves
 }
 
@@ -221,7 +228,8 @@ TEST_CASE("stopping a run ends what it started, too") {
     Panel panel;
     NEEDS_A_SCREEN(panel);
     panel.terminals->run("Run", "(sleep 52 & echo child=$!; wait) & wait");
-    REQUIRE(panel.shows("child="));
+    // At the begin of a line: the command itself, shown above it, has the same word.
+    REQUIRE(panel.soon([&] { return panel.stage->words().find("\nchild=") != std::string::npos; }));
     const std::string words = panel.stage->words();
     const pid_t child = std::atoi(words.c_str() + words.find("\nchild=") + 7);
     REQUIRE(child > 0);

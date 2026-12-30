@@ -137,6 +137,19 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # On a screen that is not there, drawn by the processor. The line it waits
+      # for comes once the first picture was drawn; then the app is asked to end.
+      - name: Start the finished app
+        if: matrix.kind == 'app'
+        run: |
+          sudo apt-get install --yes --no-install-recommends xvfb xauth mesa-vulkan-drivers
+          mkdir -p "$RUNNER_TEMP/home"
+          timeout --signal=TERM --kill-after=10 20 env HOME="$RUNNER_TEMP/home" \
+            xvfb-run --auto-servernum --server-args='-screen 0 1280x800x24' \
+            ./guoi-*-linux-x64/bin/guoi "$PWD/src" > start.log 2>&1 || true
+          cat start.log
+          grep -q 'Startup:' start.log
+
       # The archive keeps which files are programs; a plain zip would lose that.
       - name: Leave it as a download
         if: matrix.kind == 'app'

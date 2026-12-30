@@ -1,12 +1,12 @@
 #include "platform/process.hpp"
 
+#include "platform/pidfd.hpp"
 #include "platform/shell.hpp"
 
 #include <fcntl.h>
 #include <poll.h>
 #include <signal.h>
 #include <spawn.h>
-#include <sys/pidfd.h>
 #include <sys/resource.h>
 #include <sys/wait.h>
 #include <unistd.h>

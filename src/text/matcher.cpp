@@ -15,7 +15,7 @@ namespace guoi::text {
 namespace {
 
 constexpr std::size_t kLongestPattern = 4000;       // bytes somebody can type
-constexpr std::size_t kBiggestPattern = 2'000'000;  // "((a{1,999}){1,999}){1,999}" would need gigabytes
+[[maybe_unused]] constexpr std::size_t kBiggestPattern = 2'000'000;  // "((a{1,999}){1,999}){1,999}" would need gigabytes
 constexpr std::uint32_t kMostTries = 2'000'000;     // for one match; see too_hard
 constexpr std::uint32_t kMostMemory = 64 * 1024;    // KB, when there is no just-in-time compiler
 constexpr std::size_t kStackStart = 32 * 1024;
@@ -130,7 +130,9 @@ struct Matcher::Tools {
 Code Matcher::Tools::compile(const std::string& pattern, std::uint32_t options) {
     const CompileContext limits(pcre2_compile_context_create(nullptr));
     pcre2_set_max_pattern_length(limits.get(), kLongestPattern);
+#if PCRE2_MAJOR > 10 || PCRE2_MINOR >= 44
     pcre2_set_max_pattern_compiled_length(limits.get(), kBiggestPattern);
+#endif // an older one, such as that of Ubuntu 24.04, stops by itself at 64 KB
     // A file with both kinds of line ends keeps its '\r' in the text.
     pcre2_set_newline(limits.get(), PCRE2_NEWLINE_ANYCRLF);
     int error = 0;
