@@ -60,28 +60,42 @@ bool note_is_from_the_stop(const std::string& root, const std::string& busy) {
     return !missing && note <= mark && mark - note < std::chrono::seconds(1);
 }
 
-// What is different from that note was typed. Without one that counts everything
+// What stopped, and what that note says about it.
+struct Stop {
+    bool puts_back_all = false;  // a rebase does, all others only the files in Git's list
+    std::optional<Names> typed;  // different from the note; nothing without one that counts
+    std::optional<Names> merged; // what the note has otherwise than the last commit
+};
+
+Stop look_at_stop(const std::string& root, const std::string& busy) {
+    Stop out{.puts_back_all = busy == "rebase"};
+    if (!note_is_from_the_stop(root, busy)) return out;
+    out.typed = different(root, {"AUTO_MERGE"});
+    out.merged = different(root, {"HEAD", "AUTO_MERGE"});
+    return out;
+}
+
+bool stays_as_it_is(const Entry& entry, const Stop& stop) { return entry.untracked || (!entry.prepared() && !stop.puts_back_all); }
+
+bool is_apart(const Entry& entry, const Stop& stop) {
+    if (entry.only_named()) return true;
+    return !stop.puts_back_all && !entry.conflict && stop.merged && !stop.merged->contains(entry.path);
+}
+
+// What is different from Git's note was typed. Without one that counts everything
 // that changed does: a copy too many is better than a line too few.
-InTheWay in_the_way(const std::string& root, const Listing& listing, const std::string& busy) {
-    std::optional<Names> typed;
-    std::optional<Names> merged;
-    if (note_is_from_the_stop(root, busy)) {
-        typed = different(root, {"AUTO_MERGE"});
-        merged = different(root, {"HEAD", "AUTO_MERGE"});
-    }
-    const bool rebase = busy == "rebase"; // the only one that puts back every file
+InTheWay in_the_way(const Listing& listing, const Stop& stop) {
     InTheWay out;
     for (const Entry& entry : listing.entries) {
-        if (entry.untracked || (!entry.prepared() && !rebase)) continue; // stays as it is
-        const bool not_merged = !rebase && !entry.conflict && merged && !merged->contains(entry.path);
-        if (not_merged || entry.only_named()) {
+        if (stays_as_it_is(entry, stop)) continue;
+        if (is_apart(entry, stop)) {
             out.apart.push_back(entry.path);
             if (!entry.from.empty()) out.apart.push_back(entry.from);
             continue;
         }
-        if (typed && !typed->contains(entry.path)) continue;
+        if (stop.typed && !stop.typed->contains(entry.path)) continue;
         out.typed.push_back(entry.path);
-        if (!rebase && !entry.conflict && entry.disk != '.') out.later.push_back(entry.path);
+        if (!stop.puts_back_all && !entry.conflict && entry.disk != '.') out.later.push_back(entry.path);
     }
     return out;
 }
@@ -117,7 +131,7 @@ Outcome give_up_started(const std::string& root) {
     if (busy.empty()) return {true, "Everything is finished here."};
     const Fresh fresh = read_listing(root);
     if (!fresh.good) return {false, fresh.problem};
-    InTheWay way = in_the_way(root, fresh.listing, busy);
+    InTheWay way = in_the_way(fresh.listing, look_at_stop(root, busy));
     std::erase_if(way.typed, [&root](const std::string& path) { return !can_be_copied(root, path); });
     for (const std::string& file : way.typed) {
         // Closed: without a copy nothing is given up.

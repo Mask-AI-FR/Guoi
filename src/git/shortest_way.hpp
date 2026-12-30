@@ -54,6 +54,10 @@ private:
     // How far somebody gets in `reached` with one more line taken or left out.
     static int step(const std::vector<int>& reached, int at, bool lowest, bool highest);
     Middle find_middle(const Part& part);
+    // One round each, with `far` lines taken or left out: from the start of the
+    // part, and from its end. The middle is where the two meet.
+    Middle search_forward(const Part& part, int far);
+    Middle search_backward(const Part& part, int far);
 
     std::span<const int> m_before;
     std::span<const int> m_now;

@@ -217,23 +217,34 @@ struct DiffView::State : std::enable_shared_from_this<DiffView::State> {
     Element body(Ui& ui);
     DiffBar bar(Ui& ui);
 
+    // 1 for the keys that go to the next change, -1 for those that go back, else 0.
+    static int wanted_change(int pressed, int mods) {
+        const bool alt = mods == keys::kAlt; // the same on a keyboard without F keys
+        const bool f7 = pressed == keys::kF1 + 6;
+        if ((f7 && mods == 0) || (alt && pressed == keys::kDown)) return 1;
+        if ((f7 && mods == keys::kShift) || (alt && pressed == keys::kUp)) return -1;
+        return 0;
+    }
+
     bool press(Ui& ui, int pressed, int mods) {
         if (!comparison) return false;
-        const bool alt = mods == keys::kAlt;
-        const bool f7 = pressed == keys::kF1 + 6;
-        if ((f7 && mods == 0) || (alt && pressed == keys::kDown)) go_to_change(ui, 1);
-        else if ((f7 && mods == keys::kShift) || (alt && pressed == keys::kUp)) go_to_change(ui, -1);
-        else if (mods != 0) return false;
-        else if (pressed == keys::kDown) scroll(ui, row_height());
-        else if (pressed == keys::kUp) scroll(ui, -row_height());
-        else if (pressed == keys::kRight) move_sideways(ui, lines(), kSideways);
-        else if (pressed == keys::kLeft) move_sideways(ui, lines(), -kSideways);
-        else if (pressed == keys::kPageDown) scroll(ui, height() - row_height());
-        else if (pressed == keys::kPageUp) scroll(ui, row_height() - height());
-        else if (pressed == keys::kHome) scroll(ui, -ui.scroll_max(key()));
-        else if (pressed == keys::kEnd) scroll(ui, ui.scroll_max(key()));
-        else if (pressed == keys::kEnter || pressed == keys::kNumberPadEnter) open_here();
-        else return false;
+        if (const int direction = wanted_change(pressed, mods); direction != 0) {
+            go_to_change(ui, direction);
+            return true;
+        }
+        if (mods != 0) return false;
+        switch (pressed) {
+        case keys::kDown: scroll(ui, row_height()); break;
+        case keys::kUp: scroll(ui, -row_height()); break;
+        case keys::kRight: move_sideways(ui, lines(), kSideways); break;
+        case keys::kLeft: move_sideways(ui, lines(), -kSideways); break;
+        case keys::kPageDown: scroll(ui, height() - row_height()); break;
+        case keys::kPageUp: scroll(ui, row_height() - height()); break;
+        case keys::kHome: scroll(ui, -ui.scroll_max(key())); break;
+        case keys::kEnd: scroll(ui, ui.scroll_max(key())); break;
+        case keys::kEnter: case keys::kNumberPadEnter: open_here(); break;
+        default: return false;
+        }
         return true;
     }
 };
@@ -258,11 +269,13 @@ Message message_for(const std::string& path, const Comparison& comparison, const
         return {"File", news, "It is not made of lines of text, so there is nothing to compare line by line."};
     }
     if (!versions.only.empty()) return {"Info", "No line changed", versions.only};
-    if (change && change->own_project) return {"Folder", "This folder is a project of its own", words_for_own_project(change->what)};
-    if (change && change->what == What::renamed) return {"Pencil", "Only the name changed", "It was " + file_name(change->from) + " before."};
-    if (change && !versions.was_there) return {"File", "This file is new and empty", {}};
-    if (change && !versions.is_there) return {"File", "This empty file was deleted", {}};
-    return {"CheckmarkCircle", "No changes", "This file is as in your last commit."};
+    const Message no_changes{"CheckmarkCircle", "No changes", "This file is as in your last commit."};
+    if (!change) return no_changes;
+    if (change->own_project) return {"Folder", "This folder is a project of its own", words_for_own_project(change->what)};
+    if (change->what == What::renamed) return {"Pencil", "Only the name changed", "It was " + file_name(change->from) + " before."};
+    if (!versions.was_there) return {"File", "This file is new and empty", {}};
+    if (!versions.is_there) return {"File", "This empty file was deleted", {}};
+    return no_changes;
 }
 
 } // namespace

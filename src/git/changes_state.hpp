@@ -5,6 +5,7 @@
 #include "git/changes_draft.hpp"
 #include "git/changes_view.hpp"
 #include "git/repositories.hpp"
+#include "look/widgets.hpp"
 
 #include <bamboo/core/app.hpp>
 
@@ -67,7 +68,8 @@ struct ChangesState : std::enable_shared_from_this<ChangesState> {
     void flip(const Repository& repository, int row);
     void choose_all(const Repository& repository, bool in);
     void choose_only(const Repository& repository, const std::string& path);
-    void open_menu(bamboo::Ui& ui, const Owner& repository, int row, float x, float y);
+    // For a right click. Nothing when the row is gone.
+    [[nodiscard]] std::vector<look::MenuItem> menu_of(bamboo::Ui& ui, const Owner& repository, int row);
     bool press(bamboo::Ui& ui, const Owner& repository, int key, int mods);
     // Fits what is kept here to a status that may be new.
     void catch_up(const Repository& repository);
@@ -88,6 +90,7 @@ private:
     void send(const Owner& repository);
     void committed(const Owner& repository, const Outcome& outcome);
     bool move(bamboo::Ui& ui, const Owner& repository, int key);
+    bool press_on_file(const Owner& repository, int key);
     void show_soon(const Owner& repository);
 };
 

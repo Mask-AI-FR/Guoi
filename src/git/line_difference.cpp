@@ -172,6 +172,17 @@ std::vector<Block> blocks_between(const std::vector<int>& partner, int now_count
     return out;
 }
 
+// How many columns a line begins to the right, or kNone for an empty one.
+int indent_of(std::string_view line) {
+    int columns = 0;
+    for (const char sign : line) {
+        if (sign == ' ') ++columns;
+        else if (sign == '\t') columns += 4;
+        else return sign == '\n' || sign == '\r' ? kNone : columns;
+    }
+    return kNone;
+}
+
 // How well a border reads just before line `at`: lower is better. Best is a
 // line far to the left that follows an empty one, where a new piece starts.
 int border_cost(const std::vector<std::string_view>& lines, int at) {
@@ -181,15 +192,7 @@ int border_cost(const std::vector<std::string_view>& lines, int at) {
     constexpr int kClosing = 30;
     constexpr int kColumn = 10;
     const int count = static_cast<int>(lines.size());
-    const auto indent = [&lines](int line) {
-        int columns = 0;
-        for (const char sign : lines[static_cast<std::size_t>(line)]) {
-            if (sign == ' ') ++columns;
-            else if (sign == '\t') columns += 4;
-            else return sign == '\n' || sign == '\r' ? kNone : columns;
-        }
-        return kNone;
-    };
+    const auto indent = [&lines](int line) { return indent_of(lines[static_cast<std::size_t>(line)]); };
     int cost = at > 0 && indent(at - 1) != kNone ? kNoEmptyBefore : 0;
     if (at >= count) return cost;
     if (indent(at) == kNone) cost += kEmptyHere;

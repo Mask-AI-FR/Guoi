@@ -207,6 +207,7 @@ std::unordered_map<std::string, Numbers> parse_numbers(std::string_view bytes) {
     return out;
 }
 
+// More branches than usual: the job is this list of all states a file has in Git.
 std::optional<What> what_happened(const Entry& entry) {
     if (entry.conflict) return What::conflict;
     if (entry.untracked) return What::added;

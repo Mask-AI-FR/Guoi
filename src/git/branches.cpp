@@ -19,6 +19,19 @@ Branch from_server(std::string_view ref, const std::vector<std::string>& remotes
     return slash == std::string_view::npos ? Branch{} : Branch{std::string(ref.substr(slash + 1)), std::string(ref.substr(0, slash))};
 }
 
+// Git takes no spaces in a name, and none of these signs.
+bool is_refused(char32_t codepoint, std::string_view sign) {
+    constexpr std::string_view kRefused = "~^:?*[]\\\"'{}@";
+    return codepoint <= 0x20 || codepoint == 0x7F || codepoint == 0xFFFD || sign.find_first_of(kRefused) != std::string_view::npos;
+}
+
+// Nor two dots or two slashes in a row, nor a dash or a dot where a part begins.
+bool may_follow(char last, char next) {
+    if (next == '-') return last != '-' && last != '/';
+    if (next == '.') return last != '.' && last != '/';
+    return next != '/' || last != '/';
+}
+
 } // namespace
 
 std::vector<Branch> list_branches(const std::string& root) {
@@ -68,13 +81,8 @@ std::string branch_name_from(std::string_view typed) {
         const text::Decoded next = text::decode(typed, at);
         const std::string_view sign = typed.substr(at, static_cast<std::size_t>(std::max(next.bytes, 1)));
         at += sign.size();
-        // Git takes no spaces and none of these, and no name with two dots,
-        // two slashes or a dash at the start.
-        const bool refused = next.codepoint <= 0x20 || next.codepoint == 0x7F || next.codepoint == 0xFFFD || sign.find_first_of("~^:?*[]\\\"'{}@") != std::string_view::npos;
-        const char plain = refused ? '-' : sign.size() == 1 ? sign[0] : '\0';
-        const char last = out.empty() ? '/' : out.back();
-        const bool repeats = (plain == '-' && (last == '-' || last == '/')) || (plain == '.' && (last == '.' || last == '/')) || (plain == '/' && last == '/');
-        if (repeats) continue;
+        const char plain = is_refused(next.codepoint, sign) ? '-' : sign.size() == 1 ? sign[0] : '\0';
+        if (!may_follow(out.empty() ? '/' : out.back(), plain)) continue;
         if (plain == '\0') out += sign;
         else out.push_back(plain);
     }

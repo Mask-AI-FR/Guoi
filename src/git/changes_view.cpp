@@ -28,15 +28,21 @@ Element wrapped(std::string_view words, bamboo::Color colour) {
     return look::label(words, colour, kWords).text_wrap(bamboo::TextWrap::Wrap).line_clamp(0).leading(1.4f).min_w(px(0));
 }
 
-// Words with a small button below or beside them, on a surface of their own.
-Element notice(Ui& ui, std::string_view icon, bamboo::Color colour, const std::string& words, const std::vector<look::Button>& buttons) {
+// Words with a small button below them, on a surface of their own.
+struct Notice {
+    std::string_view icon;
+    bamboo::Color colour;
+    std::string words;
+    std::vector<look::Button> buttons;
+};
+Element notice_view(Ui& ui, const Notice& notice) {
     Element out = div().flex_col().gap(8).shrink(0).px(10).py(9).rounded(8).bg(tokens().raise);
     Element line = div().flex_row().items_start().gap(8);
-    line.child(div().shrink(0).pt(1).child(look::icon(icon, 15, colour)));
-    out.child(std::move(line.child(wrapped(words, tokens().text).grow())));
-    if (buttons.empty()) return out;
+    line.child(div().shrink(0).pt(1).child(look::icon(notice.icon, 15, notice.colour)));
+    out.child(std::move(line.child(wrapped(notice.words, tokens().text).grow())));
+    if (notice.buttons.empty()) return out;
     Element row = div().flex_row().gap(6).pl(23);
-    for (const look::Button& button : buttons) row.child(look::button(ui, button));
+    for (const look::Button& button : notice.buttons) row.child(look::button(ui, button));
     return out.child(std::move(row));
 }
 
@@ -57,13 +63,13 @@ std::string words_for_unfinished(const Status& status) {
 Element unfinished_notice(Ui& ui, const State& state, const Owner& repository) {
     look::Button give_up{.words = "Give up", .enabled = !repository->working(), .small = true, .raised = true};
     give_up.click = [state, repository] { state->ask_to_give_up(repository); };
-    return notice(ui, "AlertTriangle", tokens().warning, words_for_unfinished(repository->status()), {give_up});
+    return notice_view(ui, {.icon = "AlertTriangle", .colour = tokens().warning, .words = words_for_unfinished(repository->status()), .buttons = {give_up}});
 }
 
 Element no_branch_notice(Ui& ui, const State& state, const Owner& repository) {
     look::Button make{.words = "New branch", .enabled = !repository->working(), .small = true, .raised = true};
     make.click = [state, repository] { state->make_branch(repository); };
-    return notice(ui, "Info", tokens().info, "You are looking at an older commit. Make a branch first if you want to change something here.", {make});
+    return notice_view(ui, {.icon = "Info", .colour = tokens().info, .words = "You are looking at an older commit. Make a branch first if you want to change something here.", .buttons = {make}});
 }
 
 // After a commit. Older ones may wait for a push too, and go with it.
@@ -80,7 +86,7 @@ Element news_line(Ui& ui, const State& state, const Owner& repository) {
         const Step step = next_step(repository, desk.news.next, state->tell(repository), nullptr);
         std::vector<look::Button> buttons;
         if (!step.words.empty()) buttons.push_back({.words = step.words, .enabled = !repository->working(), .click = step.run, .small = true, .raised = true});
-        return notice(ui, "AlertTriangle", tokens().warning, desk.news.words, buttons);
+        return notice_view(ui, {.icon = "AlertTriangle", .colour = tokens().warning, .words = desk.news.words, .buttons = std::move(buttons)});
     }
     Element out = div().flex_row().items_center().gap(8).shrink(0).pl(9);
     const bool can_push = desk.just_committed && !status.remote.empty() && status.in_branch;
@@ -142,7 +148,7 @@ Element file_list(Ui& ui, const State& state, const Owner& repository) {
     ChangesList list{.root = repository->root(), .status = repository->status(), .draft = state->desk(*repository).draft, .shown = state->shown, .cursor = state->by_keyboard ? state->cursor : -1, .area = state->list_area};
     list.show = [&ui, state, repository](int row) { state->click(ui, *repository, row); };
     list.flip = [state, repository](int row) { state->flip(*repository, row); };
-    list.menu = [&ui, state, repository](int row, float x, float y) { state->open_menu(ui, repository, row, x, y); };
+    list.menu = [&ui, state, repository](int row, float x, float y) { look::open_menu(x, y, state->menu_of(ui, repository, row)); };
     list.press = [&ui, state, repository](int key, int mods) { return state->press(ui, repository, key, mods); };
     list.laid_out = [state](bamboo::Rect area) {
         const bool same = state->list_area.w == area.w && state->list_area.h == area.h;
@@ -162,6 +168,10 @@ Element unsaved_page(Ui& ui, const State& state, const Owner& repository, const 
 }
 
 bool can_push(const Status& status) { return status.ahead > 0 && !status.remote.empty() && status.in_branch; }
+
+// When there is something to push or to get, the page without changes speaks of
+// that, and what came of the last command has to stand above it.
+bool clean_page_says_it(const Desk& desk, const Status& status) { return desk.news.good && (desk.just_committed || (status.behind == 0 && !can_push(status))); }
 
 // Nothing to commit: say so, and what is left to do between here and the server.
 Element clean_page(Ui& ui, const State& state, const Owner& repository) {
@@ -204,10 +214,7 @@ Element page_of(Ui& ui, const State& state, const Owner& repository) {
     if (!status.busy.empty()) out.child(unfinished_notice(ui, state, repository));
     else if (!status.in_branch) out.child(no_branch_notice(ui, state, repository));
     if (clean) {
-        // When there is something to push or to get, the page speaks of that, and
-        // what came of the last command stands above it.
-        const bool page_says_it = desk.news.good && (desk.just_committed || (status.behind == 0 && !can_push(status)));
-        if (!desk.news.words.empty() && !page_says_it) out.child(news_line(ui, state, repository));
+        if (!desk.news.words.empty() && !clean_page_says_it(desk, status)) out.child(news_line(ui, state, repository));
         return out.child(clean_page(ui, state, repository));
     }
     out.child(desk.asks_author ? author_fields(ui, state, repository) : message_and_button(ui, state, repository));

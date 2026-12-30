@@ -44,6 +44,7 @@ public:
     }
     [[nodiscard]] bool works() const { return m_stage.works(); }
 
+    // More branches than usual: the job is this list of what somebody does, and how often.
     void do_something() {
         const int what = number(100);
         if (what < 16) click_something_useful();

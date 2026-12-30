@@ -12,6 +12,12 @@
 
 namespace guoi::git {
 
+namespace {
+
+bool is_enter(int key) { return key == keys::kEnter || key == keys::kNumberPadEnter; }
+
+} // namespace
+
 Repository::Answer ChangesState::tell(const Owner& repository) {
     return [weak = weak_from_this(), repository](const Outcome& outcome) {
         const auto self = weak.lock();
@@ -176,9 +182,9 @@ void ChangesState::choose_only(const Repository& repository, const std::string& 
     desk(repository).draft.left_out.erase(path);
 }
 
-void ChangesState::open_menu(bamboo::Ui& ui, const Owner& repository, int row, float x, float y) {
+std::vector<look::MenuItem> ChangesState::menu_of(bamboo::Ui& ui, const Owner& repository, int row) {
     const auto& files = repository->status().files;
-    if (row < 0 || row >= static_cast<int>(files.size())) return;
+    if (row < 0 || row >= static_cast<int>(files.size())) return {};
     const FileChange change = files[static_cast<std::size_t>(row)];
     const auto self = shared_from_this();
     const bool deleted = change.what == What::deleted;
@@ -194,7 +200,7 @@ void ChangesState::open_menu(bamboo::Ui& ui, const Owner& repository, int row, f
     }
     items.push_back({});
     items.push_back({.words = words_for_undo(change.what), .shortcut = "Del", .icon = "ArrowUndo", .enabled = !change.own_project, .risky = !deleted, .run = [repository, change] { ask_to_undo(repository, change); }});
-    look::open_menu(x, y, std::move(items));
+    return items;
 }
 
 // Walking through the files shows each one, but not those a held key runs past.
@@ -234,27 +240,32 @@ bool ChangesState::move(bamboo::Ui& ui, const Owner& repository, int key) {
 }
 
 bool ChangesState::press(bamboo::Ui& ui, const Owner& repository, int key, int mods) {
-    const auto& files = repository->status().files;
-    const bool enter = key == keys::kEnter || key == keys::kNumberPadEnter;
     if (key == keys::kTab) {
         look::next_control(ui, mods == keys::kShift);
         return true;
     }
-    if (mods == keys::kCtrl && enter) {
+    if (mods == keys::kCtrl && is_enter(key)) {
         commit(repository);
         return true;
     }
-    if (mods != 0 || files.empty()) return false;
-    if (move(ui, repository, key)) return true;
+    if (mods != 0 || repository->status().files.empty()) return false;
+    return move(ui, repository, key) || press_on_file(repository, key);
+}
+
+// The keys that do something with the file the keyboard is on.
+bool ChangesState::press_on_file(const Owner& repository, int key) {
+    const auto& files = repository->status().files;
     if (cursor < 0 || cursor >= static_cast<int>(files.size())) return false;
     const FileChange& change = files[static_cast<std::size_t>(cursor)];
+    if (is_enter(key)) {
+        // Asked for twice: the second time the difference gets the keyboard.
+        if (shown != change.path) show(*repository, cursor);
+        show(*repository, cursor);
+        return true;
+    }
     if (key == ' ') flip(*repository, cursor);
     else if (key == keys::kDelete) ask_to_undo(repository, change);
-    else if (!enter) return false;
-    if (!enter) return true;
-    // Asked for twice: the second time the difference gets the keyboard.
-    if (shown != change.path) show(*repository, cursor);
-    show(*repository, cursor);
+    else return false;
     return true;
 }
 
@@ -262,7 +273,7 @@ bool ChangesState::press(bamboo::Ui& ui, const Owner& repository, int key, int m
 // is empty it has no use for the arrow keys, and the list has.
 bool ChangesState::press_in_message(bamboo::Ui& ui, const Owner& repository, int key, int mods) {
     if (mods != 0 || !desk(*repository).draft.message.empty()) return false;
-    if (key == keys::kEnter || key == keys::kNumberPadEnter) return true; // an empty first line says nothing
+    if (is_enter(key)) return true; // an empty first line says nothing
     if ((key != keys::kDown && key != keys::kUp) || !move(ui, repository, key)) return false;
     ui.request_focus(std::string(kChangesList));
     return true;

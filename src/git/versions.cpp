@@ -82,6 +82,18 @@ std::string what_else_changed(const Side& before, const Side& now, const text::F
     return {};
 }
 
+// The words of both sides, and what else changed when these are the same.
+void read_texts(Versions& out, const Side& before, const Side& now) {
+    const text::Loaded old_text = text::from_bytes(before.bytes);
+    const text::Loaded text = text::from_bytes(now.bytes);
+    out.binary = old_text.binary || text.binary || is_note_for_big_file(before.bytes);
+    if (out.binary) return;
+    out.before = old_text.text;
+    out.now = text.text;
+    const bool same = before.there && now.there && out.before.size() == out.now.size() && out.before.str() == out.now.str();
+    if (same) out.only = what_else_changed(before, now, old_text.format, text.format);
+}
+
 } // namespace
 
 Versions read_versions(const std::string& root, const FileChange* change, const std::string& path) {
@@ -94,16 +106,7 @@ Versions read_versions(const std::string& root, const FileChange* change, const 
     out.is_there = now.there;
     out.too_big = before.too_big || now.too_big;
     out.problem = before.problem.empty() ? now.problem : before.problem;
-    if (out.too_big || !out.problem.empty()) return out;
-    const text::Loaded old_text = text::from_bytes(before.bytes);
-    const text::Loaded text = text::from_bytes(now.bytes);
-    out.binary = old_text.binary || text.binary || is_note_for_big_file(before.bytes);
-    if (out.binary) return out;
-    out.before = old_text.text;
-    out.now = text.text;
-    if (before.there && now.there && out.before.size() == out.now.size() && out.before.str() == out.now.str()) {
-        out.only = what_else_changed(before, now, old_text.format, text.format);
-    }
+    if (!out.too_big && out.problem.empty()) read_texts(out, before, now);
     return out;
 }
 

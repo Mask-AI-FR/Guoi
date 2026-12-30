@@ -112,6 +112,45 @@ TEST_CASE("F7 goes from change to change, and Enter opens the line") {
     seen.stage.press(keys::kUp, keys::kAlt); // the same on a keyboard without F keys
     seen.stage.press(keys::kEnter);
     CHECK(seen.opened.back().second == 19);
+    seen.stage.press(keys::kDown, keys::kAlt);
+    seen.stage.press(keys::kEnter);
+    CHECK(seen.opened.back().second == 179);
+    seen.stage.press(keys::kF1 + 6, keys::kShift);
+    seen.stage.press(keys::kNumberPadEnter);
+    CHECK(seen.opened.back().second == 19);
+}
+
+TEST_CASE("the keys move the lines: by one, by a screen, to the end and back to the start") {
+    std::string old_lines;
+    std::string new_lines;
+    for (int i = 101; i <= 200; ++i) {
+        old_lines += "old " + std::to_string(i) + "\n";
+        new_lines += "new " + std::to_string(i) + "\n";
+    }
+    Versions versions;
+    versions.before = text::Text(old_lines);
+    versions.now = text::Text(new_lines);
+    Seen seen(std::make_unique<DiffView>("/shop/list.txt", versions, "On disk", "Here"));
+    if (!seen.stage.works()) return;
+    seen.view->focus();
+    seen.stage.draw();
+    const float start = seen.height_of("old 105");
+    const float row = seen.height_of("old 106") - start;
+    seen.stage.press(keys::kDown);
+    seen.stage.press(keys::kDown);
+    CHECK(seen.height_of("old 105") == start - 2 * row);
+    seen.stage.press(keys::kUp);
+    CHECK(seen.height_of("old 105") == start - row);
+    seen.stage.press(keys::kUp, keys::kCtrl); // this one belongs to the window
+    CHECK(seen.height_of("old 105") == start - row);
+    seen.stage.press(keys::kEnd);
+    CHECK_MESSAGE(seen.stage.shows("new 200"), seen.stage.words());
+    seen.stage.press(keys::kHome);
+    CHECK(seen.height_of("old 105") == start);
+    seen.stage.press(keys::kPageDown);
+    CHECK_FALSE(seen.stage.shows("old 105"));
+    seen.stage.press(keys::kPageUp);
+    CHECK(seen.height_of("old 105") == start);
 }
 
 TEST_CASE("the window has the next change among its commands, for when the keyboard is somewhere else") {
@@ -256,10 +295,13 @@ TEST_CASE("a new file, a deleted file, a picture and a new name each say what th
     const std::string root = make_bakery(box);
     Sandbox::write(root + "/logo.png", std::string("\x89PNG\r\n\x1a\n\0\0\0", 11));
     Sandbox::write(root + "/shop/old.txt", "one\ntwo\nthree\nfour\n");
+    Sandbox::write(root + "/shop/blank.txt", "");
     Sandbox::commit_all(root);
     Sandbox::write(root + "/logo.png", std::string("\x89PNG\r\n\x1a\n\0\0\1", 11));
     Sandbox::write(root + "/shop/fresh.txt", "a new line\n");
+    Sandbox::write(root + "/shop/empty.txt", "");
     std::filesystem::remove(root + "/README.md");
+    std::filesystem::remove(root + "/shop/blank.txt");
     Sandbox::git(root, {"mv", "shop/old.txt", "shop/better.txt"});
 
     Seen picture(root, "logo.png");
@@ -273,6 +315,26 @@ TEST_CASE("a new file, a deleted file, a picture and a new name each say what th
     CHECK(gone.opened.empty()); // there is no file to go to
     Seen renamed(root, "shop/better.txt");
     CHECK_MESSAGE(renamed.stage.shows("Only the name changed"), renamed.stage.words());
+    Seen empty(root, "shop/empty.txt");
+    CHECK_MESSAGE(empty.stage.shows("This file is new and empty"), empty.stage.words());
+    Seen blank(root, "shop/blank.txt");
+    CHECK_MESSAGE(blank.stage.shows("This empty file was deleted"), blank.stage.words());
+}
+
+TEST_CASE("when there are no lines to compare, it says why") {
+    const auto said = [](const Versions& versions) {
+        const Seen seen(std::make_unique<DiffView>("/shop/list.txt", versions, "On disk", "Here"));
+        return seen.stage.words();
+    };
+    if (!Seen(std::make_unique<DiffView>("/shop/list.txt", Versions{}, "On disk", "Here")).stage.works()) return;
+    const auto says = [&said](const Versions& versions, std::string_view words) { return said(versions).find(words) != std::string::npos; };
+    CHECK(says({.problem = "There is no right to read it."}, "This file cannot be compared"));
+    CHECK(says({.problem = "There is no right to read it."}, "There is no right to read it."));
+    CHECK(says({.too_big = true}, "This file is too big to compare here"));
+    CHECK(says({.binary = true, .was_there = false}, "This file is new\n"));
+    CHECK(says({.binary = true, .is_there = false}, "This file was deleted\n"));
+    CHECK(says({.only = "Only the ends of the lines changed."}, "No line changed"));
+    CHECK(says({}, "No changes"));
 }
 
 TEST_CASE("two given texts are compared under their own names, without anything to undo") {
