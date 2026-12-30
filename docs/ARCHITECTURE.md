@@ -235,7 +235,9 @@ terminal. Before a changed file is put back, a copy of it goes to the trash.
 Giving up a merge throws typed lines away in Git, so Guoi looks for them first.
 Git keeps in mind what it wrote itself before it stopped (`AUTO_MERGE`): what is
 different from that was typed, and goes to the trash. Files that have no part in
-the merge are left alone.
+the merge are left alone. `git stash pop` writes that note anew, with the typed
+lines inside, so it only counts when it was written just before the mark of what
+stopped (`MERGE_HEAD` and the like). Without it, every changed file is copied.
 
 ## Files and search
 

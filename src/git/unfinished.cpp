@@ -68,7 +68,7 @@ Outcome with_a_way_out(const std::string& root, const std::string& busy, std::ve
 } // namespace
 
 bool others_wait(const std::string& root, const std::string& busy) {
-    const auto held = platform::read_start(fs::path(git_folder(root)) / (busy == "revert" ? "REVERT_HEAD" : "CHERRY_PICK_HEAD"), 64);
+    const auto held = platform::read_start(fs::path(git_folder(root)) / mark_of(busy), 64);
     const std::vector<std::string> row = commits_in_a_row(root);
     // A row that begins with another commit was left behind, maybe weeks ago, by
     // something nobody finished.

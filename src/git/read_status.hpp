@@ -58,6 +58,8 @@ void sort_like_tree(std::vector<FileChange>& files);
 [[nodiscard]] Status read_status(const std::string& root);
 // "merge", "rebase", "cherry-pick", "revert": started and not finished. Else empty.
 [[nodiscard]] std::string unfinished(const std::string& root);
+// The file Git makes for one of these when it stops, inside its own folder.
+[[nodiscard]] std::string mark_of(const std::string& busy);
 
 // Why Git may not read or do anything in this folder, for the screen. Empty: it may.
 [[nodiscard]] std::string reason_to_stay_out(const std::string& root);

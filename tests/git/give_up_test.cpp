@@ -131,3 +131,35 @@ TEST_CASE("giving up a rebase keeps every typed line in the trash") {
     CHECK(box.in_trash("orders.py") == "orders = []\n# typed meanwhile\n");
     CHECK(box.trash().size() == 1);
 }
+
+// Git's own note about what it wrote is written anew by these commands, this time
+// with the typed line inside.
+TEST_CASE("giving up finds a typed line after a terminal put it aside and back") {
+    const Sandbox box;
+    const std::string root = two_sides(box);
+    std::string how = "rebase";
+    std::vector<std::string> later = {"stash"};
+    SUBCASE("in a rebase") {}
+    SUBCASE("in a rebase, by a merge that could not begin") { later = {"merge", "main"}; }
+    SUBCASE("in a merge, with work from before it") {
+        how = "merge";
+        add_line(root + "/orders.py", "# typed before the merge");
+        Sandbox::git(root, {"stash"});
+        later.clear();
+    }
+    CHECK(Sandbox::attempt(root, {how, "cake"}).code != 0);
+    Sandbox::write(root + "/README.md", "# Bakery with both\n");
+    Sandbox::git(root, {"add", "README.md"});
+    if (how == "rebase") add_line(root + "/orders.py", "# typed");
+    if (!later.empty()) CHECK((Sandbox::attempt(root, later).code == 0) == (later.front() == "stash"));
+    if (later.empty() || later.front() == "stash") Sandbox::git(root, {"stash", "pop"});
+    Sandbox::git(root, {"add", "orders.py"});
+    REQUIRE(unfinished(root) == how);
+    REQUIRE(Sandbox::read(root + "/orders.py").find("# typed") != std::string::npos);
+    const Outcome outcome = give_up_started(root);
+    INFO(outcome.words);
+    CHECK(outcome.good);
+    check_as_before(root);
+    CHECK((Sandbox::read(root + "/orders.py") + box.in_trash("orders.py")).find("# typed") != std::string::npos);
+    CHECK(box.in_trash("README.md") == "# Bakery with both\n");
+}

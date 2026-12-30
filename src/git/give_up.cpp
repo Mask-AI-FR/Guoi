@@ -8,6 +8,7 @@
 #include "platform/files.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <filesystem>
 #include <optional>
 #include <set>
@@ -45,12 +46,29 @@ struct InTheWay {
     std::vector<std::string> apart; // in Git's list, but not part of the merge
 };
 
-// Git keeps in mind what it wrote itself before it stopped, as AUTO_MERGE. What
-// is different from that was typed. Without that memory (an older Git) everything
-// counts as typed: a copy too many is better than a line too few.
+// Git writes down what it wrote itself before it stopped, as AUTO_MERGE, and right
+// after that the mark of what stopped. `git stash pop` writes that note anew, and so
+// does a `git merge` that could not begin, this time with the typed lines inside.
+// So it only counts when the mark came just after it: 0.1 to 0.7 ms as a rule, and
+// 93 ms with 1,500 files in conflict.
+bool note_is_from_the_stop(const std::string& root, const std::string& busy) {
+    const fs::path place = git_folder(root);
+    std::error_code missing;
+    const auto note = fs::last_write_time(place / "AUTO_MERGE", missing);
+    if (missing) return false;
+    const auto mark = fs::last_write_time(place / mark_of(busy), missing);
+    return !missing && note <= mark && mark - note < std::chrono::seconds(1);
+}
+
+// What is different from that note was typed. Without one that counts everything
+// that changed does: a copy too many is better than a line too few.
 InTheWay in_the_way(const std::string& root, const Listing& listing, const std::string& busy) {
-    const std::optional<Names> typed = different(root, {"AUTO_MERGE"});
-    const std::optional<Names> merged = different(root, {"HEAD", "AUTO_MERGE"});
+    std::optional<Names> typed;
+    std::optional<Names> merged;
+    if (note_is_from_the_stop(root, busy)) {
+        typed = different(root, {"AUTO_MERGE"});
+        merged = different(root, {"HEAD", "AUTO_MERGE"});
+    }
     const bool rebase = busy == "rebase"; // the only one that puts back every file
     InTheWay out;
     for (const Entry& entry : listing.entries) {

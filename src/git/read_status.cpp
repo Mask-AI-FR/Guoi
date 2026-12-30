@@ -239,13 +239,19 @@ void sort_like_tree(std::vector<FileChange>& files) {
     });
 }
 
+std::string mark_of(const std::string& busy) {
+    if (busy == "merge") return "MERGE_HEAD";
+    if (busy == "cherry-pick") return "CHERRY_PICK_HEAD";
+    return busy == "revert" ? "REVERT_HEAD" : "REBASE_HEAD";
+}
+
 std::string unfinished(const std::string& root) {
     const fs::path place = git_folder(root);
     std::error_code error;
     if (fs::exists(place / "rebase-merge", error) || fs::exists(place / "rebase-apply", error)) return "rebase";
-    if (fs::exists(place / "MERGE_HEAD", error)) return "merge";
-    if (fs::exists(place / "CHERRY_PICK_HEAD", error)) return "cherry-pick";
-    if (fs::exists(place / "REVERT_HEAD", error)) return "revert";
+    for (const char* busy : {"merge", "cherry-pick", "revert"}) {
+        if (fs::exists(place / mark_of(busy), error)) return busy;
+    }
     return {};
 }
 
