@@ -102,6 +102,22 @@ TEST_CASE("the button on a row replaces it, and on a file all that is in it") {
     CHECK(desk.bakery.text("shop/orders.py") == "def total(basket):\n    cost = basket.cost\n    return cost * 1.2\n");
 }
 
+TEST_CASE("the numbers stay whole in a narrow side bar, and the button goes below them") {
+    Desk desk;
+    desk.open();
+    if (!desk.stage->works()) return;
+    desk.look_for("price");
+    REQUIRE(desk.sees("5 matches in 3 files"));
+    desk.stage->press('H', keys::kCtrl | keys::kShift);
+    const bamboo::Rect wide = desk.stage->place_of("5 matches in 3 files");
+    CHECK(desk.stage->place_of("Replace all").y < wide.y + wide.h);
+    desk.width = 172; // the least that the window allows
+    desk.stage->draw();
+    const bamboo::Rect narrow = desk.stage->place_of("5 matches in 3 files");
+    CHECK(narrow.w == doctest::Approx(wide.w));
+    CHECK(desk.stage->place_of("Replace all").y > narrow.y + narrow.h);
+}
+
 TEST_CASE("replacing everything asks once with the numbers") {
     Desk desk;
     desk.open();

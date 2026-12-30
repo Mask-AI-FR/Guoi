@@ -5,7 +5,10 @@
 #include <doctest/doctest.h>
 
 #include <algorithm>
+#include <chrono>
+#include <fstream>
 #include <string>
+#include <thread>
 
 using namespace guoi;
 using Desk = test::FilesDesk;
@@ -300,6 +303,46 @@ TEST_CASE("what somebody looks at stays in place when files come above it") {
     REQUIRE(test::soon([&] { return desk.stage->draw(), desk.index->folder(desk.bakery.path.string()).size() == 201; }));
     desk.stage->draw();
     CHECK(desk.stage->place_of("file-250.txt").y == doctest::Approx(before));
+}
+
+// Run with --no-skip. Each step has to fit into one picture of the screen, 16 ms.
+TEST_CASE("speed of a folder with 200,000 files" * doctest::skip()) {
+    Desk desk;
+    const auto time = [](const std::string& what, int times, const auto& act) {
+        const auto start = std::chrono::steady_clock::now();
+        for (int i = 0; i < times; ++i) act();
+        const std::chrono::duration<double, std::milli> all = std::chrono::steady_clock::now() - start;
+        MESSAGE(what << ": " << all.count() / times << " ms");
+    };
+    for (int i = 0; i < 199'999; ++i) std::ofstream(desk.bakery.path / ("file-" + std::to_string(1'000'000 + i) + ".txt"));
+    time("until the first files show", 1, [&] {
+        desk.open();
+        REQUIRE(desk.sees("file-1000000.txt"));
+    });
+    REQUIRE(test::soon([&] { return desk.index->files()->size() == 199'999; }));
+    desk.stage->click("file-1000000.txt");
+    time("one drawing", 20, [&] { desk.stage->draw(); });
+    time("one row down", 20, [&] { desk.stage->press(keys::kDown); });
+    time("to the end and back", 20, [&] { desk.stage->press(keys::kEnd), desk.stage->press(keys::kHome); });
+    int number = 0;
+    time("show a file from somewhere else", 20, [&] {
+        desk.files->show(desk.bakery.full("file-" + std::to_string(1'100'000 + ++number) + ".txt"));
+        desk.stage->draw();
+    });
+    desk.stage->press(keys::kHome);
+    // The helpers read the whole folder again. The window must not wait for them.
+    double longest = 0;
+    time("until a new file shows", 1, [&] {
+        std::ofstream(desk.bakery.path / "a-new-one.txt");
+        while (!desk.stage->shows("a-new-one.txt")) {
+            const auto start = std::chrono::steady_clock::now();
+            desk.stage->draw_when_asked();
+            const std::chrono::duration<double, std::milli> one = std::chrono::steady_clock::now() - start;
+            longest = std::max(longest, one.count());
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        }
+    });
+    MESSAGE("the longest the window was busy meanwhile: " << longest << " ms");
 }
 
 // Look at them after changing how the tree looks; run with --no-skip.

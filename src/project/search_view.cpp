@@ -138,8 +138,10 @@ Element SearchView::State::summary() {
     if (phase != Phase::replacing && !answer.results.empty()) {
         words = counted(answer.results.hits(), "match", "matches") + " in " + counted(answer.results.files().size(), "file", "files");
     }
-    Element out = div().flex_row().items_center().gap(kBetween).h(px(26)).pl(9).shrink(0);
-    out.child(look::label(words, look::tokens().soft, look::kSmallText).grow());
+    // Where the two do not fit side by side, the button goes below: the numbers are
+    // what somebody decides by, so they are not cut to make room for it.
+    Element out = div().flex_row().wrap().items_center().justify_end().gap(kBetween).pl(9).shrink(0);
+    out.child(div().flex_row().items_center().h(px(26)).grow().min_w(px(0)).child(look::label(words, look::tokens().soft, look::kSmallText)));
     // On the lower edge and out of the flow: the list must not jump when it comes and goes.
     if (takes_long()) out.child(div().absolute().left(0).right(0).bottom(-4).flex_col().child(look::progress_line(part)));
     look::Button button;
