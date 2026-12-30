@@ -6,10 +6,13 @@
 #include <sys/mount.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
+#include <sys/xattr.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <cstdlib>
 #include <fstream>
+#include <iterator>
 #include <optional>
 #include <set>
 #include <string>
@@ -52,6 +55,20 @@ std::optional<bool> with_another_disk(const fs::path& where, Work work, const ch
     return WIFEXITED(ended) && WEXITSTATUS(ended) == 0;
 }
 
+// A group this person may give to a file, other than the one new files get.
+std::optional<gid_t> second_group() {
+    std::vector<gid_t> groups(static_cast<std::size_t>(std::max(::getgroups(0, nullptr), 0)));
+    if (::getgroups(static_cast<int>(groups.size()), groups.data()) < 0) return std::nullopt;
+    const auto other = std::ranges::find_if(groups, [](gid_t group) { return group != ::getegid(); });
+    return other == groups.end() ? std::nullopt : std::optional(*other);
+}
+
+gid_t group_of(const fs::path& path) {
+    struct stat info {};
+    REQUIRE(::stat(path.c_str(), &info) == 0);
+    return info.st_gid;
+}
+
 } // namespace
 
 TEST_CASE("a file is written, read and replaced") {
@@ -80,6 +97,34 @@ TEST_CASE("permissions, links and second names survive a save") {
     REQUIRE(write_file(file, "c"));
     CHECK(*read_file(folder.path / "twin") == "c");
     CHECK(std::distance(fs::directory_iterator(folder.path), fs::directory_iterator()) == 3); // nothing else is left there
+}
+
+TEST_CASE("the group of a file, and what others put on it, survive a save") {
+    const Folder folder;
+    const fs::path file = folder.path / "shared.txt", noted = folder.path / "noted.txt";
+    REQUIRE(write_file(file, "first"));
+    REQUIRE(write_file(noted, "first"));
+    if (const auto group = second_group()) {
+        REQUIRE(::chown(file.c_str(), static_cast<uid_t>(-1), *group) == 0);
+        REQUIRE(write_file(file, "second"));
+        CHECK(group_of(file) == *group);
+        // Where the group cannot be given to a new file, the old file stays.
+        fs::create_directory(folder.path / "disk");
+        const auto saved = with_another_disk(folder.path / "disk", [&] { return static_cast<bool>(write_file(file, "third")); });
+        if (saved) CHECK(*saved);
+        CHECK(group_of(file) == *group);
+        CHECK(*read_file(file) == (saved ? "third" : "second"));
+    } else {
+        MESSAGE("not tested: this person is in one group only");
+    }
+    if (::setxattr(noted.c_str(), "user.note", "mine", 4, 0) != 0) {
+        MESSAGE("not tested: this disk keeps no notes on files");
+        return;
+    }
+    REQUIRE(write_file(noted, "second"));
+    CHECK(::getxattr(noted.c_str(), "user.note", nullptr, 0) == 4);
+    CHECK(*read_file(noted) == "second");
+    CHECK(std::distance(fs::directory_iterator(folder.path), {}) <= 3); // nothing is left beside them
 }
 
 TEST_CASE("a full disk takes nothing away, not even from a file with two names") {

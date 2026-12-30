@@ -2,8 +2,10 @@
 
 #include <fcntl.h>
 #include <sys/stat.h>
+#include <sys/xattr.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cctype>
@@ -76,6 +78,21 @@ Result<Done> write_over(const fs::path& target, std::string_view bytes) {
         return Result<Done>::failed(reason_of(errno));
     }
     return Done{};
+}
+
+// Rights for single people, and notes other programs put on a file. What the
+// system itself puts on every file (SELinux) comes back by itself.
+bool has_extras(const fs::path& path) {
+    std::array<char, 4096> names{};
+    const ssize_t size = ::listxattr(path.c_str(), names.data(), names.size());
+    if (size < 0) return errno == ERANGE; // more of them than fit
+    std::string_view rest(names.data(), static_cast<std::size_t>(size));
+    while (!rest.empty()) {
+        const std::string_view name = rest.substr(0, rest.find('\0'));
+        if (name.starts_with("user.") || name == "system.posix_acl_access") return true;
+        rest.remove_prefix(std::min(name.size() + 1, rest.size()));
+    }
+    return false;
 }
 
 // The address form the trash uses: everything but plain characters as %XX.
@@ -230,8 +247,8 @@ Result<Done> write_file(const fs::path& path, std::string_view bytes) {
     struct stat before {};
     const bool exists = ::stat(target.c_str(), &before) == 0;
     if (exists && ::access(target.c_str(), W_OK) != 0) return Out::failed(reason_of(errno, kMayNotChange));
-    // A new file would lose another owner, and split a file with several names.
-    const bool same_file = exists && (before.st_uid != ::geteuid() || before.st_nlink > 1);
+    // A new file would lose another owner and extras, and split a file with several names.
+    bool same_file = exists && (before.st_uid != ::geteuid() || before.st_nlink > 1 || has_extras(target));
 
     static std::atomic<unsigned> counter = 0;
     const std::string ending = ".guoi-" + std::to_string(::getpid()) + "-" + std::to_string(++counter);
@@ -243,7 +260,9 @@ Result<Done> write_file(const fs::path& path, std::string_view bytes) {
         return Out::failed(reason_of(code));
     };
     if (!write_all(file.get(), bytes)) return give_up(errno);
-    if (exists && ::fchmod(file.get(), before.st_mode & 07777) != 0) return give_up(errno);
+    // Fails open: who may not give a file to its group, or uses a disk that keeps
+    // no rights, still saves. The old file stays then, and is written over.
+    if (exists && !same_file) same_file = ::fchown(file.get(), static_cast<uid_t>(-1), before.st_gid) != 0 || ::fchmod(file.get(), before.st_mode & 07777) != 0;
     if (::fsync(file.get()) != 0) return give_up(errno);
     if (same_file) {
         // Until all of it is written, the new text is safe in the file beside it.

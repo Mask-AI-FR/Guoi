@@ -20,8 +20,10 @@ inline constexpr std::uintmax_t kLargestFile = 512ull * 1024 * 1024;
 [[nodiscard]] Result<std::string> read_start(const fs::path& path, std::size_t most);
 
 // Writes a new file next to the old one and swaps them, so a crash or a full
-// disk never leaves half a file. Keeps the permissions, and follows a link to
-// the file it points to. Makes missing folders.
+// disk never leaves half a file. Keeps the permissions and the group, and follows
+// a link to the file it points to. Where a new file would lose something, such as
+// its owner or a second name, the old one is written over once the new text is
+// safe beside it. Makes missing folders.
 [[nodiscard]] Result<Done> write_file(const fs::path& path, std::string_view bytes);
 
 // Changes when the file changes on disk. 0 when there is no such file.
