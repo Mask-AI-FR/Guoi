@@ -17,7 +17,23 @@ namespace guoi::platform {
 
 namespace {
 
-std::string reason_of(int code) { return std::system_category().message(code); }
+constexpr const char* kMayNotRead = "You are not allowed to read this file";
+constexpr const char* kMayNotChange = "You are not allowed to change this file";
+constexpr const char* kMayNotAdd = "You are not allowed to change this folder";
+
+// What the system says is for programmers, so what happens to people has words
+// of its own. The rest hardly ever happens and stays as the system says it.
+std::string reason_of(int code, const char* refused = "The system does not allow it") {
+    switch (code) {
+    case EACCES:
+    case EPERM: return refused;
+    case ENOENT: return "It is no longer there";
+    case ENOSPC:
+    case EDQUOT: return "The disk is full";
+    case EROFS: return "This disk can only be read";
+    default: return std::system_category().message(code);
+    }
+}
 
 class FileHandle {
 public:
@@ -51,7 +67,7 @@ fs::path from_environment(const char* name, const fs::path& fallback) {
 // The plain way, for files that must stay the same file on disk.
 Result<Done> write_over(const fs::path& target, std::string_view bytes) {
     const FileHandle file(::open(target.c_str(), O_WRONLY | O_TRUNC | O_CLOEXEC));
-    if (file.get() < 0) return Result<Done>::failed(reason_of(errno));
+    if (file.get() < 0) return Result<Done>::failed(reason_of(errno, kMayNotChange));
     if (!write_all(file.get(), bytes) || ::fsync(file.get()) != 0) return Result<Done>::failed(reason_of(errno));
     return Done{};
 }
@@ -150,7 +166,7 @@ Result<std::string> read_file(const fs::path& path, std::uintmax_t largest) {
     using Out = Result<std::string>;
     // O_NONBLOCK: opening a named pipe would otherwise wait for ever.
     const FileHandle file(::open(path.c_str(), O_RDONLY | O_CLOEXEC | O_NONBLOCK));
-    if (file.get() < 0) return Out::failed(reason_of(errno));
+    if (file.get() < 0) return Out::failed(reason_of(errno, kMayNotRead));
     struct stat info {};
     if (::fstat(file.get(), &info) != 0) return Out::failed(reason_of(errno));
     if (S_ISDIR(info.st_mode)) return Out::failed("This is a folder");
@@ -176,7 +192,7 @@ Result<std::string> read_file(const fs::path& path, std::uintmax_t largest) {
 Result<std::string> read_start(const fs::path& path, std::size_t most) {
     using Out = Result<std::string>;
     const FileHandle file(::open(path.c_str(), O_RDONLY | O_CLOEXEC | O_NONBLOCK));
-    if (file.get() < 0) return Out::failed(reason_of(errno));
+    if (file.get() < 0) return Out::failed(reason_of(errno, kMayNotRead));
     std::string bytes(most, '\0');
     ssize_t got = 0;
     do got = ::pread(file.get(), bytes.data(), most, 0);
@@ -197,14 +213,14 @@ Result<Done> write_file(const fs::path& path, std::string_view bytes) {
     if (target.has_parent_path()) fs::create_directories(target.parent_path(), error);
     struct stat before {};
     const bool exists = ::stat(target.c_str(), &before) == 0;
-    if (exists && ::access(target.c_str(), W_OK) != 0) return Out::failed(reason_of(errno));
+    if (exists && ::access(target.c_str(), W_OK) != 0) return Out::failed(reason_of(errno, kMayNotChange));
     // A new file would lose another owner, and split a file with several names.
     if (exists && (before.st_uid != ::geteuid() || before.st_nlink > 1)) return write_over(target, bytes);
 
     static std::atomic<unsigned> counter = 0;
     const std::string name = target.string() + ".guoi-" + std::to_string(::getpid()) + "-" + std::to_string(++counter);
     const FileHandle file(::open(name.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, exists ? 0600 : 0666));
-    if (file.get() < 0) return exists && errno == EACCES ? write_over(target, bytes) : Out::failed(reason_of(errno));
+    if (file.get() < 0) return exists && errno == EACCES ? write_over(target, bytes) : Out::failed(reason_of(errno, kMayNotAdd));
     const auto give_up = [&name](int code) {
         ::unlink(name.c_str());
         return Out::failed(reason_of(code));

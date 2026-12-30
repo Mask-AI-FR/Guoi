@@ -189,3 +189,73 @@ TEST_CASE("saving everything stops at the first question") {
     CHECK(desk.folder.read("a.txt") == "1a\n");
     CHECK(desk.folder.read("b.txt") == "2b\n");
 }
+
+TEST_CASE("whoever waits for a save shares the answer to its question, and is forgotten without one") {
+    Desk desk;
+    TextFile& file = desk.open(desk.folder.write("a.txt", "one\n"));
+    Desk::type(file, "mine ");
+    desk.folder.write("a.txt", "theirs\n");
+    int told = 0;
+    desk.saver.save(file);
+    desk.saver.save(file, [&told](bool saved) { told += saved ? 1 : 100; });
+    platform::settle();
+    REQUIRE(desk.questions.size() == 1);
+
+    SUBCASE("answered") {
+        desk.answer("Keep mine");
+        CHECK(told == 1);
+    }
+    SUBCASE("left with Escape, and saved much later") {
+        desk.questions.clear();
+        CHECK_FALSE(desk.save(file));
+        desk.answer("Keep mine");
+        CHECK(desk.folder.read("a.txt") == "mine one\n");
+        CHECK(told == 0);
+    }
+}
+
+TEST_CASE("closing right after saving waits for the disk and does not ask") {
+    Desk desk;
+    TextFile& file = desk.open(desk.folder.write("a.txt", "one\n"));
+    const std::vector<int> tab{desk.files.tabs().current()->id};
+    Desk::type(file, "mine ");
+    desk.saver.save(file);
+    desk.closing.close(tab);
+    CHECK(desk.questions.empty());
+
+    SUBCASE("the text is written, and the tab goes") {
+        platform::settle();
+        CHECK(desk.questions.empty());
+        CHECK(desk.tab_names().empty());
+        CHECK(desk.folder.read("a.txt") == "mine one\n");
+    }
+    SUBCASE("somebody who types on is asked about the new words") {
+        Desk::type(file, "and more ");
+        platform::settle();
+        CHECK(desk.questions.size() == 1);
+        CHECK(desk.tab_names().size() == 1);
+    }
+    SUBCASE("whoever closes again before a slow disk is done is asked") {
+        desk.closing.close(tab);
+        platform::settle();
+        CHECK(desk.questions.size() == 1);
+        CHECK(desk.tab_names().size() == 1);
+        desk.answer("Do not save");
+        CHECK(desk.tab_names().empty());
+    }
+}
+
+TEST_CASE("a tab does not go when the save before it did not work") {
+    if (::geteuid() == 0) return; // root may write everywhere
+    Desk desk;
+    const std::string path = desk.folder.write("a.txt", "one\n");
+    TextFile& file = desk.open(path);
+    Desk::type(file, "mine ");
+    ::chmod(path.c_str(), 0400);
+    desk.saver.save(file);
+    desk.closing.close({desk.files.tabs().current()->id});
+    platform::settle();
+    CHECK(desk.tab_names().size() == 1);
+    CHECK(file.text().str() == "mine one\n");
+    CHECK(file.unsaved());
+}

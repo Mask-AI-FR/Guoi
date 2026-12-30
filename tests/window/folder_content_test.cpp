@@ -43,6 +43,14 @@ TEST_CASE("a typed path is a folder and the start of a name") {
     CHECK(folder_above("/") == "/");
 }
 
+TEST_CASE("a whole path behind the one that stands there already begins anew") {
+    CHECK(from_last_beginning("~//etc/hosts") == "/etc/hosts");
+    CHECK(from_last_beginning("~/Projects/~/Music") == "~/Music");
+    CHECK(from_last_beginning("~/file:///home/me/a.txt") == "/home/me/a.txt");
+    CHECK(from_last_beginning("~/Projects/bak") == "~/Projects/bak");
+    CHECK(from_last_beginning("") == "");
+}
+
 TEST_CASE("typing narrows the list and a dot shows what is hidden") {
     const std::vector<FolderEntry> all = {{".config", true}, {"Bakery", true}, {"my bakery", true}, {"notes.txt", false}};
     CHECK(names(fitting(all, "")) == Names{"Bakery", "my bakery", "notes.txt"});

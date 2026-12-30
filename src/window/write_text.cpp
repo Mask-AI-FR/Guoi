@@ -9,6 +9,7 @@ Written write_text(const WriteJob& job) {
     const std::string bytes = text::to_bytes(job.text, job.format, &out.lost);
     if (out.lost > 0 && !job.lose_signs) {
         out.outcome = Written::Outcome::signs_missing;
+        out.reason = "Its encoding has no place for some characters";
         return out;
     }
     const std::uint64_t now = platform::stamp(job.path);
@@ -17,6 +18,7 @@ Written write_text(const WriteJob& job) {
         const platform::Result<std::string> there = platform::read_file(job.path);
         if (!there || *there != bytes) {
             out.outcome = Written::Outcome::changed_on_disk;
+            out.reason = "Another program changed it";
             return out;
         }
     }

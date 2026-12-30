@@ -25,7 +25,7 @@ struct Written {
     Outcome outcome = Outcome::failed;
     std::uint64_t stamp = 0;
     int lost = 0;       // signs that would become '?'
-    std::string reason;
+    std::string reason; // why it is not done, in plain words
 };
 
 // Blocks: only from a helper thread.

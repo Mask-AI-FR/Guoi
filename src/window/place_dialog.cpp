@@ -4,11 +4,10 @@
 #include "look/keyboard.hpp"
 #include "platform/files.hpp"
 #include "platform/tasks.hpp"
+#include "project/file_work.hpp"
 #include "settings/settings.hpp"
 
 #include <algorithm>
-#include <filesystem>
-#include <system_error>
 #include <utility>
 
 namespace guoi::window {
@@ -30,6 +29,7 @@ void PlaceDialog::open(Wish wish) {
     m_rows.clear();
     read_places();
     write(shown_folder(m_wish.folder) + m_wish.name);
+    look::hold_typing(); // a name is often typed before the field is there
 }
 
 void PlaceDialog::close() {
@@ -56,6 +56,7 @@ void PlaceDialog::write(const std::string& text) {
 }
 
 void PlaceDialog::typed(const std::string& text) {
+    if (const std::string meant = from_last_beginning(text); meant != text) return write(meant);
     m_text = text;
     m_typed = cut_path(text, platform::home_folder().string());
     if (m_typed.folder != m_content.path) return look_at(m_typed.folder);
@@ -96,6 +97,11 @@ std::string PlaceDialog::target() const {
     return m_typed.name.empty() ? m_typed.folder : joined(m_typed.folder, m_typed.name);
 }
 
+bool PlaceDialog::can_open() const {
+    if (!m_content.trouble.empty()) return false;
+    return m_chosen >= 0 || m_typed.name.empty() || entry_named(m_typed.name);
+}
+
 bool PlaceDialog::replaces_a_file() const {
     const FolderEntry* entry = saving() && m_chosen < 0 ? entry_named(m_typed.name) : nullptr;
     return entry && !entry->folder;
@@ -113,8 +119,8 @@ void PlaceDialog::complete() {
 void PlaceDialog::finish() {
     if (m_reading || !m_content.trouble.empty()) return;
     if (!saving()) {
-        if (m_chosen < 0 && !m_typed.name.empty() && !entry_named(m_typed.name)) return;
-        return take(target());
+        if (can_open()) take(target());
+        return;
     }
     // A chosen row while saving is a step on the way, not the answer.
     if (m_chosen >= 0) return complete();
@@ -140,15 +146,18 @@ void PlaceDialog::ask_for_folder_name() {
         return entry_named(name) ? "There is already something with this name" : std::string();
     };
     const auto make = m_lifetime.guard([this, folder = m_typed.folder] {
-        const std::string name = look::answer_text();
-        if (name.empty()) return;
-        std::error_code error;
-        std::filesystem::create_directory(joined(folder, name), error);
-        if (error) return look::say("Could not make the folder: " + error.message(), true);
-        go_into(joined(folder, name));
+        if (const std::string name = look::answer_text(); !name.empty()) make_folder(joined(folder, name));
     });
     question.answers = {{.words = "Make it", .main = true, .click = make}, {.words = "Cancel"}};
     look::ask(std::move(question));
+}
+
+void PlaceDialog::make_folder(const std::string& folder) {
+    platform::in_background([folder] { return project::make_folder(folder); },
+                            m_lifetime.guard([this, folder](const platform::Result<platform::Done>& made) {
+                                if (!made) return look::say("Could not make the folder. " + made.reason(), true);
+                                if (m_open) go_into(folder);
+                            }));
 }
 
 bool PlaceDialog::on_key(int key, int mods) {

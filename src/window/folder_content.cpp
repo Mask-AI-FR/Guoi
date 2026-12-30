@@ -54,7 +54,7 @@ bool comes_before(const std::string& a, const std::string& b) {
 }
 
 std::string reason_of(const std::error_code& error) {
-    if (error == std::errc::permission_denied) return "You may not look into this folder";
+    if (error == std::errc::permission_denied) return "You are not allowed to look into this folder";
     if (error == std::errc::no_such_file_or_directory) return "There is no such folder";
     if (error == std::errc::not_a_directory) return "This is a file, not a folder";
     return error.message();
@@ -109,6 +109,14 @@ TypedPath cut_path(std::string_view typed, const std::string& home) {
     std::string folder = fs::path(path.substr(0, slash + 1)).lexically_normal().string();
     while (folder.size() > 1 && folder.ends_with('/')) folder.pop_back();
     return {std::move(folder), path.substr(slash + 1)};
+}
+
+std::string from_last_beginning(const std::string& typed) {
+    const auto behind = [&typed](std::string_view sign) {
+        const std::size_t at = typed.rfind(sign);
+        return at == std::string::npos ? 0 : at + 1;
+    };
+    return typed.substr(std::max(behind("//"), behind("/~/")));
 }
 
 std::string joined(const std::string& folder, const std::string& name) { return folder.ends_with('/') ? folder + name : folder + "/" + name; }

@@ -1,0 +1,91 @@
+// The Run button with real programs: what starts, when, and what the window
+// makes of its output.
+#include "whole_window.hpp"
+
+#include <doctest/doctest.h>
+
+#include <string>
+
+using namespace guoi;
+
+namespace {
+
+constexpr int kF5 = keys::kF1 + 4;
+
+void open(test::WholeWindow& window, const std::string& name) {
+    window.press('K', keys::kCtrl);
+    window.type(name);
+    window.press(keys::kEnter);
+}
+
+} // namespace
+
+TEST_CASE("Run starts nothing before somebody has seen the command, and later one press is enough") {
+    test::WholeWindow window({{"start.sh", "echo bread >> made.txt\n"}});
+    if (!window.works()) return;
+    open(window, "start.sh");
+    window.press(kF5);
+    CHECK(window.shows("What should Run start?"));
+    window.press(keys::kEscape);
+    platform::settle();
+    CHECK(window.read("made.txt").empty());
+
+    window.press(kF5);
+    window.press(keys::kEnter);
+    CHECK(window.soon([&] { return window.read("made.txt") == "bread\n"; }));
+
+    // What is typed is what runs, saved or not.
+    window.press('1', keys::kCtrl);
+    window.press(keys::kEnd, keys::kCtrl);
+    window.type("echo cake >> made.txt");
+    window.press(kF5);
+    CHECK(window.soon([&] { return window.read("made.txt") == "bread\nbread\ncake\n"; }));
+    CHECK(window.read("start.sh") == "echo bread >> made.txt\necho cake >> made.txt");
+}
+
+TEST_CASE("Ctrl and a click on a place in the output of a program open the file there") {
+    test::WholeWindow window({{"check.sh", "echo prices.py:3 is wrong; sleep 20\n"}, {"prices.py", "bread = 2\ncake = 4\npie = -1\n"}});
+    if (!window.works()) return;
+    open(window, "check.sh");
+    window.press(kF5);
+    window.press(keys::kEnter);
+    REQUIRE(window.soon([&] { return window.shows("prices.py:3 is wrong"); }));
+    const bamboo::Rect words = window.stage().place_of("prices.py:3 is wrong");
+    window.stage().hold_keys(keys::kCtrl);
+    window.stage().hold_pointer(words.x + 20, words.y + words.h / 2);
+    window.stage().release_pointer();
+    CHECK(window.soon([&] { return window.window().shown_name() == "prices.py"; }));
+    window.settle();
+    CHECK(window.shows("Line 3, column 1"));
+}
+
+TEST_CASE("the window does not close over a program that is still working") {
+    test::WholeWindow window({{"oven.sh", "echo hot; sleep 20\n"}});
+    if (!window.works()) return;
+    open(window, "oven.sh");
+    window.press(kF5);
+    window.press(keys::kEnter);
+    REQUIRE(window.soon([&] { return window.shows("hot"); }));
+    CHECK_FALSE(window.window().may_close());
+    window.settle();
+    CHECK(window.shows("Stop what runs in the terminal?"));
+    window.click("Cancel");
+    CHECK(window.shows("hot"));
+
+    // The button is "Stop" now, and after it nothing is in the way.
+    CHECK(window.click("Stop"));
+    CHECK(window.soon([&] { return window.window().may_close(); }));
+}
+
+TEST_CASE("the commands of the terminal are there while one sees it, and stay out of the code") {
+    test::WholeWindow window({{"bread.py", "a = 1\n"}});
+    if (!window.works()) return;
+    open(window, "bread.py");
+    window.press('J', keys::kCtrl);
+    window.press('J', keys::kCtrl | keys::kShift); // a second one
+    CHECK(window.soon([&] { return window.shows("bakery 2"); }));
+    window.press('1', keys::kCtrl);
+    window.press('W', keys::kCtrl | keys::kShift);
+    CHECK(window.window().tab_names() == std::vector<std::string>{"bread.py"});
+    CHECK(window.shows("bakery 2"));
+}

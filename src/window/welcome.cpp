@@ -26,11 +26,11 @@ constexpr std::size_t kFolders = 6;
 struct Hint {
     std::string_view command;
     std::string_view words;
-    bool of_project = false;
 };
-constexpr std::array<Hint, 3> kHints = {{{"go.anything", "Find a file, some text, a command"},
-                                         {"view.terminal", "Show or hide the terminal"},
-                                         {"run.start", "Run the project", true}}};
+constexpr Hint kFind{"go.anything", "Find a file, some text, a command"};
+constexpr Hint kTerminal{"view.terminal", "Show or hide the terminal"};
+constexpr std::array<Hint, 3> kWithFolder = {kFind, kTerminal, {"run.start", "Run the project"}};
+constexpr std::array<Hint, 3> kWithoutFolder = {kFind, kTerminal, {"settings.open", "Settings"}};
 
 Element hint_line(const std::string& keys, std::string_view words) {
     Element out = div().flex_row().items_center().gap(10).h(px(look::kRow)).shrink(0);
@@ -39,10 +39,9 @@ Element hint_line(const std::string& keys, std::string_view words) {
     return out.child(look::label(words, tokens().soft));
 }
 
-Element hints(const ShownKeys& keys, bool project) {
+Element hints(const ShownKeys& keys, const std::array<Hint, 3>& all) {
     Element out = div().flex_col().shrink(0);
-    for (const Hint& hint : kHints) {
-        if (hint.of_project && !project) continue;
+    for (const Hint& hint : all) {
         if (const std::string own = keys.of(hint.command); !own.empty()) out.child(hint_line(own, hint.words));
     }
     return out;
@@ -82,10 +81,10 @@ Element welcome_page(Ui& ui, const Welcome& welcome) {
     buttons.child(look::button(ui, {.words = "New file", .icon = "FileAdd", .click = welcome.new_file}));
     column.child(std::move(buttons));
     if (!welcome.folders.empty()) column.child(folders_before(ui, welcome));
-    column.child(div().flex_row().justify_center().child(hints(welcome.keys, false)));
+    column.child(div().flex_row().justify_center().child(hints(welcome.keys, kWithoutFolder)));
     return middle_of_page(std::move(column));
 }
 
-Element no_file_page(const ShownKeys& keys) { return middle_of_page(hints(keys, true)); }
+Element no_file_page(const ShownKeys& keys) { return middle_of_page(hints(keys, kWithFolder)); }
 
 } // namespace guoi::window

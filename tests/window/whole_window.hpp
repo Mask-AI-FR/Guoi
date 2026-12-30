@@ -12,11 +12,14 @@
 
 #include <stdlib.h>
 
+#include <chrono>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <vector>
 
 namespace guoi::test {
@@ -26,6 +29,7 @@ class OwnHome {
 public:
     OwnHome() {
         for (const auto& [name, folder] : kFolders) ::setenv(name, (m_folder.path() + folder).c_str(), 1);
+        ::setenv("SHELL", "/bin/sh", 1); // one that asks nothing in an empty home
         settings::load();
         settings::remembered() = {};
     }
@@ -76,6 +80,18 @@ public:
         platform::settle();
         m_stage->draw();
     }
+    // For what other programs do, which no helper thread waits for. Only a
+    // broken test waits long.
+    [[nodiscard]] bool soon(const std::function<bool()>& happened) {
+        const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+        while (!happened()) {
+            if (std::chrono::steady_clock::now() > end) return false;
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+            platform::run_window_tasks();
+            m_stage->draw();
+        }
+        return true;
+    }
     void press(int key, int mods = 0) {
         m_stage->press(key, mods);
         settle();
@@ -92,14 +108,17 @@ public:
     [[nodiscard]] bool shows(std::string_view words) const { return m_stage->shows(words); }
     // For names that are in a tab as well.
     void click_in_side_bar(std::string_view words) {
+        only_click_in_side_bar(words);
+        settle();
+    }
+    // What the click asks for is still on its way.
+    void only_click_in_side_bar(std::string_view words) {
         const bamboo::Frame& frame = bamboo::detail::frame();
         for (const SeenText& text : seen_texts(frame)) {
             const bamboo::Rect place = frame.node(text.id).rect;
             if (text.words != words || place.x > 240) continue;
-            m_stage->click(place.x + place.w / 2, place.y + place.h / 2);
-            break;
+            return m_stage->click(place.x + place.w / 2, place.y + place.h / 2);
         }
-        settle();
     }
 
     // The window goes and comes back, as after closing and starting Guoi again.

@@ -22,11 +22,13 @@ public:
     void leave(const std::function<void()>& then);
 
 private:
+    [[nodiscard]] bool waits(const std::vector<TextFile*>& unsaved, const std::function<void()>& again);
     void ask(const std::vector<TextFile*>& unsaved, const std::function<void()>& again, const std::function<void()>& give_up);
 
     OpenFiles& m_files;
     Saver& m_saver;
     std::function<void(look::Question)> m_ask;
+    bool m_waits = false; // for a write that is on its way
     Lifetime m_lifetime;
 };
 

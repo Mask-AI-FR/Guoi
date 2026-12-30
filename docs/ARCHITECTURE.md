@@ -51,6 +51,36 @@ after the shortcut that opens it. Keys therefore wait after `focus_edit()`,
 `fill_field()` and `request_focus()` until the keyboard is there. Who asks for it
 only while building calls `look::hold_typing()` when it opens.
 
+## The window
+
+| Class | Job |
+| --- | --- |
+| `MainWindow` | draws the frame and hands keys to commands |
+| `Workspace` | one open folder with everything opened in it; another folder makes a new one |
+| `FolderParts` | what a folder has: its files, search, Git, terminals, servers |
+| `OpenFiles`, `Tabs` | reading files and showing them in tabs |
+| `TextFile` | one text: the words, colours, view, suggestions, help, and what the disk had |
+
+* Every shortcut comes from one list of commands (`src/window/commands.cpp`),
+  with the user's own keys in it. While a menu, a question or the field that
+  finds everything is open, none of them runs.
+* Files are read on a helper thread, and the page before stays until the new one
+  is there, so nothing blinks. Pictures are unpacked there as well.
+* **Saving never loses words.** A text counts as saved only once the new file is
+  in its place. Before that, the file is compared with how it was last read or
+  written (`write_text`): when somebody else changed it, the user decides. A
+  file that changed on disk replaces only a text that nobody touched here.
+* Words that are not saved are on the disk too, a second after the last letter,
+  in `~/.local/state/guoi/unsaved/` (`Recovery`). Each window has a folder there
+  with a lock. The system lets go of the lock however the program ends, so the
+  next start knows which texts to offer again.
+* **Run starts nothing out of a folder before somebody has seen the command.**
+  What was chosen is kept with the tabs of that folder in Guoi's own state
+  folder, never in the project, so nothing from outside can put a command there.
+* What holds on to the window (`Ui&`) ends before the window does
+  (`bamboo::before_window_ends`), and after it is off the screen: closing takes
+  no time to look at.
+
 ## The code on screen
 
 * A place in a text is a line and a byte in it, or one number of bytes. How wide

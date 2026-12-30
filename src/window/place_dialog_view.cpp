@@ -99,8 +99,9 @@ Element PlaceDialog::last_line(Ui& ui) {
         main.words = replaces_a_file() ? "Replace" : "Save";
         main.enabled = !m_typed.name.empty();
         words = replaces_a_file() ? m_typed.name + " exists already. Its text will be replaced." : "";
-    } else if (const std::string name = std::filesystem::path(target()).filename().string(); !name.empty()) {
-        main.words = "Open " + name;
+    } else if (main.enabled = can_open(); main.enabled) {
+        // The name is empty for "/".
+        if (const std::string name = std::filesystem::path(target()).filename().string(); !name.empty()) main.words = "Open " + name;
     }
     Element out = div().flex_row().items_center().gap(8).shrink(0);
     out.child(look::button(ui, {.words = "New folder", .icon = "FolderAdd", .click = [this] { ask_for_folder_name(); }}));

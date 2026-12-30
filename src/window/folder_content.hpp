@@ -28,6 +28,9 @@ struct TypedPath {
     friend bool operator==(const TypedPath&, const TypedPath&) = default;
 };
 [[nodiscard]] TypedPath cut_path(std::string_view typed, const std::string& home);
+// The field begins with a folder already. Whoever types or pastes "/etc/hosts"
+// or "~/Music" behind it means that place, so a path may begin anew.
+[[nodiscard]] std::string from_last_beginning(const std::string& typed);
 [[nodiscard]] std::string joined(const std::string& folder, const std::string& name);
 [[nodiscard]] std::string folder_above(const std::string& folder);
 

@@ -51,6 +51,7 @@ void Palette::show(const std::string& start) {
     m_text = start;
     m_enter_waits = false;
     collect();
+    look::hold_typing(); // Enter in one list can open the next one
     platform::repaint();
 }
 

@@ -112,6 +112,16 @@ void add_window_commands(List& list) {
     list.add("window.close", "Close the window", {"Ctrl+Q"}, [](WindowState& state) { state.ui.window_close(); });
 }
 
+// Always in the list, so that their keys can be changed; useful only while one
+// sees the terminals.
+std::vector<keys::Command> terminal_commands(WindowState& state) {
+    std::vector<keys::Command> out = state.workspace->parts().terminals->commands();
+    for (keys::Command& command : out) {
+        command.enabled = [&state, own = std::move(command.enabled)] { return state.workspace->layout().terminal && (!own || own()); };
+    }
+    return out;
+}
+
 keys::Holder holder(WindowState& state) {
     if (state.workspace->parts().terminals->focused()) return keys::Holder::terminal;
     TextFile* file = files(state).current_text();
@@ -134,6 +144,7 @@ std::vector<keys::Command> commands_with_usual_keys(WindowState& state, Page* pa
     add_view_commands(list);
     add_window_commands(list);
     if (state.workspace->parts().changes) list.take(state.workspace->parts().changes->commands());
+    list.take(terminal_commands(state));
     if (page) list.take(page->commands());
     return list.done();
 }
@@ -154,6 +165,9 @@ bamboo::KeyResult key_pressed(WindowState& state, const bamboo::GlobalKeyEvent& 
     else if (state.palette.is_open() && command->id == "go.command") state.palette.open(">");
     else if (floating && command->id != "window.close") return {};
     else if (!event.repeat() || may_repeat(command->id)) command->run();
+    // People type on without looking. What the command opened gets the keyboard
+    // when it is drawn, and the letters typed until then belong in there.
+    if (!event.repeat()) look::hold_typing();
     return {.handled = true, .suppress_text = true};
 }
 

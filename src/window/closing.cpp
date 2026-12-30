@@ -36,7 +36,8 @@ void Closing::close(const std::vector<int>& tabs) {
     };
     if (unsaved.empty()) return let_go();
     // After saving everything is looked at again: words may have come meanwhile.
-    ask(unsaved, [this, tabs] { close(tabs); }, let_go);
+    const auto again = [this, tabs] { close(tabs); };
+    if (!waits(unsaved, again)) ask(unsaved, again, let_go);
 }
 
 void Closing::leave(const std::function<void()>& then) {
@@ -45,7 +46,21 @@ void Closing::leave(const std::function<void()>& then) {
         if (file->unsaved() && !(file->path().empty() && file->text().size() == 0)) unsaved.push_back(file);
     }
     if (unsaved.empty()) return then();
-    ask(unsaved, [this, then] { leave(then); }, then);
+    const auto again = [this, then] { leave(then); };
+    if (!waits(unsaved, again)) ask(unsaved, again, then);
+}
+
+// Ctrl+S with Ctrl+W right behind it: the words are on their way to the disk,
+// and a question about them would be out of date before it is read. Whoever
+// closes a second time, because a slow disk takes long, is asked after all.
+bool Closing::waits(const std::vector<TextFile*>& unsaved, const std::function<void()>& again) {
+    const auto on_its_way = [](const TextFile* file) { return file->writing() && !file->typed_since_try(); };
+    if (std::exchange(m_waits, false) || !std::ranges::all_of(unsaved, on_its_way)) return false;
+    m_waits = true;
+    m_saver.when_written(*unsaved.front(), m_lifetime.guard([this, again](bool saved) {
+        if (std::exchange(m_waits, false) && saved) again();
+    }));
+    return true;
 }
 
 void Closing::ask(const std::vector<TextFile*>& unsaved, const std::function<void()>& again, const std::function<void()>& give_up) {

@@ -41,9 +41,11 @@ private:
     void finish();   // Enter, and the main button
     void take(const std::string& path);
     void ask_for_folder_name();
+    void make_folder(const std::string& folder);
     // The path Enter would take: the chosen row, or what is typed.
     [[nodiscard]] std::string target() const;
     [[nodiscard]] const FolderEntry* entry_named(const std::string& name) const;
+    [[nodiscard]] bool can_open() const; // what is chosen or typed is there
     [[nodiscard]] bool replaces_a_file() const;
 
     bool on_key(int key, int mods);

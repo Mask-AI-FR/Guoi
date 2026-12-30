@@ -36,6 +36,8 @@ public:
     void save_as(TextFile& file, Then then = {});
     // One after the other. Stops at the first that does not work.
     void save_all(const std::vector<TextFile*>& files, Then then = {});
+    // For a text that is being written right now: says how that ends.
+    void when_written(const TextFile& file, Then then);
 
 private:
     using File = std::weak_ptr<TextFile>; // it can be closed while we wait
@@ -47,13 +49,16 @@ private:
     void ask_about_signs(TextFile& file, const WriteJob& job, int lost, const Then& then);
     void take_from_disk(const File& file, const Then& then);
     void next_in_line(TextFile& file);
+    [[nodiscard]] Then shared_answer(const TextFile& file, const Then& then);
 
     struct Waiting {
         int number = 0; // of the text
         Then then;
     };
+    [[nodiscard]] static std::vector<Then> taken(std::vector<Waiting>& line, int number);
     Hooks m_hooks;
-    std::vector<Waiting> m_waiting;
+    std::vector<Waiting> m_waiting;  // to save it once more
+    std::vector<Waiting> m_watching; // only to hear how the write ends
     Lifetime m_lifetime;
 };
 

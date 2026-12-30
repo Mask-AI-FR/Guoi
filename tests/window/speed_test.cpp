@@ -36,14 +36,25 @@ TEST_CASE("speed: a click on a file shows its text" * doctest::skip()) {
     test::WholeWindow window(files);
     if (!window.works()) return;
     std::vector<float> times;
+    int most_drawings = 0;
     for (int i = 0; i < 10; ++i) {
+        const std::string number = std::to_string(i);
         const auto start = Clock::now();
-        window.click_in_side_bar("file_" + std::to_string(i) + ".py");
+        window.only_click_in_side_bar("file_" + number + ".py");
+        int drawings = 1;
+        while (!window.shows("step_" + number + "_0") && milliseconds_since(start) < 5000) {
+            if (platform::run_window_tasks() == 0) continue;
+            window.stage().draw();
+            ++drawings;
+        }
         times.push_back(milliseconds_since(start));
-        CHECK(window.shows("step_" + std::to_string(i) + "_0"));
+        most_drawings = std::max(most_drawings, drawings);
+        CHECK(window.shows("step_" + number + "_0"));
+        window.settle();
     }
     std::ranges::sort(times);
-    std::printf("a click until the text of 2,000 lines is drawn: usually %.1f ms, at most %.1f ms\n", times[times.size() / 2], times.back());
+    std::printf("a click until the text of 2,000 lines is on the screen: usually %.1f ms, at most %.1f ms, at most %d drawings\n",
+                times[times.size() / 2], times.back(), most_drawings);
 }
 
 TEST_CASE("speed: a letter in the whole window" * doctest::skip()) {

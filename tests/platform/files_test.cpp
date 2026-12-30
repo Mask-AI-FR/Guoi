@@ -100,6 +100,22 @@ TEST_CASE("reading says why it failed") {
     CHECK_FALSE(read_file(folder.path / "pipe"));
 }
 
+TEST_CASE("a file that is out of reach says so in plain words") {
+    if (::geteuid() == 0) return; // root may do everything
+    const Folder folder;
+    const fs::path file = folder.path / "prices.txt";
+    REQUIRE(write_file(file, "bread 2"));
+    fs::permissions(file, fs::perms::owner_read);
+    CHECK(write_file(file, "bread 3").reason() == "You are not allowed to change this file");
+    CHECK(*read_file(file) == "bread 2");
+    fs::permissions(file, fs::perms::none);
+    CHECK(read_file(file).reason() == "You are not allowed to read this file");
+    fs::permissions(folder.path, fs::perms::owner_read | fs::perms::owner_exec);
+    CHECK(write_file(folder.path / "new.txt", "cake 4").reason() == "You are not allowed to change this folder");
+    fs::permissions(folder.path, fs::perms::owner_all);
+    CHECK(read_file(folder.path / "gone.txt").reason() == "It is no longer there");
+}
+
 TEST_CASE("the trash keeps the file and where it was") {
     const Folder folder;
     ::setenv("XDG_DATA_HOME", (folder.path / "data").c_str(), 1);

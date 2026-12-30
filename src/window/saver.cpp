@@ -57,6 +57,8 @@ void Saver::save_all(const std::vector<TextFile*>& files, Then then) {
     (*next)(0);
 }
 
+void Saver::when_written(const TextFile& file, Then then) { m_watching.push_back({file.number(), std::move(then)}); }
+
 // ── Before writing ─────────────────────────────────────────────────────────
 
 void Saver::tidy(TextFile& file, Then then) {
@@ -80,8 +82,9 @@ void Saver::trim(TextFile& file) {
 void Saver::write(TextFile& file, WriteJob job, Then then) {
     file.begin_write();
     platform::in_background([job] { return write_text(job); },
-                            m_lifetime.guard([this, file = file.weak_from_this(), job, then = std::move(then)](const Written& result) {
+                            m_lifetime.guard([this, file = file.weak_from_this(), number = file.number(), job, then = std::move(then)](const Written& result) {
                                 written(file, job, result, then);
+                                for (const Then& watching : taken(m_watching, number)) watching(result.outcome == Written::Outcome::done);
                             }));
 }
 
@@ -103,8 +106,8 @@ void Saver::written(const File& file, const WriteJob& job, const Written& result
         m_hooks.saved(*open);
         tell(then, true);
         return next_in_line(*open);
-    case Written::Outcome::changed_on_disk: return ask_which(*open, job, then);
-    case Written::Outcome::signs_missing: return ask_about_signs(*open, job, result.lost, then);
+    case Written::Outcome::changed_on_disk: return ask_which(*open, job, shared_answer(*open, then));
+    case Written::Outcome::signs_missing: return ask_about_signs(*open, job, result.lost, shared_answer(*open, then));
     case Written::Outcome::failed:
         m_hooks.say("Could not save " + name_of(job.path) + ". " + result.reason, true);
         tell(then, false);
@@ -121,7 +124,26 @@ void Saver::next_in_line(TextFile& file) {
     save(file, std::move(then));
 }
 
+std::vector<Saver::Then> Saver::taken(std::vector<Waiting>& line, int number) {
+    std::vector<Then> out;
+    for (const Waiting& one : line) {
+        if (one.number == number) out.push_back(one.then);
+    }
+    std::erase_if(line, [number](const Waiting& one) { return one.number == number; });
+    return out;
+}
+
 // ── Questions ──────────────────────────────────────────────────────────────
+
+// A question is asked once for everybody who waits for this text. When it is
+// not answered nobody stays behind who would go on, and maybe close the window,
+// at some later save.
+Saver::Then Saver::shared_answer(const TextFile& file, const Then& then) {
+    return [then, waiting = taken(m_waiting, file.number())](bool saved) {
+        tell(then, saved);
+        for (const Then& one : waiting) tell(one, saved);
+    };
+}
 
 void Saver::ask_which(TextFile& file, const WriteJob& job, const Then& then) {
     const File weak = file.weak_from_this();

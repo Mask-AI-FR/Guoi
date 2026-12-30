@@ -274,17 +274,18 @@ TEST_CASE("what was replaced in an open file and taken back is found again") {
 }
 
 TEST_CASE("a new tab is completely on the screen, however many there are") {
+    constexpr int kTabs = 8; // twice as many as there is room for
+    const auto name = [](int number) { return std::to_string(10 + number) + "_with_a_rather_long_name.txt"; };
     test::WholeWindow::Files files;
-    for (int i = 0; i < 14; ++i) files.push_back({"a_long_name_" + std::to_string(i) + ".txt", "words"});
+    for (int i = 0; i < kTabs; ++i) files.push_back({name(i), "words"});
     test::WholeWindow window(files);
     if (!window.works()) return;
-    for (int i = 0; i < 14; ++i) {
-        const std::string name = "a_long_name_" + std::to_string(i) + ".txt";
+    for (int i = 0; i < kTabs; ++i) {
         window.press('K', keys::kCtrl);
-        window.type(name);
+        window.type(std::to_string(10 + i));
         window.press(keys::kEnter);
-        const bamboo::Rect place = window.stage().place_of(name);
-        INFO(name << " is at " << place.x << " and " << place.w << " wide");
+        const bamboo::Rect place = window.stage().place_of(name(i));
+        INFO(name(i) << " is at " << place.x << " and " << place.w << " wide");
         CHECK(place.x > 240);
         CHECK(place.x + place.w < 1280 - 10);
     }
