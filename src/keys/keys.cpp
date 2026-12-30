@@ -33,6 +33,14 @@ std::string lower(std::string_view text) {
     return out;
 }
 
+// "f5" is 5; 0 when the name is none of F1 to F12.
+int function_key(const std::string& name) {
+    const auto is_digit = [](unsigned char c) { return std::isdigit(c) != 0; };
+    if (!name.starts_with('f') || name.size() < 2 || name.size() > 3 || !std::all_of(name.begin() + 1, name.end(), is_digit)) return 0;
+    const int number = std::stoi(name.substr(1));
+    return number <= 12 ? number : 0;
+}
+
 bool set_key(Chord& chord, const std::string& name) {
     for (const Named& named : kNamed) {
         if (named.name == name) return (chord.key = named.key, true);
@@ -44,9 +52,8 @@ bool set_key(Chord& chord, const std::string& name) {
         if (std::ispunct(static_cast<unsigned char>(c))) return (chord.sign = static_cast<char32_t>(c), true);
         return false;
     }
-    if (name.front() != 'f' || name.size() > 3 || !std::all_of(name.begin() + 1, name.end(), [](unsigned char c) { return std::isdigit(c); })) return false;
-    const int number = std::stoi(name.substr(1));
-    if (number < 1 || number > 12) return false;
+    const int number = function_key(name);
+    if (number == 0) return false;
     chord.key = kF1 + number - 1;
     return true;
 }

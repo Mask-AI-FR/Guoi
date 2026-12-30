@@ -38,24 +38,30 @@ void Help::State::explain(text::Position at, bool by_hand) {
     const int turn = explain_turn;
     explain_by_hand = by_hand;
     explained.problems = problems_at(at);
-    if (by_hand && explained.problems.empty()) explained.problems = problems_at(view.caret());
-    if (by_hand && explained.problems.empty() && !can_ask()) return;
+    if (by_hand && explained.problems.empty()) {
+        explained.problems = problems_at(view.caret());
+        if (explained.problems.empty() && !can_ask()) return;
+    }
     const auto weak = weak_from_this();
     servers.hover(path, at, [weak, turn, at](std::optional<Hover> hover) {
         const auto self = weak.lock();
-        if (!self || self->explain_turn != turn) return;
-        if (!hover || hover->markdown.empty()) return self->answered(at, {});
-        const text::Position start = hover->range && hover->range->start.line == at.line ? hover->range->start : at;
-        const auto read = [markdown = std::move(hover->markdown), &language = self->language] { return read_passages(markdown, language); };
-        platform::in_background(read, [weak, turn, start](std::vector<Passage> passages) {
-            const auto again = weak.lock();
-            if (again && again->explain_turn == turn) again->answered(start, std::move(passages));
-        });
+        if (self && self->explain_turn == turn) self->read(std::move(hover), at);
     });
     if (explained.problems.empty()) return;
     platform::after(kPatience, [weak, turn, at] {
         const auto self = weak.lock();
         if (self && self->explain_turn == turn && !self->explaining.shown()) self->show_explained(at);
+    });
+}
+
+// Takes the words of the answer apart, on another thread: some are long.
+void Help::State::read(std::optional<Hover> hover, text::Position at) {
+    if (!hover || hover->markdown.empty()) return answered(at, {});
+    const text::Position start = hover->range && hover->range->start.line == at.line ? hover->range->start : at;
+    const auto read = [markdown = std::move(hover->markdown), &language = language] { return read_passages(markdown, language); };
+    platform::in_background(read, [weak = weak_from_this(), turn = explain_turn, start](std::vector<Passage> passages) {
+        const auto self = weak.lock();
+        if (self && self->explain_turn == turn) self->answered(start, std::move(passages));
     });
 }
 
@@ -89,17 +95,24 @@ void Help::State::stop_explaining() {
 // "price(${1:count})" chooses its first place, and the call is read up to there.
 text::Position Help::State::place_in_call() const { return view.selection().start; }
 
+// The sign that begins a call or its next argument here, 0 when there is none.
+char Help::State::call_sign(char typed, bool changed) const {
+    const text::Position at = place_in_call();
+    const std::string line = document.text().line(at.line);
+    // A suggestion such as "price($1)" brings the sign without typing it.
+    const char before = at.column > 0 && at.column <= static_cast<int>(line.size()) ? line[static_cast<std::size_t>(at.column) - 1] : '\0';
+    const char sign = typed != 0 ? typed : before;
+    if ((!changed && typed == 0) || sign == 0 || document.cursors().size() > 1) return 0;
+    if (servers.argument_signs(path).find(sign) == std::string::npos || (typed == 0 && sign != '(')) return 0;
+    return sign;
+}
+
 // Called for every sign that was typed, and with 0 when the caret moved.
 void Help::State::look_for_arguments(char typed) {
     const bool changed = std::exchange(seen_version, document.version()) != document.version();
     if (!describing.shown()) {
-        const text::Position at = place_in_call();
-        const std::string line = document.text().line(at.line);
-        // A suggestion such as "price($1)" brings the sign without typing it.
-        const char before = at.column > 0 && at.column <= static_cast<int>(line.size()) ? line[static_cast<std::size_t>(at.column) - 1] : '\0';
-        const char sign = typed != 0 ? typed : before;
-        if ((!changed && typed == 0) || sign == 0 || document.cursors().size() > 1) return;
-        if (servers.argument_signs(path).find(sign) == std::string::npos || (typed == 0 && sign != '(')) return;
+        const char sign = call_sign(typed, changed);
+        if (sign == 0) return;
         if (sign == '(') closed_label.clear();
     }
     if (std::exchange(arguments_wait, true)) return;

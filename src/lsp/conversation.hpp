@@ -45,6 +45,8 @@ public:
     // `read` makes something useful of the result (a Params) on another thread;
     // `use` gets that on the window thread, exactly once. It gets nothing when
     // the server refused, was too slow, or is gone. Returns a number for cancel().
+    // Five parameters, one more than usual, in the order in which things happen:
+    // the question, how long to wait, and the two steps with the answer.
     template <class Read, class Use>
     int ask(std::string_view method, json::Value params, float seconds, Read read, Use use) {
         using Useful = std::invoke_result_t<Read&, const Params&>;

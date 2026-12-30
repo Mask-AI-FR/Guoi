@@ -126,13 +126,19 @@ struct Completer::State : std::enable_shared_from_this<Completer::State> {
         platform::repaint();
     }
 
+    // The first list waits for everybody. One that is shown never does: an
+    // answer takes the place of the one before, and the rows point into it.
+    [[nodiscard]] bool is_due() const { return session && !dismissed && (!patient || shown || !session->waiting()); }
+
+    // The row somebody went to stays, and so does the one that was read when
+    // only another source answered.
+    [[nodiscard]] bool keeps_row(bool typed) const { return shown && !list.rows.empty() && (touched || (settled && !typed)); }
+
     // `typed`: a letter came or went, so the best row is chosen again.
     // Otherwise another source answered, and then what one has read stays.
     void refresh(bool typed) {
-        // The first list waits for everybody. One that is shown never does: an
-        // answer takes the place of the one before, and the rows point into it.
-        if (!session || dismissed || (patient && !shown && session->waiting())) return;
-        const bool hold = shown && !list.rows.empty() && (touched || (settled && !typed));
+        if (!is_due()) return;
+        const bool hold = keeps_row(typed);
         const Item kept = hold ? chosen().candidate->item : Item{};
         const float width = list.width;
         list.rows = session->rows();
@@ -281,6 +287,14 @@ struct Completer::State : std::enable_shared_from_this<Completer::State> {
     }
 
     // ── following the caret ──────────────────────────────────────────────────
+    // The caret is in the word of the list, behind a letter of it at least. A
+    // sign that asks for the list, and a list asked for by hand, need no letter.
+    [[nodiscard]] bool still_in_word(text::Position caret) const {
+        const text::Position start = session->begin();
+        return caret.line == start.line && caret.column >= start.column && (caret.column > start.column || session->by_sign() || by_hand) &&
+               view.selection().empty() && name_start(document.text(), caret, name_signs(language)) <= start;
+    }
+
     // Narrows the list, or ends it when the caret left the word.
     void follow() {
         if (!session) return;
@@ -288,13 +302,9 @@ struct Completer::State : std::enable_shared_from_this<Completer::State> {
         if (document.version() == version && caret == session->caret()) return;
         const bool only_moved = document.version() == version;
         version = document.version();
-        const text::Position start = session->begin();
-        const bool inside = !only_moved && caret.line == start.line && caret.column >= start.column &&
-                            (caret.column > start.column || session->by_sign() || by_hand) && view.selection().empty() &&
-                            name_start(document.text(), caret, name_signs(language)) <= start;
-        if (!inside) return end();
+        if (only_moved || !still_in_word(caret)) return end();
         session->typed(document.text(), caret);
-        if (!by_hand && !patient && !session->by_sign() && kind_at(start) == syntax::Kind::comment) return end();
+        if (!by_hand && !patient && !session->by_sign() && kind_at(session->begin()) == syntax::Kind::comment) return end();
         refresh(true);
     }
 

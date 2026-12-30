@@ -31,7 +31,9 @@ bool before_in_alphabet(const std::string& one, const std::string& two) {
     return a == one.end() || (b != two.end() && small(*a) < small(*b));
 }
 
-// `typed`: there are letters of the word already.
+// `typed`: there are letters of the word already. More branches than usual, on
+// purpose: one line for each rule, and their order from top to bottom is what
+// this function says.
 bool better(const Row& a, const Row& b, bool typed) {
     const Item& one = a.candidate->item;
     const Item& two = b.candidate->item;

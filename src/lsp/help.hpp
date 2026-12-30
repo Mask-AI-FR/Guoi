@@ -23,6 +23,8 @@ public:
         // Changes files, open or not. Returns whether it was done.
         std::function<bool(const std::vector<FileEdit>&)> apply;
     };
+    // Six parameters, more than usual: each is another thing it works with, and
+    // they are handed over once, where a file is opened.
     Help(editor::View& view, editor::Document& document, Servers& servers, const syntax::Language& language,
          std::string path, Hooks hooks);
     ~Help();

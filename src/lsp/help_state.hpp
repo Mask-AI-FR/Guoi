@@ -23,7 +23,7 @@ struct Help::State : std::enable_shared_from_this<Help::State> {
     int tab_size;
     bool tabs;
 
-    State(editor::View& v, editor::Document& d, Servers& s, const syntax::Language& l, std::string p, Hooks h);
+    State(editor::View& v, editor::Document& d, Servers& s, const syntax::Language& l, std::string p, Hooks h); // as in Help
 
     // ── the card that explains (help_cards.cpp) ─────────────────────────────
     FittedCard explaining;
@@ -31,6 +31,7 @@ struct Help::State : std::enable_shared_from_this<Help::State> {
     int explain_turn = 0;        // an answer to an older question is not shown
     bool explain_by_hand = false; // asked for with the keyboard
     void explain(text::Position at, bool by_hand);
+    void read(std::optional<Hover> hover, text::Position at);
     void answered(text::Position at, std::vector<Passage> passages);
     void show_explained(text::Position at);
     void stop_explaining();
@@ -45,6 +46,7 @@ struct Help::State : std::enable_shared_from_this<Help::State> {
     bool arguments_wait = false;
     int arguments_turn = 0;
     [[nodiscard]] text::Position place_in_call() const;
+    [[nodiscard]] char call_sign(char typed, bool changed) const;
     void look_for_arguments(char typed);
     void ask_for_arguments();
     void show_arguments(Signature signature);

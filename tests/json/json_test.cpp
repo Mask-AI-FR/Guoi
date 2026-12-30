@@ -13,6 +13,22 @@ TEST_CASE("values survive a round trip in their order") {
     CHECK((*value)["big"].as_int() == 9007199254740993);
 }
 
+TEST_CASE("a whole number too big for 64 bits stays nearly the same") {
+    const auto value = parse(R"([18446744073709551615,-9223372036854775809,9223372036854775807])");
+    REQUIRE(value);
+    CHECK(value->items()[0].as_number() == 18446744073709551615.0);
+    CHECK(value->items()[1].as_number() == -9223372036854775809.0);
+    CHECK(value->items()[2].as_int() == 9223372036854775807);
+    CHECK(value->items()[0].as_int(7) == 7); // no whole number of ours can hold it
+}
+
+TEST_CASE("signs that are no number") {
+    for (const char* text : {"-", "+5", ".", "1.2.3", "1e", "--1", "1-2"}) {
+        CAPTURE(text);
+        CHECK_FALSE(parse(text));
+    }
+}
+
 TEST_CASE("missing things read as empty") {
     const Value value = Value::object({{"a", 1}});
     CHECK(value["x"]["y"].is_null());

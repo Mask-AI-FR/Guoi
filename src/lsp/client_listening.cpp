@@ -86,6 +86,8 @@ void Client::begin_progress(const std::string& token) {
     });
 }
 
+// More branches than usual: one line for each question of the standard that a
+// server may ask, and nothing else.
 void Client::asked(const std::string& method, const Conversation::Params& params, const Conversation::Reply& reply) {
     if (method == "workspace/configuration") return reply(configuration(*params));
     if (method == "workspace/workspaceFolders") return reply(folders());

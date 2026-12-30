@@ -3,6 +3,8 @@
 #include "lsp/answers.hpp"
 #include "lsp/servers_state.hpp"
 
+#include <map>
+#include <string>
 #include <utility>
 
 namespace guoi::lsp {
@@ -17,6 +19,15 @@ constexpr float kForACard = 4;
 constexpr float kForAPlace = 15;
 constexpr float kForAChange = 30;
 constexpr float kForFormatting = 5; // saving may wait for it
+
+// Whether a file still has the text that a server answered about. One that was
+// closed all the time counts as the same: there is no text here to compare.
+bool is_unchanged(const std::map<std::string, text::Text>& before, const std::map<std::string, text::Text>& now, const std::string& path) {
+    const auto old = before.find(path);
+    const auto current = now.find(path);
+    if (old == before.end() || current == now.end()) return old == before.end() && current == now.end();
+    return old->second.same_copy(current->second);
+}
 
 } // namespace
 
@@ -102,11 +113,7 @@ void Servers::rename(const std::string& path, text::Position at, const std::stri
                            if (!*edits) return answer({}, "Guoi cannot make this change.");
                            const auto now = impl->open_texts();
                            for (const FileEdit& edit : **edits) {
-                               const auto old = before.find(edit.path);
-                               const auto current = now.find(edit.path);
-                               const bool same = (old == before.end() && current == now.end()) ||
-                                                 (old != before.end() && current != now.end() && old->second.same_copy(current->second));
-                               if (!same) return answer({}, "The code changed in the meantime. Try again.");
+                               if (!is_unchanged(before, now, edit.path)) return answer({}, "The code changed in the meantime. Try again.");
                            }
                            answer(std::move(**edits), {});
                        });

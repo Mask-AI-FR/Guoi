@@ -22,8 +22,8 @@ std::size_t outside_brackets(std::string_view words, const Found& found) {
         if (depth == 0 && found(at)) return at;
         const char c = words[at];
         const bool arrow = c == '>' && at > 0 && (words[at - 1] == '-' || words[at - 1] == '=');
-        if (c == '(' || c == '[' || c == '{' || c == '<') ++depth;
-        else if ((c == ')' || c == ']' || c == '}' || c == '>') && !arrow) depth = std::max(0, depth - 1);
+        if (std::string_view("([{<").find(c) != kNone) ++depth;
+        else if (std::string_view(")]}>").find(c) != kNone && !arrow) depth = std::max(0, depth - 1);
     }
     return kNone;
 }

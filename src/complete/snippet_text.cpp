@@ -143,6 +143,20 @@ std::string as_snippet(std::string_view plain) {
     return out;
 }
 
+namespace {
+
+// From the `$` of a place to the last sign before its own words: "$1", "${1:".
+std::size_t skip_place(std::string_view simple, std::size_t at) {
+    const auto next_is = [simple, &at](char c) { return at + 1 < simple.size() && simple[at + 1] == c; };
+    const bool braced = next_is('{');
+    if (braced) ++at;
+    while (at + 1 < simple.size() && is_digit(simple[at + 1])) ++at;
+    if (braced && next_is(':')) ++at;
+    return at;
+}
+
+} // namespace
+
 std::string without_places(std::string_view simple) {
     std::string out;
     for (std::size_t at = 0; at < simple.size(); ++at) {
@@ -150,10 +164,7 @@ std::string without_places(std::string_view simple) {
         if (c == '\\' && at + 1 < simple.size()) {
             out.push_back(simple[++at]);
         } else if (c == '$') {
-            const bool braced = at + 1 < simple.size() && simple[at + 1] == '{';
-            if (braced) ++at;
-            while (at + 1 < simple.size() && is_digit(simple[at + 1])) ++at;
-            if (braced && at + 1 < simple.size() && simple[at + 1] == ':') ++at;
+            at = skip_place(simple, at);
         } else if (c != '}') {
             out.push_back(c);
         }

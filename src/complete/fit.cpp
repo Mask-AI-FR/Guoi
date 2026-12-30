@@ -116,18 +116,29 @@ private:
         return best;
     }
 
+    [[nodiscard]] Cell first_letter(std::size_t at, int own) const {
+        if (!may_begin(at)) return {};
+        return {own + (m_begins[at] ? kInPart : kAlone) + (at == 0 ? kAtStart : 0), -1, m_begins[at]};
+    }
+
+    // The best end of the letters before that is at least one letter away.
+    // `best` is the answer for the place before this one.
+    [[nodiscard]] int far_end(std::size_t letter, std::size_t at, int best) {
+        if (at < 2) return best;
+        const int points = best < 0 ? kNever : cell(letter, static_cast<std::size_t>(best)).points;
+        return cell(letter, at - 2).points > points ? static_cast<int>(at) - 2 : best;
+    }
+
     void place(std::size_t letter) {
-        int far = -1; // the best end of the letters before, at least one letter away
+        int far = -1;
         for (std::size_t at = 0; at < m_word.size(); ++at) {
-            if (letter > 0 && at >= 2 && cell(letter - 1, at - 2).points > (far < 0 ? kNever : cell(letter - 1, static_cast<std::size_t>(far)).points)) {
-                far = static_cast<int>(at) - 2;
-            }
+            if (letter > 0) far = far_end(letter - 1, at, far);
             Cell& here = cell(letter, at);
             here = Cell{};
             if (at < letter || small(m_typed[letter]) != small(m_word[at])) continue;
             const int own = case_points(m_typed[letter], m_word[at]);
             if (letter == 0) {
-                if (may_begin(at)) here = {own + (m_begins[at] ? kInPart : kAlone) + (at == 0 ? kAtStart : 0), -1, m_begins[at]};
+                here = first_letter(at, own);
                 continue;
             }
             const int end = m_begins[at] || !is_letter(m_word[at]) ? far : near_end(letter - 1, at);

@@ -68,6 +68,10 @@ NodePtr balance(const NodePtr& left, const NodePtr& right) {
     return make_branch(left, right);
 }
 
+// A small leaf next to a branch melts into its neighbour; without this,
+// typing in one place would leave a trail of tiny leaves.
+bool melts(const NodePtr& leaf, const NodePtr& branch) { return leaf->leaf() && !branch->leaf() && leaf->size < kLeafSize / 4; }
+
 NodePtr join(const NodePtr& left, const NodePtr& right) {
     if (!left) return right;
     if (!right) return left;
@@ -76,14 +80,8 @@ NodePtr join(const NodePtr& left, const NodePtr& right) {
     }
     if (left->height > right->height + 1) return balance(left->left, join(left->right, right));
     if (right->height > left->height + 1) return balance(join(left, right->left), right->right);
-    // A small leaf next to a branch melts into its neighbour; without this,
-    // typing in one place would leave a trail of tiny leaves.
-    if (!left->leaf() && right->leaf() && right->size < kLeafSize / 4) {
-        return balance(left->left, join(left->right, right));
-    }
-    if (left->leaf() && !right->leaf() && left->size < kLeafSize / 4) {
-        return balance(join(left, right->left), right->right);
-    }
+    if (melts(right, left)) return balance(left->left, join(left->right, right));
+    if (melts(left, right)) return balance(join(left, right->left), right->right);
     return make_branch(left, right);
 }
 

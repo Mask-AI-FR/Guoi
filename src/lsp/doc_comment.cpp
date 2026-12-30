@@ -141,6 +141,16 @@ bool is_word_guard(std::string_view words, std::size_t at) {
     return !open && (word.size() > 3 || word == "set" || word == "map");
 }
 
+// Commands that take the next word: as code, or with stress on it.
+constexpr std::array<std::string_view, 5> kCodeCommands = {"c", "p", "a", "ref", "link"};
+constexpr std::array<std::string_view, 3> kStressCommands = {"e", "em", "b"};
+
+// "name," is "name", but "run()" keeps its brackets.
+std::string_view without_stop(std::string_view word) {
+    while (word.size() > 1 && std::string_view(".,;:!?)").find(word.back()) != std::string_view::npos && !word.ends_with("()")) word.remove_suffix(1);
+    return word;
+}
+
 // "@c name", "@p name", "@a name": writes what they mean. How much was read, 0
 // when there is no such command here.
 std::size_t inline_command(std::string_view words, std::size_t at, std::string& out) {
@@ -148,13 +158,12 @@ std::size_t inline_command(std::string_view words, std::size_t at, std::string& 
     if (sign == 0 || !begins_word(words, at)) return 0;
     const std::string_view name = letters_at(words, at + sign);
     const std::size_t begin = at + sign + name.size();
-    const bool code = name == "c" || name == "p" || name == "a" || name == "ref" || name == "link";
-    const bool stressed = name == "e" || name == "em" || name == "b";
+    const bool code = std::find(kCodeCommands.begin(), kCodeCommands.end(), name) != kCodeCommands.end();
+    const bool stressed = std::find(kStressCommands.begin(), kStressCommands.end(), name) != kStressCommands.end();
     if (name == "endlink") return begin - at;
     if ((!code && !stressed) || begin >= words.size() || words[begin] != ' ') return 0;
     const std::size_t end = std::min(words.find_first_of(" \t", begin + 1), words.size());
-    std::string_view word = words.substr(begin + 1, end - begin - 1);
-    while (word.size() > 1 && std::string_view(".,;:!?)").find(word.back()) != std::string_view::npos && !word.ends_with("()")) word.remove_suffix(1);
+    const std::string_view word = without_stop(words.substr(begin + 1, end - begin - 1));
     if (word.empty()) return 0;
     out += code ? as_code(word) : "*" + std::string(word) + "*";
     return begin + 1 + word.size() - at;

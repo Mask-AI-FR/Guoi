@@ -110,6 +110,28 @@ void Servers::Impl::wake(Slot& slot, const std::string& path) {
     });
 }
 
+// What the program of a server is told to call. It may outlive this object for
+// a moment, so nothing here holds on to it.
+Client::Hooks Servers::Impl::hooks_for(const Slot& slot) {
+    const auto weak = weak_from_this();
+    Client::Hooks told;
+    told.changed = [weak] {
+        if (const auto self = weak.lock()) self->hooks.state_changed();
+    };
+    told.problems = [weak, id = slot.recipe->id](const std::string& path, std::vector<editor::Mark> marks) {
+        if (const auto self = weak.lock()) self->set_problems(self->slots.at(id), path, std::move(marks));
+    };
+    told.apply = [weak](const std::vector<FileEdit>& edits) {
+        const auto self = weak.lock();
+        return self && self->hooks.apply && self->hooks.apply(edits);
+    };
+    told.open_texts = [weak] {
+        const auto self = weak.lock();
+        return self ? self->open_texts() : std::map<std::string, text::Text>();
+    };
+    return told;
+}
+
 void Servers::Impl::start(Slot& slot, Found found) {
     slot.looking = false;
     slot.looked = true;
@@ -120,23 +142,7 @@ void Servers::Impl::start(Slot& slot, Found found) {
     const auto wanted = std::any_of(files.begin(), files.end(), [&slot](const auto& file) { return file.second.slot == &slot; });
     if (slot.launch && slot.asks.empty() && enabled && wanted && !slot.client) {
         Client::Setup setup{slot.recipe->name, *slot.launch, std::move(found.options), std::move(found.settings), std::move(found.folder)};
-        const auto weak = weak_from_this();
-        Client::Hooks told;
-        told.changed = [weak] {
-            if (const auto self = weak.lock()) self->hooks.state_changed();
-        };
-        told.problems = [weak, id = slot.recipe->id](const std::string& path, std::vector<editor::Mark> marks) {
-            if (const auto self = weak.lock()) self->set_problems(self->slots.at(id), path, std::move(marks));
-        };
-        told.apply = [weak](const std::vector<FileEdit>& edits) {
-            const auto self = weak.lock();
-            return self && self->hooks.apply && self->hooks.apply(edits);
-        };
-        told.open_texts = [weak] {
-            const auto self = weak.lock();
-            return self ? self->open_texts() : std::map<std::string, text::Text>();
-        };
-        slot.client = std::make_shared<Client>(std::move(setup), std::move(told));
+        slot.client = std::make_shared<Client>(std::move(setup), hooks_for(slot));
         for (auto& [path, file] : files) {
             if (file.slot == &slot) open(path, file);
         }

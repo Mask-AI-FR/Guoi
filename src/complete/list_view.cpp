@@ -203,6 +203,16 @@ bamboo::Element draw_list(bamboo::Ui& ui, List& list, const std::function<void(i
     return out;
 }
 
+namespace {
+
+// "Price of this line. It is in cents." is one sentence too many. A dot among
+// the first signs does not count as an end.
+void cut_to_one_sentence(std::string& words) {
+    if (const std::size_t stop = words.find(". "); stop != std::string::npos && stop > 12) words.resize(stop + 1);
+}
+
+} // namespace
+
 std::string first_line(std::string_view markdown) {
     std::string out;
     bool in_code = false;
@@ -217,8 +227,7 @@ std::string first_line(std::string_view markdown) {
         if (!out.empty()) out += ' ';
         add_plain(out, line);
     }
-    // "Price of this line. It is in cents." is one sentence too many.
-    if (const std::size_t stop = out.find(". "); stop != std::string::npos && stop > 12) out.resize(stop + 1);
+    cut_to_one_sentence(out);
     return out;
 }
 

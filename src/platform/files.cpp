@@ -193,6 +193,26 @@ Result<TrashPlace> place_in_trash(const fs::path& path, const Trash& trash) {
     }
 }
 
+// `said`: how long the file says it is. Files in /proc and files still being
+// written are longer than that.
+Result<std::string> read_to_end(const FileHandle& file, std::size_t said, std::uintmax_t largest) {
+    using Out = Result<std::string>;
+    // One byte more than it says: the end of the file then shows without more memory.
+    std::string bytes(said + 1, '\0');
+    std::size_t filled = 0;
+    while (true) {
+        if (filled == bytes.size()) bytes.resize(bytes.size() + 65536);
+        const ssize_t got = ::read(file.get(), bytes.data() + filled, bytes.size() - filled);
+        if (got < 0 && errno == EINTR) continue;
+        if (got < 0) return Out::failed(reason_of(errno));
+        if (got == 0) break;
+        filled += static_cast<std::size_t>(got);
+        if (filled > largest) return Out::failed("This file is too big to open");
+    }
+    bytes.resize(filled);
+    return bytes;
+}
+
 } // namespace
 
 Result<std::string> read_file(const fs::path& path, std::uintmax_t largest) {
@@ -205,21 +225,7 @@ Result<std::string> read_file(const fs::path& path, std::uintmax_t largest) {
     if (S_ISDIR(info.st_mode)) return Out::failed("This is a folder");
     if (!S_ISREG(info.st_mode)) return Out::failed("This is not a normal file");
     if (static_cast<std::uintmax_t>(info.st_size) > largest) return Out::failed("This file is too big to open");
-    // One byte more than it says: the end of the file then shows without more memory.
-    std::string bytes(static_cast<std::size_t>(info.st_size) + 1, '\0');
-    std::size_t filled = 0;
-    while (true) {
-        // Files in /proc and files still being written are longer than they say.
-        if (filled == bytes.size()) bytes.resize(bytes.size() + 65536);
-        const ssize_t got = ::read(file.get(), bytes.data() + filled, bytes.size() - filled);
-        if (got < 0 && errno == EINTR) continue;
-        if (got < 0) return Out::failed(reason_of(errno));
-        if (got == 0) break;
-        filled += static_cast<std::size_t>(got);
-        if (filled > largest) return Out::failed("This file is too big to open");
-    }
-    bytes.resize(filled);
-    return bytes;
+    return read_to_end(file, static_cast<std::size_t>(info.st_size), largest);
 }
 
 Result<std::string> read_start(const fs::path& path, std::size_t most) {

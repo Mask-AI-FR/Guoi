@@ -199,6 +199,33 @@ void ignore_broken_pipes() {
     (void)once;
 }
 
+void take(Pipe& pipe, std::string& into) {
+    if (!drain(pipe.read, [&into](std::string_view part) { into += part; })) pipe.close_read();
+}
+
+// Waits until the program says something or listens, at most `longest`
+// milliseconds, and passes it on. Returns whether the program has ended.
+bool pass_on(Child& child, std::string& input, Finished& out, int longest) {
+    std::array<pollfd, 4> waits{{{child.output.read, POLLIN, 0}, {child.errors.read, POLLIN, 0},
+                                 {child.input.write, POLLOUT, 0}, {child.exit, POLLIN, 0}}};
+    if (::poll(waits.data(), waits.size(), longest) < 0) return false;
+    const bool ended = waits[3].revents != 0;
+    if (waits[0].revents || (ended && child.output.read >= 0)) take(child.output, out.output);
+    if (waits[1].revents || (ended && child.errors.read >= 0)) take(child.errors, out.errors);
+    if (waits[2].revents && (!feed(child.input.write, input) || input.empty())) child.input.close_write();
+    return ended;
+}
+
+// Starting a program closes the pipe without a word; when it cannot be
+// started, something is written into it.
+bool stayed_silent(const Pipe& report) {
+    char failed = 0;
+    ssize_t got = 0;
+    do got = ::read(report.read, &failed, 1);
+    while (got < 0 && errno == EINTR);
+    return got == 0;
+}
+
 } // namespace
 
 void keep_environment() { g_kept_environment = environment_now(); }
@@ -231,9 +258,6 @@ Finished run(const Command& command, double seconds, std::size_t most_output) {
     out.started = true;
     std::string input = command.input;
     if (input.empty()) child.input.close_write();
-    const auto take = [](Pipe& pipe, std::string& into) {
-        if (!drain(pipe.read, [&into](std::string_view part) { into += part; })) pipe.close_read();
-    };
     const auto deadline = Clock::now() + std::chrono::duration<double>(seconds);
     // The end of the program counts, not the end of its output: something it
     // left running in the background may keep that open for ever.
@@ -245,13 +269,7 @@ Finished run(const Command& command, double seconds, std::size_t most_output) {
             out.code = stop(child.id);
             return out;
         }
-        std::array<pollfd, 4> waits{{{child.output.read, POLLIN, 0}, {child.errors.read, POLLIN, 0},
-                                     {child.input.write, POLLOUT, 0}, {child.exit, POLLIN, 0}}};
-        if (::poll(waits.data(), waits.size(), static_cast<int>(std::min<long long>(left, 1000))) < 0) continue;
-        ended = waits[3].revents != 0;
-        if (waits[0].revents || (ended && child.output.read >= 0)) take(child.output, out.output);
-        if (waits[1].revents || (ended && child.errors.read >= 0)) take(child.errors, out.errors);
-        if (waits[2].revents && (!feed(child.input.write, input) || input.empty())) child.input.close_write();
+        ended = pass_on(child, input, out, static_cast<int>(std::min<long long>(left, 1000)));
     }
     out.code = wait_for(child.id);
     return out;
@@ -259,7 +277,7 @@ Finished run(const Command& command, double seconds, std::size_t most_output) {
 
 bool start_alone(const Command& command) {
     const std::string program = command.words.empty() ? std::string() : find_program(command.words.front());
-    Pipe report; // stays silent when the program runs: starting it closes the pipe
+    Pipe report; // see stayed_silent
     if (program.empty() || report.write < 0) return false;
     std::vector<std::string> words = command.words;
     std::vector<std::string> environment = environment_of(command);
@@ -281,12 +299,7 @@ bool start_alone(const Command& command) {
         ::_exit(127);
     }
     report.close_write();
-    if (first < 0 || wait_for(first) != 0) return false;
-    char failed = 0;
-    ssize_t got = 0;
-    do got = ::read(report.read, &failed, 1);
-    while (got < 0 && errno == EINTR);
-    return got == 0;
+    return first >= 0 && wait_for(first) == 0 && stayed_silent(report);
 }
 
 struct Process::State {
@@ -321,6 +334,10 @@ struct Process::State {
             if (waits[1].revents) hand_over(child.errors, listener.errors);
             if (waits[2].revents && !feed(child.input.write, sending)) child.input.close_write();
         }
+        end();
+    }
+
+    void end() {
         ended = true;
         const int code = stop(child.id);
         if (!stopping && listener.ended) listener.ended(code);

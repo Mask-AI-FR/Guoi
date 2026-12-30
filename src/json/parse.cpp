@@ -115,25 +115,27 @@ private:
         return peek() == closing || fail("',' was expected");
     }
 
+    // The signs from here on that can be part of a number.
+    [[nodiscard]] std::string_view number_signs() const {
+        const std::string_view rest = m_text.substr(m_at);
+        return rest.substr(0, rest.find_first_not_of("0123456789+-.eE"));
+    }
+
     bool read_number(Value& out) {
-        const char* begin = m_text.data() + m_at;
-        const char* end = m_text.data() + m_text.size();
-        const char* stop = begin;
-        bool whole = true;
-        while (stop < end && ((*stop >= '0' && *stop <= '9') || std::string_view("+-.eE").find(*stop) != std::string_view::npos)) {
-            whole = whole && *stop != '.' && *stop != 'e' && *stop != 'E';
-            ++stop;
-        }
+        const std::string_view signs = number_signs();
+        if (signs.empty()) return fail("a value was expected");
+        const char* const end = signs.data() + signs.size();
+        // A whole number that is too big, such as one of 64 bits without a sign,
+        // goes on below as a number that is nearly the same. It is not 0.
         std::int64_t integer = 0;
-        if (whole && std::from_chars(begin, stop, integer).ptr == stop && stop != begin) {
-            m_at += static_cast<std::size_t>(stop - begin);
+        if (const auto whole = std::from_chars(signs.data(), end, integer); whole.ptr == end && whole.ec == std::errc()) {
+            m_at += signs.size();
             out = Value(integer);
             return true;
         }
         double number = 0;
-        const auto result = std::from_chars(begin, stop, number);
-        if (stop == begin || result.ptr != stop) return fail("a value was expected");
-        m_at += static_cast<std::size_t>(stop - begin);
+        if (std::from_chars(signs.data(), end, number).ptr != end) return fail("a value was expected");
+        m_at += signs.size();
         out = Value(number);
         return true;
     }

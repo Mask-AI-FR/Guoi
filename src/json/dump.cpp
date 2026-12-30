@@ -52,6 +52,36 @@ void new_line(std::string& out, int indent, int depth) {
     out.append(static_cast<std::size_t>(indent * depth), ' ');
 }
 
+void put(std::string& out, const Value& value, int indent, int depth);
+
+void put_items(std::string& out, const Value& list, int indent, int depth) {
+    out.push_back('[');
+    bool first = true;
+    for (const Value& item : list.items()) {
+        if (!first) out.push_back(',');
+        first = false;
+        new_line(out, indent, depth + 1);
+        put(out, item, indent, depth + 1);
+    }
+    if (!first) new_line(out, indent, depth);
+    out.push_back(']');
+}
+
+void put_members(std::string& out, const Value& object, int indent, int depth) {
+    out.push_back('{');
+    bool first = true;
+    for (const Member& member : object.members()) {
+        if (!first) out.push_back(',');
+        first = false;
+        new_line(out, indent, depth + 1);
+        put_string(out, member.first);
+        out += indent > 0 ? ": " : ":";
+        put(out, member.second, indent, depth + 1);
+    }
+    if (!first) new_line(out, indent, depth);
+    out.push_back('}');
+}
+
 void put(std::string& out, const Value& value, int indent, int depth) {
     if (value.is_null()) {
         out += "null";
@@ -62,29 +92,9 @@ void put(std::string& out, const Value& value, int indent, int depth) {
     } else if (value.is_string()) {
         put_string(out, value.as_string());
     } else if (value.is_array()) {
-        out.push_back('[');
-        bool first = true;
-        for (const Value& item : value.items()) {
-            if (!first) out.push_back(',');
-            first = false;
-            new_line(out, indent, depth + 1);
-            put(out, item, indent, depth + 1);
-        }
-        if (!first) new_line(out, indent, depth);
-        out.push_back(']');
+        put_items(out, value, indent, depth);
     } else {
-        out.push_back('{');
-        bool first = true;
-        for (const Member& member : value.members()) {
-            if (!first) out.push_back(',');
-            first = false;
-            new_line(out, indent, depth + 1);
-            put_string(out, member.first);
-            out += indent > 0 ? ": " : ":";
-            put(out, member.second, indent, depth + 1);
-        }
-        if (!first) new_line(out, indent, depth);
-        out.push_back('}');
+        put_members(out, value, indent, depth);
     }
 }
 

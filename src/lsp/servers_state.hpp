@@ -67,6 +67,7 @@ struct Servers::Impl : std::enable_shared_from_this<Servers::Impl> {
     void wake(Slot& slot, const std::string& path);
     void trust(const Slot& slot);
     void start(Slot& slot, Found found);
+    [[nodiscard]] Client::Hooks hooks_for(const Slot& slot);
     void open(const std::string& path, OpenFile& file);
     void open_in(const std::string& path, int turn, const std::string& folder, json::Value settings);
     void drop(Slot& slot); // stops it and forgets what it said

@@ -253,6 +253,13 @@ std::size_t group_number(std::string_view digits, std::size_t groups, std::size_
     return taken;
 }
 
+// What the sign behind a backslash stands for, 0 when it stands for nothing.
+char meaning_of(char sign) {
+    if (sign == 'n') return '\n';
+    if (sign == 't') return '\t';
+    return sign == '\\' ? '\\' : '\0';
+}
+
 } // namespace
 
 std::string fill_in(std::string_view replacement, const std::vector<std::string_view>& groups) {
@@ -261,8 +268,8 @@ std::string fill_in(std::string_view replacement, const std::vector<std::string_
         const char sign = replacement[i];
         const char next = i + 1 < replacement.size() ? replacement[i + 1] : '\0';
         std::size_t number = 0;
-        if (sign == '\\' && (next == 'n' || next == 't' || next == '\\')) {
-            out += next == 'n' ? '\n' : next == 't' ? '\t' : '\\';
+        if (const char meant = sign == '\\' ? meaning_of(next) : '\0'; meant != '\0') {
+            out += meant;
             ++i;
         } else if (sign == '$' && next == '$') {
             out += '$';
