@@ -51,14 +51,19 @@ const syntax::Language& made_up() {
     return language;
 }
 
+Question question_at(const std::string& text, text::Position begin, text::Position caret, char trigger = 0) {
+    const text::Text whole(text);
+    return {"/made/up", &made_up(), whole, caret, whole.slice(whole.offset(begin), whole.offset(caret)), trigger};
+}
+
 struct Fixture {
     std::vector<std::shared_ptr<SlowSource>> sources;
     std::shared_ptr<Session> session;
     int changes = 0;
 
-    Fixture(const std::string& text, text::Position begin, text::Position caret, int count = 1) {
-        const text::Text whole(text);
-        Question question{"/made/up", &made_up(), whole, caret, whole.slice(whole.offset(begin), whole.offset(caret)), 0};
+    Fixture(const std::string& text, text::Position begin, text::Position caret, int count = 1) : Fixture(question_at(text, begin, caret), begin, count) {}
+
+    Fixture(Question question, text::Position begin, int count = 1) {
         std::vector<std::shared_ptr<Source>> given;
         for (int i = 0; i < count; ++i) given.push_back(sources.emplace_back(std::make_shared<SlowSource>()));
         session = std::make_shared<Session>(std::move(question), begin, given, [this] { ++changes; });
@@ -152,6 +157,23 @@ TEST_CASE("after a dot only the names of that thing are offered once the server 
     CHECK(f.labels() == std::vector<std::string>{"write"}); // better than nothing
     f.sources[0]->reply(0, {"width"});
     CHECK(f.labels() == std::vector<std::string>{"width"});
+}
+
+TEST_CASE("right after a dot the list is short: the inner names of a language come with an underscore or by hand") {
+    const std::vector<std::string> told = {"cost", "name", "__class__", "__doc__"};
+    Fixture f(question_at("item.", {0, 5}, {0, 5}, '.'), {0, 5});
+    f.sources[0]->reply(0, told);
+    CHECK(f.labels() == std::vector<std::string>{"cost", "name"});
+    f.session->typed(text::Text("item.__"), {0, 7});
+    CHECK(f.labels() == std::vector<std::string>{"__class__", "__doc__"});
+    f.session->typed(text::Text("item.cl"), {0, 7}); // whoever knows the name finds it
+    CHECK(f.labels() == std::vector<std::string>{"__class__"});
+    f.session->typed(text::Text("item."), {0, 5});
+    CHECK(f.labels() == std::vector<std::string>{"cost", "name"});
+
+    Fixture by_hand("item.", {0, 5}, {0, 5}); // Ctrl+Space
+    by_hand.sources[0]->reply(0, told);
+    CHECK(by_hand.labels() == std::vector<std::string>{"__class__", "__doc__", "cost", "name"});
 }
 
 TEST_CASE("a name that would replace the dot too is not better for it") {

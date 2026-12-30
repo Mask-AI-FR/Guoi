@@ -123,6 +123,14 @@ void add_fitting(std::vector<Row>& rows, std::vector<Candidate>& candidates, con
     }
 }
 
+void put_away_inner_names(std::vector<Row>& rows) {
+    const auto is_inner = [](const Row& row) {
+        const std::string_view name = name_of(row.candidate->item.label);
+        return name.size() > 4 && name.starts_with("__") && name.ends_with("__");
+    };
+    if (!std::all_of(rows.begin(), rows.end(), is_inner)) std::erase_if(rows, is_inner);
+}
+
 void doubt_words(std::vector<Row>& rows) {
     for (Row& row : rows) {
         if (row.candidate->trust == Trust::word) row.away += kOnlyAWord;

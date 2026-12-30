@@ -60,6 +60,20 @@ TEST_CASE("with nothing typed, names a source finds equally good are in the orde
     CHECK(labels(rank(all, {}, 10)) == std::vector<std::string>{"fill", "filter", "findLast"});
 }
 
+TEST_CASE("names a language keeps for itself are put away, unless there is nothing else") {
+    std::vector<Candidate> all = {candidate("cost", ""), candidate("__class__", ""), candidate("_cache", ""), candidate("__secret", ""),
+                                  candidate("__init__(…)", ""), candidate("__", "")};
+    std::vector<Row> rows = rank(all, {}, 10);
+    REQUIRE(rows.size() == 6);
+    put_away_inner_names(rows);
+    CHECK(labels(rows) == std::vector<std::string>{"__", "__secret", "_cache", "cost"});
+
+    std::vector<Candidate> inner = {candidate("__doc__", ""), candidate("__name__", "")};
+    rows = rank(inner, {}, 10);
+    put_away_inner_names(rows);
+    CHECK(labels(rows) == std::vector<std::string>{"__doc__", "__name__"});
+}
+
 TEST_CASE("the same word from two sources is offered once") {
     std::vector<Candidate> all = {candidate("order", "or", Trust::word), candidate("order", "or", Trust::server),
                                   candidate("orders", "or", Trust::word)};

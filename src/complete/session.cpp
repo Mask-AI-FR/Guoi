@@ -110,6 +110,9 @@ std::vector<Row> Session::rows() {
     const bool told = std::any_of(m_shelves.begin(), m_shelves.end(), [this](const Shelf& shelf) { return told_about_word(shelf); });
     const bool helped = std::any_of(out.begin(), out.end(), [](const Row& row) { return row.candidate->trust == Trust::server; });
     if (told && helped) doubt_words(out);
+    // Nobody who just typed a dot looks for "__class__". One letter more, or
+    // Ctrl+Space, brings these names too.
+    if (m_by_sign && m_spot.word.empty()) put_away_inner_names(out);
     put_in_order(out, kMostRows);
     return out;
 }

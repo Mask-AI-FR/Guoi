@@ -41,6 +41,9 @@ struct Compared {
 
 // Adds the candidates that fit what was typed.
 void add_fitting(std::vector<Row>& rows, std::vector<Candidate>& candidates, const Nearby& nearby);
+// "__class__" and "__proto__" are names a language keeps for itself. Drops them
+// when there are others.
+void put_away_inner_names(std::vector<Row>& rows);
 // A server knows what is right here; a word it does not name is a guess.
 void doubt_words(std::vector<Row>& rows);
 // The best rows first, at most `most`. Two that would write the same are one.

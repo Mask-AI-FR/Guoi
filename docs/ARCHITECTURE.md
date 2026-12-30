@@ -149,6 +149,8 @@ only while building calls `look::hold_typing()` when it opens.
 * The order (`better()` in `src/complete/ranking.cpp`): how well the letters
   fit, how close to the caret the word is used, then what the source says. A
   word that a server does not name at this place is a guess, so it stands below.
+  Right after a dot, names such as `__class__` are left out until a letter is
+  typed; Ctrl+Space shows them at once.
 * The words of the open files are collected on a helper thread and remembered.
   Only those near the caret are read again for each word, because what stands
   close by is what one most often wants (`src/complete/words.hpp`).
