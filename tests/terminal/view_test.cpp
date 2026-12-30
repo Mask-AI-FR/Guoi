@@ -5,6 +5,7 @@
 #include "support/stage.hpp"
 #include "terminal/view.hpp"
 
+#include <bamboo/core/primary_selection.hpp>
 #include <doctest/doctest.h>
 
 #include <fstream>
@@ -125,6 +126,45 @@ TEST_CASE("several lines are pasted only after a question") {
     REQUIRE(view.stage->click("Paste"));
     CHECK(view.shows("third"));
     CHECK(view.soon([&] { return view.pane->has_focus; }));
+}
+
+TEST_CASE("the middle button pastes what was selected last, here or in another program") {
+    bamboo::set_primary_selection("");
+    Shown view("echo 'two loaves'; cat -v");
+    NEEDS_A_SCREEN(view);
+    REQUIRE(view.says("two loaves"));
+    view.pane->ui->set_clipboard_text("copied before");
+    CHECK(view.stage->middle_click(view.x(2), view.y(1)));
+    view.click(1, 5);
+    view.click(1, 5);
+    CHECK(bamboo::primary_selection() == "loaves");
+    CHECK(view.stage->clipboard() == "copied before");
+    CHECK(view.stage->middle_click(view.x(20), view.y(3)));
+    CHECK(view.says("loaves"));
+
+    bamboo::set_primary_selection(" and rolls");
+    CHECK(view.stage->middle_click(view.x(2), view.y(1)));
+    CHECK(view.says("loaves and rolls"));
+    view.click(1, 9); // one click selects nothing, so nothing is forgotten either
+    CHECK(bamboo::primary_selection() == " and rolls");
+
+    bamboo::set_primary_selection("first\nsecond\n");
+    CHECK(view.stage->middle_click(view.x(2), view.y(1)));
+    CHECK(view.stage->shows("Paste 2 lines?"));
+    CHECK(view.stage->click("Cancel"));
+}
+
+TEST_CASE("a program that listens to the mouse gets the middle button, and with Shift Guoi does") {
+    bamboo::set_primary_selection("loaves");
+    Shown view("printf '\\033[?1000h\\033[?1006h'; cat -v");
+    NEEDS_A_SCREEN(view);
+    REQUIRE(view.soon([&] { return terminal::Session::Turn(*view.pane->session)->wants_mouse(); }));
+    CHECK(view.stage->middle_click(view.x(4), view.y(2)));
+    CHECK(view.shows("^[[<1;5;3M^[[<1;5;3m"));
+    CHECK_FALSE(view.stage->shows("loaves"));
+    view.stage->hold_keys(keys::kShift);
+    CHECK(view.stage->middle_click(view.x(4), view.y(2)));
+    CHECK(view.shows("loaves"));
 }
 
 TEST_CASE("the wheel goes back, and typing comes to the end again") {

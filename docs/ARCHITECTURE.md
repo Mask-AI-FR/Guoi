@@ -291,6 +291,10 @@ stopped (`MERGE_HEAD` and the like). Without it, every changed file is copied.
   a program only while that fills the terminal, as vim and nano do.
 * Ctrl+S does not stop the output, as it does in other terminals: in an editor it
   is a habit, and only few know that Ctrl+Q would bring the terminal back.
+* The mouse offers what it selects to every program, and the middle button pastes
+  what was selected last (`bamboo/core/primary_selection.hpp`, the primary
+  selection of X11). What was copied stays as it is. Several lines are pasted
+  only after a question, whichever way they come.
 * A shell that fails before anybody typed into it keeps its tab: its words are
   the only help there is. One that was used closes it, with any code.
 * A sign that neither Inter nor Obel Mono has comes from the fonts of this

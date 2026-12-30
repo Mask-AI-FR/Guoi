@@ -4,6 +4,8 @@
 #include "platform/tasks.hpp"
 #include "terminal/link_actions.hpp"
 
+#include <bamboo/core/primary_selection.hpp>
+
 #include <algorithm>
 #include <string>
 #include <utility>
@@ -22,6 +24,7 @@ void send(Pane& pane, const std::string& text) {
     if (!pane.running()) return;
     pane.selection.clear();
     pane.to_the_end();
+    pane.wants_focus = true; // the middle button also pastes where the keyboard is not yet
     Session::Turn(*pane.session)->paste(text);
     platform::repaint();
 }
@@ -45,29 +48,18 @@ void ask_before_paste(Pane& pane, const std::string& text, std::ptrdiff_t lines)
     look::Question question;
     question.title = "Paste " + std::to_string(lines) + " lines?";
     question.body = "The terminal may run each line at once.\n\n" + preview(text, lines);
-    question.answers = {{.words = "Paste", .main = true, .click = pane.callback([text](Pane& own) {
-                             send(own, text);
-                             own.wants_focus = true;
-                         })},
+    question.answers = {{.words = "Paste", .main = true, .click = pane.callback([text](Pane& own) { send(own, text); })},
                         {.words = "Cancel", .click = pane.callback([](Pane& own) { own.wants_focus = true; })}};
     look::ask(std::move(question));
 }
 
-} // namespace
-
-void copy(Pane& pane) {
-    if (!pane.session || pane.selection.empty() || !pane.ui) return;
-    std::string words;
-    {
-        const Session::Turn screen(*pane.session);
-        words = words_in(*screen, pane.selection.range());
-    }
-    if (!words.empty()) pane.ui->set_clipboard_text(words);
+std::string selected_words(const Pane& pane) {
+    if (!pane.session || pane.selection.empty()) return {};
+    const Session::Turn screen(*pane.session);
+    return words_in(*screen, pane.selection.range());
 }
 
-void paste(Pane& pane) {
-    if (!pane.running() || !pane.ui) return;
-    std::string text = pane.ui->get_clipboard_text();
+void paste_words(Pane& pane, std::string text) {
     if (text.empty()) return;
     if (runs_full_screen(pane)) return send(pane, text); // an editor takes it as text
     // A line break at the end would run the line before anybody has read it.
@@ -75,6 +67,26 @@ void paste(Pane& pane) {
     const auto lines = std::count(text.begin(), text.end(), '\n') + 1;
     if (lines > 1) ask_before_paste(pane, text, lines);
     else send(pane, text);
+}
+
+} // namespace
+
+void copy(Pane& pane) {
+    const std::string words = selected_words(pane);
+    if (!words.empty() && pane.ui) pane.ui->set_clipboard_text(words);
+}
+
+void paste(Pane& pane) {
+    if (pane.running() && pane.ui) paste_words(pane, pane.ui->get_clipboard_text());
+}
+
+void offer_selection(Pane& pane) {
+    const std::string words = selected_words(pane);
+    if (!words.empty()) bamboo::set_primary_selection(words);
+}
+
+void paste_selection(Pane& pane) {
+    if (pane.running()) paste_words(pane, bamboo::primary_selection());
 }
 
 void select_all(Pane& pane) {

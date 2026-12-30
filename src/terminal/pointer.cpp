@@ -2,6 +2,7 @@
 
 #include "keys/keys.hpp"
 #include "platform/tasks.hpp"
+#include "terminal/actions.hpp"
 #include "terminal/drawing.hpp"
 #include "terminal/link_actions.hpp"
 
@@ -153,7 +154,9 @@ void move_pointer(Pane& pane, float x, float y) {
 void release_pointer(Pane& pane) {
     PointerState& pointer = pane.pointer;
     ++pointer.turn;
-    if (std::exchange(pointer.drag, Drag::none) == Drag::program && pane.session) {
+    const Drag drag = std::exchange(pointer.drag, Drag::none);
+    if (drag == Drag::select) offer_selection(pane);
+    if (drag == Drag::program && pane.session) {
         const Session::Turn screen(*pane.session);
         tell_program(pane, *screen, pointer.x, pointer.y);
         screen->mouse_pressed(1, false, pane.held_keys());
@@ -174,11 +177,17 @@ bool press_other_button(Pane& pane, int button, bool down, float x, float y) {
     constexpr int kRight = 1;
     constexpr int kMiddle = 2;
     if (!pane.session) return false;
-    const Session::Turn screen(*pane.session);
-    if (!is_for_program(pane, *screen)) return button == kMiddle; // the middle one would start to scroll the window
-    tell_program(pane, *screen, x, y);
-    if (button == kRight || button == kMiddle) screen->mouse_pressed(button == kRight ? 3 : 2, down, pane.held_keys());
-    return true;
+    {
+        const Session::Turn screen(*pane.session);
+        if (is_for_program(pane, *screen)) {
+            tell_program(pane, *screen, x, y);
+            if (button == kRight || button == kMiddle) screen->mouse_pressed(button == kRight ? 3 : 2, down, pane.held_keys());
+            return true;
+        }
+    }
+    if (button != kMiddle) return false;
+    if (down) paste_selection(pane);
+    return true; // else the window would start to scroll
 }
 
 bool turn_wheel(Pane& pane, float turned) {

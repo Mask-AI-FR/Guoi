@@ -37,6 +37,7 @@ public:
     bool hover(std::string_view words);
     void click(float x, float y);
     void right_click(float x, float y);
+    bool middle_click(float x, float y); // false: nobody took it
     void hover(float x, float y);
     // Dragging: press on something and keep the button down, go to another
     // place, let go. In between the test may look at the screen and wait.

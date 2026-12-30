@@ -62,6 +62,22 @@ void Stage::right_click(float x, float y) {
     m_state->draw();
 }
 
+bool Stage::middle_click(float x, float y) {
+    constexpr int kMiddle = 2;
+    constexpr int kPressed = 1;
+    constexpr int kLetGo = 0;
+    m_state->move_to(x, y);
+    bool taken = false;
+    for (const int action : {kPressed, kLetGo}) {
+        const Node* target = upwards(element_at(frame(), x, y), [](const Node& node) { return bool(node.on_pointer_button); });
+        if (!target) continue; // the press may have opened something above it
+        const auto press = target->on_pointer_button;
+        taken = press(kMiddle, action, m_state->ui.held, x - target->rect.x, y - target->rect.y) || taken;
+        m_state->draw();
+    }
+    return taken;
+}
+
 void Stage::hold_pointer(float x, float y) {
     m_state->move_to(x, y);
     const Node* target = upwards(element_at(frame(), x, y), [](const Node& node) { return bool(node.on_pointer_down); });
