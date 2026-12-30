@@ -1,0 +1,41 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Guoi builder <builder@guoi.invalid>
+Date: Wed, 30 Dec 2026 16:11:36 +0100
+Subject: [PATCH] The last focus request before a build wins A menu gives the
+ keyboard b
+
+The last focus request before a build wins
+A menu gives the keyboard back to the code and the chosen item may then ask for a text field: both requests were applied, and the older one won.
+
+diff --git a/src/core/app.cpp b/src/core/app.cpp
+index 718b9b3..8daaad1 100644
+--- a/src/core/app.cpp
++++ b/src/core/app.cpp
+@@ -1026,9 +1026,12 @@ struct AppState final : Ui {
+         return m_desktop_backend;
+     }
+ 
++    // Of several focus requests before one build the last one counts, whether
++    // it names a field or a surface.
+     void focus_edit(std::string key) override {
+         m_focus_request = std::move(key);
+         m_edit_request.reset();
++        m_surface_focus_request.clear();
+         m_dirty = true;
+     }
+ 
+@@ -1039,11 +1042,14 @@ struct AppState final : Ui {
+     void edit_text(std::string key, std::string text, uint32_t from, uint32_t to) override {
+         m_focus_request = std::move(key);
+         m_edit_request = EditRequest{std::move(text), from, to};
++        m_surface_focus_request.clear();
+         m_dirty = true;
+     }
+ 
+     void request_focus(std::string key) override {
+         m_surface_focus_request = std::move(key);
++        m_focus_request.clear();
++        m_edit_request.reset();
+         m_dirty = true;
+     }
+ 

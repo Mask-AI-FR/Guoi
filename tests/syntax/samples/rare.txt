@@ -1,0 +1,778 @@
+=====cobol total.cob
+      * The price of all orders of a day.
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. TOTAL.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-TOTAL PIC 9(5)V99 VALUE ZERO.
+       PROCEDURE DIVISION.
+           PERFORM VARYING WS-I FROM 1 BY 1 UNTIL WS-I > 10
+               ADD PRICE(WS-I) TO WS-TOTAL
+           END-PERFORM.
+           DISPLAY "Total: " WS-TOTAL. *> in euros
+           STOP RUN.
+=====abap zorders.abap
+* Orders of one customer.
+REPORT zorders.
+DATA: lt_orders TYPE TABLE OF vbak,
+      lv_total  TYPE i VALUE 0.
+SELECT * FROM vbak INTO TABLE @lt_orders WHERE kunnr = '4711'.
+LOOP AT lt_orders INTO DATA(ls_order).
+  lv_total = lv_total + 1. " one more
+  IF sy-subrc <> 0.
+    WRITE |{ lv_total } orders|.
+  ENDIF.
+ENDLOOP.
+=====sas orders.sas
+/* The big orders of a year. */
+%let year = 2026;
+data work.big;
+   set shop.orders;
+   where price > 100 and year = &year;
+   total = price * count;
+   label total = "Total in euros";
+run;
+* and a table of them;
+proc print data=work.big; run;
+=====stata orders.do
+* The big orders of a year.
+use "orders.dta", clear
+keep if price > 100 & year == 2026
+generate total = price * count // in cents
+foreach name in anna ben {
+    summarize total if customer == "`name'"
+}
+=====apex OrderTrigger.trigger
+trigger OrderTrigger on Order (before insert, after update) {
+    // Nobody orders for nothing.
+    List<Order> cheap = [SELECT Id, Name FROM Order WHERE Total__c = 0 LIMIT 10];
+    for (Order one : Trigger.new) {
+        if (one.Total__c == null) {
+            one.addError('Without a price: ' + one.Name);
+        }
+        OrderService.check(one);
+    }
+}
+=====actionscript Order.as
+package shop {
+    /** One order. */
+    public class Order extends Item {
+        private var prices:Array = [3, 4.5];
+        public function total(factor:Number = 1):Number {
+            var sum:Number = 0;
+            for each (var price:Number in prices) sum += price * factor;
+            trace("Total: " + sum);
+            return sum;
+        }
+    }
+}
+=====smalltalk Order.st
+"One order of the shop."
+Object subclass: #Order
+    instanceVariableNames: 'prices'.
+
+Order >> total
+    | sum |
+    sum := 0.
+    prices do: [:price | sum := sum + price].
+    sum = 0 ifTrue: [^nil].
+    ^sum
+=====raku order.raku
+# One order of the shop.
+class Order {
+    has Str $.name is required;
+    has @.prices;
+
+    method total(--> Numeric) {
+        return 0 unless @!prices;
+        [+] @!prices
+    }
+}
+my $order = Order.new(name => 'Anna', prices => (3, 4.5));
+say "Total: {$order.total}";
+=====mojo order.mojo
+from collections import List
+
+@value
+struct Order:
+    """One order.
+
+    It knows for whom it is and what it costs.
+    """
+    var name: String
+    var prices: List[Int]
+
+    fn total(self) raises -> Int:
+        var sum = 0
+        for price in self.prices:
+            sum += price[]
+        return sum  # in cents
+=====move orders.move
+/// Orders of a shop.
+module shop::orders {
+    use std::string::String;
+
+    const EMPTY_ORDER: u64 = 1;
+
+    public struct Order has key, store { name: String, price: u64 }
+
+    public fun total(orders: &vector<Order>): u64 {
+        assert!(!orders.is_empty(), EMPTY_ORDER);
+        let mut sum = 0;
+        orders.do_ref!(|order| sum = sum + order.price);
+        sum
+    }
+}
+=====cairo orders.cairo
+// Orders of a shop.
+#[derive(Drop, Serde)]
+struct Order {
+    name: felt252,
+    price: u64,
+}
+
+fn total(orders: Span<Order>) -> u64 {
+    let mut sum = 0;
+    for order in orders {
+        sum += *order.price;
+    };
+    sum
+}
+=====fennel order.fnl
+;; One order of the shop.
+(local prices {:bread 3 :cake 12})
+
+(fn total [items]
+  (var sum 0)
+  (each [_ item (ipairs items)]
+    (set sum (+ sum (or (. prices item) 0))))
+  sum)
+
+(print (.. "Total: " (total [:bread :cake])))
+=====janet order.janet
+# One order of the shop.
+(def prices {:bread 3 :cake 12})
+
+(defn total
+  "What all of them cost."
+  [items]
+  (var sum 0)
+  (each item items
+    (set sum (+ sum (get prices item 0))))
+  sum)
+
+(print "Total: " (total [:bread :cake]))
+=====hy order.hy
+;; One order of the shop.
+(import math [ceil])
+
+(defclass Order []
+  (defn __init__ [self name prices]
+    (setv self.name name)
+    (setv self.prices prices))
+
+  (defn total [self]
+    (if self.prices (ceil (sum self.prices)) 0)))
+
+(print (.total (Order "Anna" [3 4.5])))
+=====coq Total.v
+(* The price of all orders. *)
+Require Import List Lia.
+
+Fixpoint total (prices : list nat) : nat :=
+  match prices with
+  | nil => 0
+  | price :: rest => price + total rest
+  end.
+
+Theorem total_app : forall a b, total (a ++ b) = total a + total b.
+Proof.
+  intros a b. induction a as [| price rest IH]; simpl.
+  - reflexivity.
+  - rewrite IH. lia.
+Qed.
+=====agda Total.agda
+module Total where
+
+open import Data.Nat using (ℕ; _+_)
+
+-- The price of all orders.
+data List (A : Set) : Set where
+  []  : List A
+  _∷_ : A → List A → List A
+
+total : List ℕ → ℕ
+total [] = 0
+total (price ∷ rest) = price + total rest
+=====idris Total.idr
+module Total
+
+import Data.List
+
+||| The price of all orders.
+costs : List Nat -> Nat
+costs [] = 0
+costs (price :: rest) = price + costs rest
+
+main : IO ()
+main = putStrLn ("Total: " ++ show (costs [3, 4])) -- in euros
+=====tla Orders.tla
+---- MODULE Orders ----
+EXTENDS Naturals
+VARIABLES open, paid
+(* No order is paid twice. *)
+Init == open = {1, 2} /\ paid = {}
+Pay(order) == /\ order \in open
+              /\ paid' = paid \union {order}
+              /\ open' = open \ {order}  \* gone from here
+Next == \E order \in open : Pay(order)
+====
+=====wolfram total.wl
+(* The price of all orders. *)
+prices = {3, 4.5, 12};
+total[items_List] := Module[{sum = 0},
+  Do[sum += item, {item, items}];
+  If[sum == 0, Return[Null]];
+  sum
+]
+Print["Total: ", total[prices]]
+=====stan orders.stan
+// How many orders come on a day?
+data {
+  int<lower=0> days;
+  array[days] int<lower=0> orders;
+}
+parameters {
+  real<lower=0> rate;
+}
+model {
+  rate ~ gamma(2, 0.1);
+  orders ~ poisson(rate);
+}
+=====openscad box.scad
+// A box for a cake.
+width = 120;
+module box(height = 40, wall = 2) {
+    difference() {
+        cube([width, width, height]);
+        translate([wall, wall, wall])
+            cube([width - 2 * wall, width - 2 * wall, height]);
+    }
+}
+use <cake.scad>
+for (i = [0:2]) translate([i * 150, 0, 0]) box(height = 30);
+=====applescript orders.applescript
+-- Says how many orders are open.
+on openOrders(theFolder)
+	tell application "Finder"
+		set theCount to count of files of folder theFolder
+	end tell
+	if theCount is greater than 10 then
+		return "Too many"
+	end if
+	return theCount as text
+end openOrders
+display dialog openOrders("Orders")
+=====autohotkey orders.ahk
+#Requires AutoHotkey v2.0
+; Types the address of the shop.
+^!a:: {
+    count := 3
+    Loop count {
+        if (A_Index = 2)
+            continue
+        Send("Baker Street " . A_Index)
+    }
+    MsgBox("Done", "Shop")
+}
+=====nsis shop.nsi
+; Installs the shop.
+!include "MUI2.nsh"
+Name "Shop"
+OutFile "shop-1.0.exe"
+InstallDir "$PROGRAMFILES\Shop"
+Section "Program"
+  SetOutPath $INSTDIR
+  File "shop.exe"
+  WriteUninstaller "$INSTDIR\uninstall.exe"
+  IfErrors 0 +2
+    Abort "Could not write"
+SectionEnd
+=====templ order.templ
+package shop
+
+import "fmt"
+
+// One order as a list.
+templ OrderList(order Order, open bool) {
+	<ul class="orders">
+		for _, item := range order.Items {
+			<li>{ item.Name }: { fmt.Sprint(item.Price) }</li>
+		}
+	</ul>
+	if open {
+		@PayButton("Pay")
+	}
+}
+=====stylus style.styl
+// The list of orders.
+accent = #336699
+card(size = 8px)
+  border-radius size
+  padding size * 2
+
+.orders
+  card(12px)
+  color accent
+  &:hover
+    color darken(accent, 10%)
+=====slint order.slint
+import { Button } from "std-widgets.slint";
+
+// One order with a button.
+export component OrderCard inherits Rectangle {
+    in property <string> name: "Anna";
+    in-out property <int> count: 1;
+    callback paid(int);
+    Text { text: "\{root.name}: \{count}"; }
+    Button {
+        text: "Pay";
+        clicked => { root.paid(count); }
+    }
+}
+=====blueprint order.blp
+using Gtk 4.0;
+
+// The window with one order.
+template $OrderWindow : Gtk.ApplicationWindow {
+  title: _("Order");
+  default-width: 320;
+  Box {
+    orientation: vertical;
+    Button pay { label: _("Pay"); sensitive: false; }
+  }
+}
+=====ron shop.ron
+// What the shop sells.
+Shop(
+    name: "Bakery",
+    open: true,
+    items: [
+        (name: "Bread", price: 3.5, size: Some(Large)),
+        (name: "Cake", price: 12, size: None),
+    ],
+)
+=====cypher orders.cypher
+// Who ordered most?
+MATCH (c:Customer)-[:PLACED]->(o:Order)
+WHERE o.year = 2026 AND c.name STARTS WITH 'A'
+WITH c, count(o) AS orders, sum(o.price) AS total
+WHERE orders > 3
+RETURN c.name, total
+ORDER BY total DESC LIMIT 10
+=====sparql orders.rq
+# Who ordered most?
+PREFIX shop: <http://example.org/shop/>
+SELECT ?name (COUNT(?order) AS ?orders)
+WHERE {
+  ?order shop:by ?customer .
+  ?customer shop:name ?name .
+  FILTER (STRSTARTS(?name, "A"))
+}
+GROUP BY ?name
+ORDER BY DESC(?orders)
+LIMIT 10
+=====kusto orders.kql
+// Orders of the last week
+let start = ago(7d);
+Orders
+| where Time > start and Price > 100
+| extend Total = Price * Count
+| summarize Orders = count(), Sum = sum(Total) by Customer
+| order by Sum desc
+| project Customer, Label = strcat("Total: ", Sum)
+=====rego orders.rego
+package shop.orders
+
+import data.shop.staff
+
+# Only staff sees all orders.
+default allow := false
+
+allow if {
+	input.method == "GET"
+	some name in staff
+	name == input.user
+}
+
+big[order.id] if {
+	order := input.orders[_]
+	order.price > 100
+}
+=====cue shop.cue
+package shop
+
+import "strings"
+
+// What the shop sells.
+#Item: {
+	name:  string & strings.MinRunes(2)
+	price: number & >0
+	note?: string
+}
+
+items: [...#Item] & [
+	{name: "Bread", price: 3.5},
+]
+text: """
+	Open from 7 to 18
+	but not on Sundays
+	"""
+=====pkl shop.pkl
+module shop
+
+import "pkl:math"
+
+/// What the shop sells.
+class Item {
+  name: String
+  @Deprecated
+  price: Float(this > 0) = 3.5
+}
+
+items: Listing<Item> = new {
+  new { name = "Bread" }
+}
+total = items.toList().fold(0, (sum, item) -> sum + math.ceil(item.price))
+note = """
+  Open from 7 to 18
+  """
+=====nickel shop.ncl
+# What the shop sells.
+let Item = {
+  name | String,
+  price | Number | default = 3.5,
+} in
+{
+  items | Array Item = [{ name = "Bread" }],
+  total = std.array.fold_left (fun sum item => sum + item.price) 0 items,
+  open = if total > 0 then true else false,
+}
+=====dhall shop.dhall
+-- What the shop sells.
+let Item : Type = { name : Text, price : Natural }
+
+let bread : Item = { name = "Bread", price = 3 }
+
+in  { items = [ bread ]
+    , open = if Natural/isZero bread.price then False else True
+    , text =
+        ''
+        Open from 7 to 18
+        ''
+    }
+=====capnp shop.capnp
+@0xd4c9a1b5e3f27860;
+# What the shop sells.
+struct Item {
+  name @0 :Text;
+  price @1 :UInt32 = 350;
+  size :union {
+    small @2 :Void;
+    pieces @3 :UInt8;
+  }
+}
+
+interface Shop {
+  order @0 (items :List(Item)) -> (total :UInt32);
+}
+=====flatbuffers shop.fbs
+// What the shop sells.
+namespace shop;
+
+enum Size : byte { Small = 0, Large }
+
+table Item {
+  name:string (required);
+  price:uint = 350;
+  size:Size = Large;
+}
+
+root_type Item;
+file_identifier "SHOP";
+=====typespec shop.tsp
+import "@typespec/http";
+using Http;
+
+/** What the shop sells. */
+model Item {
+  @key id: int32;
+  @maxLength(40) name: string;
+  price?: float64 = 3.5;
+}
+
+@route("/items")
+interface Items {
+  @get list(): Item[];
+}
+=====smithy shop.smithy
+$version: "2"
+namespace example.shop
+
+/// Everything about orders.
+service Shop {
+    operations: [GetOrder]
+}
+
+@readonly
+@http(method: "GET", uri: "/orders/{id}")
+operation GetOrder {
+    input: GetOrderInput
+}
+
+structure Order {
+    @required
+    name: String
+    price: Integer = 3
+}
+=====textproto shop.textproto
+# What the shop sells.
+name: "Bakery"
+open: true
+items {
+  name: "Bread"
+  price: 3.5
+  size: SIZE_LARGE
+}
+=====ebnf order.ebnf
+(* How an order is written. *)
+order  = name, ":", item, { ",", item } ;
+item   = [ number, "x" ], name ;
+number = digit, { digit } ;
+digit  = "0" | "1" | "2" | "3" ;
+=====antlr Order.g4
+grammar Order;
+
+// How an order is written.
+order : NAME ':' item (',' item)* EOF ;
+item  : (INT 'x')? NAME ;
+
+INT  : [0-9]+ ;
+NAME : LETTER+ ;
+fragment LETTER : [a-zA-Z] ;
+WS   : [ \t\r\n]+ -> skip ;
+=====yacc order.y
+/* How an order is written. */
+%token <name> NAME
+%token NUMBER
+%left '+'
+%%
+order: NAME ':' items { printf("%s\n", $1); }
+     ;
+items: item
+     | items ',' item   // more of them
+     ;
+item: NUMBER NAME ;
+%%
+int main(void) { return yyparse(); }
+=====lex order.l
+/* The words of an order. */
+%option noyywrap
+digit [0-9]
+%%
+{digit}+    { yylval.number = atoi(yytext); return NUMBER; }
+[a-zA-Z]+   { return NAME; }
+","         { return ','; }
+[ \t\n]     ;
+%%
+int yywrap(void) { return 1; }
+=====plantuml order.puml
+@startuml
+' How an order goes through the shop.
+actor Customer
+participant "Order service" as Orders
+database Store
+Customer -> Orders : POST /orders
+activate Orders
+alt in stock
+  Orders -> Store : save (1)
+else sold out
+  Orders --> Customer : 409
+end
+deactivate Orders
+@enduml
+=====wat total.wat
+;; Adds two prices.
+(module
+  (import "env" "log" (func $log (param i32)))
+  (func $total (export "total") (param $a i32) (param $b i32) (result i32)
+    (local $sum i32)
+    local.get $a
+    local.get $b
+    i32.add
+    local.tee $sum
+    call $log
+    local.get $sum)
+  (; one page is enough ;)
+  (memory 1))
+=====llvm total.ll
+; Adds two prices.
+target triple = "x86_64-pc-linux-gnu"
+@.text = private unnamed_addr constant [7 x i8] c"Total\0A\00", align 1
+
+define i32 @total(i32 noundef %a, i32 noundef %b) {
+entry:
+  %sum = add nsw i32 %a, %b
+  %big = icmp sgt i32 %sum, 100
+  br i1 %big, label %print, label %done
+print:
+  call void @log(ptr @.text)
+  br label %done
+done:
+  ret i32 %sum
+}
+=====mlir total.mlir
+// Adds up all prices.
+func.func @total(%prices: memref<?xf32>, %n: index) -> f32 {
+  %zero = arith.constant 0.0 : f32
+  %c0 = arith.constant 0 : index
+  %c1 = arith.constant 1 : index
+  %sum = scf.for %i = %c0 to %n step %c1 iter_args(%acc = %zero) -> (f32) {
+    %price = memref.load %prices[%i] : memref<?xf32>
+    %next = arith.addf %acc, %price : f32
+    scf.yield %next : f32
+  }
+  return %sum : f32
+}
+=====tablegen Oven.td
+// The registers of the oven.
+include "llvm/Target/Target.td"
+
+class OvenReg<bits<4> number, string name> : Register<name> {
+  let Namespace = "Oven";
+  let HWEncoding{3-0} = number;
+}
+
+foreach i = 0-7 in
+  def R#i : OvenReg<i, "r"#i>;
+
+def Heat : Register<"heat">;
+=====ld oven.ld
+/* Where the program of the oven lies. */
+ENTRY(reset)
+MEMORY
+{
+  FLASH (rx) : ORIGIN = 0x08000000, LENGTH = 256K
+  RAM (rwx)  : ORIGIN = 0x20000000, LENGTH = 64K
+}
+SECTIONS
+{
+  .text : { KEEP(*(.vectors)) *(.text*) } > FLASH
+  .data : ALIGN(4) { *(.data*) } > RAM AT > FLASH
+  _end = .;
+}
+=====dts oven.dts
+/dts-v1/;
+#include "board.dtsi"
+
+/ {
+	model = "Oven";
+	/* Turns the heat on and off. */
+	heater: heater@40010000 {
+		compatible = "shop,heater";
+		reg = <0x40010000 0x400>;
+		#address-cells = <1>;
+		status = "okay"; // always there
+	};
+};
+=====ninja build.ninja
+# Builds the shop.
+cflags = -O2 -Wall
+rule cc
+  command = gcc $cflags -c $in -o $out
+  description = CC $out
+build shop.o: cc shop.c
+build shop: link shop.o
+default shop
+=====gn BUILD.gn
+# Builds the shop.
+import("//build/shop.gni")
+
+executable("shop") {
+  sources = [ "main.cc" ]
+  deps = [ "//base" ]
+  if (is_debug) {
+    defines = [ "DEBUG=1" ]
+  } else {
+    optimize = true
+  }
+}
+=====m4 configure.ac
+dnl Finds out how to build the shop.
+AC_INIT([shop], [1.0])
+AC_PROG_CC
+AC_ARG_ENABLE([debug], [AS_HELP_STRING([--enable-debug], [slower])])
+if test "x$enable_debug" = "xyes"; then
+  CFLAGS="$CFLAGS -g"
+fi
+# and now the files
+AC_CONFIG_FILES([Makefile])
+AC_OUTPUT
+=====bitbake shop_1.0.bb
+SUMMARY = "The shop"
+LICENSE = "MIT"
+# From the shelf next door
+SRC_URI = "file://shop.c"
+
+inherit cmake
+
+do_install() {
+    install -d ${D}${bindir}
+    install -m 0755 shop ${D}${bindir}
+}
+=====rpm-spec shop.spec
+Name:           shop
+Version:        1.0
+Release:        1%{?dist}
+Summary:        Sells bread
+License:        MIT
+BuildRequires:  gcc
+
+%description
+A shop for bread and cake.
+
+%build
+make
+
+%files
+%license LICENSE
+# only one program
+/usr/bin/shop
+=====cabal shop.cabal
+cabal-version:      3.0
+name:               shop
+version:            1.0
+-- Sells bread.
+synopsis:           A shop
+license:            MIT
+
+executable shop
+    main-is:          Main.hs
+    build-depends:    base >=4.17, text
+    default-language: Haskell2010
+=====puppet shop.pp
+# Keeps the shop running.
+class shop (
+  Integer $port = 8080,
+  Boolean $open = true,
+) {
+  package { 'shop':
+    ensure => installed,
+  }
+  if $open {
+    service { 'shop':
+      ensure  => running,
+      require => Package['shop'],
+    }
+  }
+}

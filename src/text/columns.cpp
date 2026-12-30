@@ -1,0 +1,162 @@
+#include "text/columns.hpp"
+
+#include <bamboo/components/text/TextApi.hpp>
+
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <cstdint>
+
+namespace guoi::text {
+
+namespace {
+
+// Asking for the width of a sign is slow, and a file uses the same ones again
+// and again. 0 = not asked yet, otherwise the width plus one.
+int columns_of(char32_t codepoint) {
+    static std::array<std::atomic<std::int8_t>, 0x10000> known;
+    if (codepoint >= 0x20 && codepoint < 0x7F) return 1; // nearly all code
+    if (is_control(codepoint)) return 1;
+    if (codepoint >= known.size()) return bamboo::txt::api::cell_columns(codepoint);
+    std::atomic<std::int8_t>& slot = known[codepoint];
+    if (const int width = slot.load(std::memory_order_relaxed); width > 0) return width - 1;
+    const int width = bamboo::txt::api::cell_columns(codepoint);
+    slot.store(static_cast<std::int8_t>(width + 1), std::memory_order_relaxed);
+    return width;
+}
+
+// U+FE0F asks for the coloured, wide form of the sign before it.
+constexpr std::string_view kEmojiSign = "\xEF\xB8\x8F";
+
+bool joins_character_before(char32_t codepoint) {
+    return codepoint >= 0x300 && !is_control(codepoint) && columns_of(codepoint) == 0;
+}
+
+} // namespace
+
+Decoded decode(std::string_view bytes, std::size_t at) {
+    if (at >= bytes.size()) return {};
+    const auto byte = [&](std::size_t i) -> unsigned { return static_cast<unsigned char>(bytes[at + i]); };
+    const unsigned first = byte(0);
+    if (first < 0x80) return {first, 1};
+    const int length = first >= 0xF0 ? 4 : first >= 0xE0 ? 3 : 2;
+    if (first < 0xC2 || first > 0xF4 || at + static_cast<std::size_t>(length) > bytes.size()) return {0xFFFD, 1};
+    char32_t codepoint = first & (0xFFu >> (length + 1));
+    for (int i = 1; i < length; ++i) {
+        const unsigned next = byte(static_cast<std::size_t>(i));
+        if ((next & 0xC0) != 0x80) return {0xFFFD, 1};
+        codepoint = (codepoint << 6) | (next & 0x3F);
+    }
+    return {codepoint, length};
+}
+
+std::string encode(char32_t codepoint) {
+    std::string out;
+    const auto put = [&out](unsigned value) { out.push_back(static_cast<char>(value)); };
+    if (codepoint > 0x10FFFF || (codepoint >= 0xD800 && codepoint < 0xE000)) codepoint = 0xFFFD;
+    if (codepoint < 0x80) {
+        put(codepoint);
+    } else if (codepoint < 0x800) {
+        put(0xC0 | (codepoint >> 6));
+        put(0x80 | (codepoint & 0x3F));
+    } else if (codepoint < 0x10000) {
+        put(0xE0 | (codepoint >> 12));
+        put(0x80 | ((codepoint >> 6) & 0x3F));
+        put(0x80 | (codepoint & 0x3F));
+    } else {
+        put(0xF0 | (codepoint >> 18));
+        put(0x80 | ((codepoint >> 12) & 0x3F));
+        put(0x80 | ((codepoint >> 6) & 0x3F));
+        put(0x80 | (codepoint & 0x3F));
+    }
+    return out;
+}
+
+bool is_control(char32_t codepoint) {
+    if (codepoint == U'\t') return false;
+    return codepoint < 0x20 || (codepoint >= 0x7F && codepoint < 0xA0) || codepoint == 0x2028 || codepoint == 0x2029;
+}
+
+int next_character(std::string_view line, int column) {
+    std::size_t at = static_cast<std::size_t>(std::max(column, 0));
+    at += static_cast<std::size_t>(decode(line, at).bytes);
+    for (Decoded mark = decode(line, at); mark.bytes > 0 && joins_character_before(mark.codepoint); mark = decode(line, at)) {
+        at += static_cast<std::size_t>(mark.bytes);
+    }
+    return static_cast<int>(std::min(at, line.size()));
+}
+
+int previous_character(std::string_view line, int column) {
+    int at = std::min(column, static_cast<int>(line.size()));
+    while (at > 0) {
+        --at;
+        while (at > 0 && (static_cast<unsigned char>(line[static_cast<std::size_t>(at)]) & 0xC0) == 0x80) --at;
+        if (!joins_character_before(decode(line, static_cast<std::size_t>(at)).codepoint)) break;
+    }
+    return std::max(at, 0);
+}
+
+Shown shown_at(std::string_view line, int column, int cell, int tab_size) {
+    const std::size_t at = static_cast<std::size_t>(std::max(column, 0));
+    const Decoded first = decode(line, at);
+    if (first.bytes == 0) return {static_cast<int>(line.size()), 0};
+    if (first.codepoint == U'\t') return {column + 1, tab_size - cell % tab_size};
+    Shown out{column + first.bytes, columns_of(first.codepoint)};
+    if (static_cast<std::size_t>(out.next) >= line.size() || static_cast<unsigned char>(line[static_cast<std::size_t>(out.next)]) < 0x80) return out;
+    out.next = next_character(line, column);
+    const std::string_view marks = line.substr(at + static_cast<std::size_t>(first.bytes), static_cast<std::size_t>(out.next - column - first.bytes));
+    if (out.cells == 1 && marks.find(kEmojiSign) != std::string_view::npos) out.cells = 2;
+    return out;
+}
+
+int utf16_of_byte(std::string_view line, int column) {
+    int units = 0;
+    std::size_t at = 0;
+    const std::size_t end = std::min(static_cast<std::size_t>(std::max(column, 0)), line.size());
+    while (at < end) {
+        const Decoded next = decode(line, at);
+        units += next.codepoint >= 0x10000 ? 2 : 1;
+        at += static_cast<std::size_t>(next.bytes);
+    }
+    return units;
+}
+
+int byte_of_utf16(std::string_view line, int units) {
+    std::size_t at = 0;
+    while (units > 0 && at < line.size()) {
+        const Decoded next = decode(line, at);
+        units -= next.codepoint >= 0x10000 ? 2 : 1;
+        at += static_cast<std::size_t>(next.bytes);
+    }
+    return static_cast<int>(at);
+}
+
+int cell_of_byte(std::string_view line, int column, int tab_size) {
+    int cell = 0;
+    int at = 0;
+    const int end = std::min(column, static_cast<int>(line.size()));
+    while (at < end) {
+        const Shown next = shown_at(line, at, cell, tab_size);
+        if (next.next > end) break; // between a letter and its accent
+        cell += next.cells;
+        at = next.next;
+    }
+    return cell;
+}
+
+int byte_of_cell(std::string_view line, float cell, int tab_size, bool nearest) {
+    int column = 0;
+    int start = 0;
+    const int end = static_cast<int>(line.size());
+    while (column < end) {
+        const Shown next = shown_at(line, column, start, tab_size);
+        const int stop = start + next.cells;
+        const float edge = nearest ? static_cast<float>(start + stop) / 2.0f : static_cast<float>(stop);
+        if (cell < edge) return column;
+        column = next.next;
+        start = stop;
+    }
+    return end;
+}
+
+} // namespace guoi::text

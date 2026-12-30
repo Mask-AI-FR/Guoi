@@ -1,0 +1,51 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Guoi builder <builder@guoi.invalid>
+Date: Wed, 30 Dec 2026 18:13:29 +0100
+Subject: [PATCH] How often a mouse button went down so far, in the header of
+ the small
+
+How often a mouse button went down so far, in the header of the small window extras: a tip sees by it that what it is about was clicked
+
+diff --git a/include/bamboo/core/window_extras.hpp b/include/bamboo/core/window_extras.hpp
+index 119e182..1816150 100644
+--- a/include/bamboo/core/window_extras.hpp
++++ b/include/bamboo/core/window_extras.hpp
+@@ -18,6 +18,12 @@ void set_window_title(Ui& ui, const std::string& title);
+ void toggle_fullscreen(Ui& ui);
+ [[nodiscard]] bool is_fullscreen(const Ui& ui);
+ 
++/** How often a mouse button went down in this program so far. A tip sees by it
++    that somebody used what it is about since the pointer came there. */
++[[nodiscard]] int pointer_presses();
++/** For hosts without a desktop window, such as a test, that pass presses on. */
++void count_pointer_press();
++
+ struct ImageSize {
+     int width = 0;
+     int height = 0;
+diff --git a/src/core/app.cpp b/src/core/app.cpp
+index af894bd..78267f9 100644
+--- a/src/core/app.cpp
++++ b/src/core/app.cpp
+@@ -4580,6 +4580,7 @@ int App::run(const WindowOptions& options, const Theme& theme,
+     glfwSetMouseButtonCallback(window, [](GLFWwindow* w, int button, int action, int mods) {
+         auto* st = state_of(w);
+         auto& selection = st->frame.selection();
++        if (action == GLFW_PRESS) count_pointer_press();
+ 
+         // Opt-in click forensics (BAMBOO_CLICK_TRACE=1): every press/release
+         // with the latch state that decides where the event goes, plus the
+@@ -6635,6 +6636,13 @@ GLFWmonitor* monitor_under(const WindowPlace& place) {
+ 
+ } // namespace
+ 
++namespace {
++int g_pointer_presses = 0;
++}
++
++int pointer_presses() { return g_pointer_presses; }
++void count_pointer_press() { ++g_pointer_presses; }
++
+ void set_window_title(Ui& ui, const std::string& title) {
+     if (GLFWwindow* window = window_of(ui)) glfwSetWindowTitle(window, title.c_str());
+ }

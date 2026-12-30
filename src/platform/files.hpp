@@ -1,0 +1,48 @@
+// Reading, writing and moving files, and where the app keeps its own.
+#pragma once
+
+#include "platform/result.hpp"
+
+#include <cstdint>
+#include <filesystem>
+#include <string>
+#include <string_view>
+
+namespace guoi::platform {
+
+namespace fs = std::filesystem;
+
+// Bigger files are refused: they would fill the memory of the computer.
+inline constexpr std::uintmax_t kLargestFile = 512ull * 1024 * 1024;
+
+[[nodiscard]] Result<std::string> read_file(const fs::path& path, std::uintmax_t largest = kLargestFile);
+// Only its first bytes, to see what a big file is.
+[[nodiscard]] Result<std::string> read_start(const fs::path& path, std::size_t most);
+
+// Writes a new file next to the old one and swaps them, so a crash or a full
+// disk never leaves half a file. Keeps the permissions, and follows a link to
+// the file it points to. Makes missing folders.
+[[nodiscard]] Result<Done> write_file(const fs::path& path, std::string_view bytes);
+
+// Changes when the file changes on disk. 0 when there is no such file.
+[[nodiscard]] std::uint64_t stamp(const fs::path& path);
+
+// Moves a file or folder to the desktop's trash, where it can be taken back. On
+// another disk than the home folder, to the trash of that disk.
+[[nodiscard]] Result<Done> move_to_trash(const fs::path& path);
+// Puts a copy of a file there, before something replaces the file.
+[[nodiscard]] Result<Done> copy_to_trash(const fs::path& path);
+
+[[nodiscard]] fs::path home_folder();
+[[nodiscard]] fs::path config_folder(); // ~/.config/guoi
+[[nodiscard]] fs::path data_folder();   // ~/.local/share/guoi
+[[nodiscard]] fs::path state_folder();  // ~/.local/state/guoi
+[[nodiscard]] fs::path cache_folder();  // ~/.cache/guoi
+
+// What came with the app: icons, language files, parsers.
+[[nodiscard]] fs::path resource_folder();
+
+// "~/project/file" for a path inside the home folder.
+[[nodiscard]] std::string shown(const fs::path& path);
+
+} // namespace guoi::platform

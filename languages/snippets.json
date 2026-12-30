@@ -1,0 +1,342 @@
+// Small pieces of code offered while typing. `word` is what one types, `title`
+// says what it is, `body` is the text: $1, $2 and ${1:words} are the places the
+// Tab key visits, $0 is the last one, a tab is one step of indent. They are
+// offered at the start of a line only, except those marked `anywhere`.
+[
+  {
+    "languages": ["python"],
+    "snippets": [
+      { "word": "def", "title": "Function", "body": ["def ${1:name}($2):", "\t$0"] },
+      { "word": "adef", "title": "Async function", "body": ["async def ${1:name}($2):", "\t$0"] },
+      { "word": "class", "title": "Class", "body": ["class ${1:Name}:", "\tdef __init__(self, ${2:value}) -> None:", "\t\tself.$2 = $2$0"] },
+      { "word": "dataclass", "title": "Class that only holds data", "body": ["@dataclass", "class ${1:Name}:", "\t${2:name}: ${3:str}", "\t$0"] },
+      { "word": "property", "title": "Value that is computed", "body": ["@property", "def ${1:name}(self) -> ${2:str}:", "\treturn $0"] },
+      { "word": "main", "title": "What runs when this file is started", "body": ["def main() -> None:", "\t$0", "", "", "if __name__ == \"__main__\":", "\tmain()"] },
+      { "word": "if", "title": "If", "body": ["if ${1:condition}:", "\t$0"] },
+      { "word": "for", "title": "Loop over a list", "body": ["for ${1:item} in ${2:items}:", "\t$0"] },
+      { "word": "fori", "title": "Loop with the position", "body": ["for ${1:i}, ${2:item} in enumerate(${3:items}):", "\t$0"] },
+      { "word": "while", "title": "Loop while something is true", "body": ["while ${1:condition}:", "\t$0"] },
+      { "word": "try", "title": "Catch an error", "body": ["try:", "\t$1", "except ${2:ValueError} as ${3:error}:", "\t$0"] },
+      { "word": "with", "title": "Open a file", "body": ["with open(${1:path}, encoding=\"utf-8\") as ${2:file}:", "\t$0"] },
+      { "word": "match", "title": "Choose by value", "body": ["match ${1:value}:", "\tcase ${2:pattern}:", "\t\t$0", "\tcase _:", "\t\tpass"] },
+      { "word": "test", "title": "Test", "body": ["def test_${1:name}() -> None:", "\tassert $0"] }
+    ]
+  },
+  {
+    "languages": ["javascript", "javascriptreact", "typescript", "typescriptreact"],
+    "snippets": [
+      { "word": "function", "title": "Function", "body": ["function ${1:name}($2) {", "\t$0", "}"] },
+      { "word": "afunction", "title": "Async function", "body": ["async function ${1:name}($2) {", "\t$0", "}"] },
+      { "word": "arrow", "title": "Arrow function", "body": ["const ${1:name} = ($2) => {", "\t$0", "};"] },
+      { "word": "if", "title": "If", "body": ["if (${1:condition}) {", "\t$0", "}"] },
+      { "word": "ifelse", "title": "If and else", "body": ["if (${1:condition}) {", "\t$2", "} else {", "\t$0", "}"] },
+      { "word": "for", "title": "Loop over a list", "body": ["for (const ${1:item} of ${2:items}) {", "\t$0", "}"] },
+      { "word": "fori", "title": "Loop with a number", "body": ["for (let ${1:i} = 0; $1 < ${2:items}.length; $1++) {", "\t$0", "}"] },
+      { "word": "switch", "title": "Choose by value", "body": ["switch (${1:value}) {", "\tcase ${2:one}:", "\t\t$0", "\t\tbreak;", "\tdefault:", "\t\tbreak;", "}"] },
+      { "word": "try", "title": "Catch an error", "body": ["try {", "\t$1", "} catch (${2:error}) {", "\t$0", "}"] },
+      { "word": "class", "title": "Class", "body": ["class ${1:Name} {", "\tconstructor($2) {", "\t\t$0", "\t}", "}"] },
+      { "word": "import", "title": "Import from a module", "body": ["import { $2 } from \"${1:module}\";$0"] },
+      { "word": "log", "title": "Print to the console", "anywhere": true, "body": ["console.log($1);$0"] },
+      { "word": "fetch", "title": "Load JSON from an address", "body": ["const response = await fetch(${1:url});", "if (!response.ok) throw new Error(`Status \\${response.status}`);", "const ${2:data} = await response.json();$0"] },
+      { "word": "all", "title": "Do something for all at the same time", "body": ["await Promise.all(${1:items}.map(async (${2:item}) => {", "\t$0", "}));"] },
+      { "word": "test", "title": "Test", "body": ["test(\"${1:it works}\", () => {", "\t$0", "});"] }
+    ]
+  },
+  {
+    "languages": ["typescript", "typescriptreact"],
+    "snippets": [
+      { "word": "interface", "title": "Shape of an object", "body": ["interface ${1:Name} {", "\t${2:name}: ${3:string};", "\t$0", "}"] },
+      { "word": "type", "title": "Type with a name", "body": ["type ${1:Name} = {", "\t${2:name}: ${3:string};", "\t$0", "};"] },
+      { "word": "union", "title": "One of several words", "body": ["type ${1:Name} = \"${2:one}\" | \"${3:two}\";$0"] },
+      { "word": "record", "title": "Table from names to values", "anywhere": true, "body": ["Record<${1:string}, ${2:number}>$0"] }
+    ]
+  },
+  {
+    "languages": ["javascriptreact"],
+    "snippets": [
+      { "word": "component", "title": "React component", "body": ["export function ${1:${TM_FILENAME_BASE}}({ ${2:title} }) {", "\treturn (", "\t\t<div>", "\t\t\t$0", "\t\t</div>", "\t);", "}"] }
+    ]
+  },
+  {
+    "languages": ["typescriptreact"],
+    "snippets": [
+      { "word": "component", "title": "React component", "body": ["type Props = {", "\t${2:title}: ${3:string};", "};", "", "export function ${1:${TM_FILENAME_BASE}}({ $2 }: Props) {", "\treturn (", "\t\t<div>", "\t\t\t$0", "\t\t</div>", "\t);", "}"] }
+    ]
+  },
+  {
+    "languages": ["javascriptreact", "typescriptreact"],
+    "snippets": [
+      { "word": "state", "title": "Value the component remembers", "body": ["const [${1:value}, ${2:setValue}] = useState(${3:null});$0"] },
+      { "word": "effect", "title": "Do something after drawing", "body": ["useEffect(() => {", "\t$0", "}, [$1]);"] },
+      { "word": "memo", "title": "Compute only when something changed", "body": ["const ${1:value} = useMemo(() => $2, [$3]);$0"] },
+      { "word": "callback", "title": "Keep the same function", "body": ["const ${1:handle} = useCallback(($2) => {", "\t$0", "}, [$3]);"] },
+      { "word": "ref", "title": "Reference to an element", "body": ["const ${1:ref} = useRef(${2:null});$0"] },
+      { "word": "map", "title": "Draw a list", "body": ["{${1:items}.map((${2:item}) => (", "\t<${3:li} key={$2.id}>$0</$3>", "))}"] },
+      { "word": "handler", "title": "React to a click", "body": ["function ${1:handleClick}() {", "\t$0", "}"] }
+    ]
+  },
+  {
+    "languages": ["go"],
+    "snippets": [
+      { "word": "func", "title": "Function", "body": ["func ${1:name}($2) $3 {", "\t$0", "}"] },
+      { "word": "method", "title": "Method", "body": ["func (${1:s} *${2:Server}) ${3:Name}($4) $5 {", "\t$0", "}"] },
+      { "word": "main", "title": "What runs when the program starts", "body": ["func main() {", "\t$0", "}"] },
+      { "word": "iferr", "title": "Hand the error back", "body": ["if err != nil {", "\treturn ${1:err}", "}", "$0"] },
+      { "word": "if", "title": "If", "body": ["if ${1:condition} {", "\t$0", "}"] },
+      { "word": "for", "title": "Loop over a list", "body": ["for ${1:_}, ${2:item} := range ${3:items} {", "\t$0", "}"] },
+      { "word": "fori", "title": "Loop with a number", "body": ["for ${1:i} := range ${2:10} {", "\t$0", "}"] },
+      { "word": "struct", "title": "Struct", "body": ["type ${1:Name} struct {", "\t${2:Name} ${3:string}", "\t$0", "}"] },
+      { "word": "interface", "title": "Interface", "body": ["type ${1:Name} interface {", "\t${2:Method}($3) $4", "\t$0", "}"] },
+      { "word": "switch", "title": "Choose by value", "body": ["switch ${1:value} {", "case ${2:one}:", "\t$0", "default:", "}"] },
+      { "word": "go", "title": "Do something at the same time", "body": ["go func() {", "\t$0", "}()"] },
+      { "word": "handler", "title": "Answer a web request", "body": ["func ${1:handle}(w http.ResponseWriter, r *http.Request) {", "\t$0", "}"] },
+      { "word": "test", "title": "Test", "body": ["func Test${1:Name}(t *testing.T) {", "\t$0", "}"] }
+    ]
+  },
+  {
+    "languages": ["rust"],
+    "snippets": [
+      { "word": "fn", "title": "Function", "body": ["fn ${1:name}($2) {", "\t$0", "}"] },
+      { "word": "pfn", "title": "Public function", "body": ["pub fn ${1:name}($2) -> ${3:String} {", "\t$0", "}"] },
+      { "word": "main", "title": "What runs when the program starts", "body": ["fn main() {", "\t$0", "}"] },
+      { "word": "struct", "title": "Struct", "body": ["#[derive(Debug, Clone)]", "struct ${1:Name} {", "\t${2:name}: ${3:String},", "\t$0", "}"] },
+      { "word": "enum", "title": "One of several kinds", "body": ["#[derive(Debug, Clone, Copy, PartialEq, Eq)]", "enum ${1:Name} {", "\t${2:One},", "\t$0", "}"] },
+      { "word": "impl", "title": "Methods of a type", "body": ["impl ${1:Name} {", "\tfn ${2:new}($3) -> ${4:Self} {", "\t\t$0", "\t}", "}"] },
+      { "word": "match", "title": "Choose by value", "body": ["match ${1:value} {", "\t${2:pattern} => $0,", "\t_ => {}", "}"] },
+      { "word": "iflet", "title": "If there is a value", "body": ["if let ${1:Some}(${2:value}) = ${3:option} {", "\t$0", "}"] },
+      { "word": "for", "title": "Loop over a list", "body": ["for ${1:item} in ${2:items} {", "\t$0", "}"] },
+      { "word": "result", "title": "Result that can be an error", "anywhere": true, "body": ["Result<${1:()}, ${2:Box<dyn std::error::Error>}>$0"] },
+      { "word": "test", "title": "Test", "body": ["#[test]", "fn ${1:it_works}() {", "\tassert_eq!($2, $3);$0", "}"] },
+      { "word": "tests", "title": "Part of the file with tests", "body": ["#[cfg(test)]", "mod tests {", "\tuse super::*;", "", "\t#[test]", "\tfn ${1:it_works}() {", "\t\t$0", "\t}", "}"] }
+    ]
+  },
+  {
+    "languages": ["c"],
+    "snippets": [
+      { "word": "main", "title": "What runs when the program starts", "body": ["int main(int argc, char **argv) {", "\t$0", "\treturn 0;", "}"] },
+      { "word": "include", "title": "Use a library", "body": ["#include <${1:stdio.h}>$0"] },
+      { "word": "function", "title": "Function", "body": ["${1:void} ${2:name}(${3:void}) {", "\t$0", "}"] },
+      { "word": "if", "title": "If", "body": ["if (${1:condition}) {", "\t$0", "}"] },
+      { "word": "for", "title": "Loop with a number", "body": ["for (${1:size_t} ${2:i} = 0; $2 < ${3:count}; $2++) {", "\t$0", "}"] },
+      { "word": "while", "title": "Loop while something is true", "body": ["while (${1:condition}) {", "\t$0", "}"] },
+      { "word": "switch", "title": "Choose by value", "body": ["switch (${1:value}) {", "case ${2:ONE}:", "\t$0", "\tbreak;", "default:", "\tbreak;", "}"] },
+      { "word": "struct", "title": "Struct", "body": ["typedef struct {", "\t${2:int} ${3:value};", "\t$0", "} ${1:Name};"] },
+      { "word": "enum", "title": "One of several names", "body": ["typedef enum {", "\t${2:ONE},", "\t$0", "} ${1:Name};"] },
+      { "word": "printf", "title": "Print a line", "body": ["printf(\"${1:%d}\\\\n\", ${2:value});$0"] },
+      { "word": "malloc", "title": "Ask for memory", "body": ["${1:int} *${2:items} = malloc(${3:count} * sizeof *$2);", "if ($2 == NULL) {", "\t$0", "}"] }
+    ]
+  },
+  {
+    "languages": ["cpp"],
+    "snippets": [
+      { "word": "main", "title": "What runs when the program starts", "body": ["int main() {", "\t$0", "}"] },
+      { "word": "include", "title": "Use a library", "body": ["#include <${1:string}>$0"] },
+      { "word": "class", "title": "Class", "body": ["class ${1:Name} {", "public:", "\t$0", "", "private:", "};"] },
+      { "word": "struct", "title": "Struct", "body": ["struct ${1:Name} {", "\t${2:int} ${3:value} = ${4:0};", "\t$0", "};"] },
+      { "word": "function", "title": "Function", "body": ["${1:void} ${2:name}($3) {", "\t$0", "}"] },
+      { "word": "if", "title": "If", "body": ["if (${1:condition}) {", "\t$0", "}"] },
+      { "word": "for", "title": "Loop over a list", "body": ["for (const auto& ${1:item} : ${2:items}) {", "\t$0", "}"] },
+      { "word": "fori", "title": "Loop with a number", "body": ["for (${1:std::size_t} ${2:i} = 0; $2 < ${3:count}; ++$2) {", "\t$0", "}"] },
+      { "word": "switch", "title": "Choose by value", "body": ["switch (${1:value}) {", "case ${2:one}:", "\t$0", "\tbreak;", "}"] },
+      { "word": "lambda", "title": "Function without a name", "anywhere": true, "body": ["[${1:&}]($2) { $0 }"] },
+      { "word": "unique", "title": "Object with one owner", "body": ["auto ${1:name} = std::make_unique<${2:Type}>($3);$0"] },
+      { "word": "namespace", "title": "Namespace", "body": ["namespace ${1:name} {", "", "$0", "", "} // namespace $1"] },
+      { "word": "template", "title": "Function for any type", "body": ["template <class ${1:T}>", "${2:void} ${3:name}(const $1& ${4:value}) {", "\t$0", "}"] },
+      { "word": "try", "title": "Catch an error", "body": ["try {", "\t$1", "} catch (const ${2:std::exception}& ${3:error}) {", "\t$0", "}"] }
+    ]
+  },
+  {
+    "languages": ["java"],
+    "snippets": [
+      { "word": "class", "title": "Class", "body": ["public class ${1:${TM_FILENAME_BASE}} {", "\t$0", "}"] },
+      { "word": "record", "title": "Class that only holds data", "body": ["public record ${1:${TM_FILENAME_BASE}}(${2:String name}) {}$0"] },
+      { "word": "interface", "title": "Interface", "body": ["public interface ${1:${TM_FILENAME_BASE}} {", "\t$0", "}"] },
+      { "word": "main", "title": "What runs when the program starts", "body": ["public static void main(String[] args) {", "\t$0", "}"] },
+      { "word": "method", "title": "Method", "body": ["public ${1:void} ${2:name}($3) {", "\t$0", "}"] },
+      { "word": "if", "title": "If", "body": ["if (${1:condition}) {", "\t$0", "}"] },
+      { "word": "for", "title": "Loop over a list", "body": ["for (${1:var} ${2:item} : ${3:items}) {", "\t$0", "}"] },
+      { "word": "fori", "title": "Loop with a number", "body": ["for (int ${1:i} = 0; $1 < ${2:count}; $1++) {", "\t$0", "}"] },
+      { "word": "switch", "title": "Choose by value", "body": ["switch (${1:value}) {", "\tcase ${2:ONE} -> $0;", "\tdefault -> {}", "}"] },
+      { "word": "try", "title": "Catch an error", "body": ["try {", "\t$1", "} catch (${2:Exception} ${3:error}) {", "\t$0", "}"] },
+      { "word": "print", "title": "Print a line", "body": ["System.out.println($1);$0"] },
+      { "word": "stream", "title": "Change every item of a list", "anywhere": true, "body": ["${1:items}.stream().map(${2:item} -> $3).toList()$0"] },
+      { "word": "test", "title": "Test", "body": ["@Test", "void ${1:works}() {", "\t$0", "}"] }
+    ]
+  },
+  {
+    "languages": ["kotlin"],
+    "snippets": [
+      { "word": "fun", "title": "Function", "body": ["fun ${1:name}($2)$3 {", "\t$0", "}"] },
+      { "word": "main", "title": "What runs when the program starts", "body": ["fun main() {", "\t$0", "}"] },
+      { "word": "data", "title": "Class that only holds data", "body": ["data class ${1:${TM_FILENAME_BASE}}(", "\tval ${2:name}: ${3:String},", ")$0"] },
+      { "word": "class", "title": "Class", "body": ["class ${1:${TM_FILENAME_BASE}}($2) {", "\t$0", "}"] },
+      { "word": "sealed", "title": "One of several kinds", "body": ["sealed interface ${1:Name} {", "\tdata class ${2:One}(val ${3:value}: ${4:String}) : $1", "\t$0", "}"] },
+      { "word": "when", "title": "Choose by value", "body": ["when (${1:value}) {", "\t${2:one} -> $0", "\telse -> {}", "}"] },
+      { "word": "if", "title": "If", "body": ["if (${1:condition}) {", "\t$0", "}"] },
+      { "word": "for", "title": "Loop over a list", "body": ["for (${1:item} in ${2:items}) {", "\t$0", "}"] },
+      { "word": "let", "title": "If there is a value", "body": ["${1:value}?.let { ${2:it} ->", "\t$0", "}"] },
+      { "word": "try", "title": "Catch an error", "body": ["try {", "\t$1", "} catch (${2:error}: ${3:Exception}) {", "\t$0", "}"] },
+      { "word": "composable", "title": "Part of the screen in Compose", "body": ["@Composable", "fun ${1:Name}($2) {", "\t$0", "}"] },
+      { "word": "test", "title": "Test", "body": ["@Test", "fun `${1:it works}`() {", "\t$0", "}"] }
+    ]
+  },
+  {
+    "languages": ["swift"],
+    "snippets": [
+      { "word": "func", "title": "Function", "body": ["func ${1:name}($2)$3 {", "\t$0", "}"] },
+      { "word": "struct", "title": "Struct", "body": ["struct ${1:Name} {", "\tlet ${2:name}: ${3:String}", "\t$0", "}"] },
+      { "word": "class", "title": "Class", "body": ["final class ${1:Name} {", "\tinit($2) {", "\t\t$0", "\t}", "}"] },
+      { "word": "enum", "title": "One of several kinds", "body": ["enum ${1:Name} {", "\tcase ${2:one}", "\t$0", "}"] },
+      { "word": "protocol", "title": "Protocol", "body": ["protocol ${1:Name} {", "\t$0", "}"] },
+      { "word": "extension", "title": "More methods for a type", "body": ["extension ${1:String} {", "\t$0", "}"] },
+      { "word": "iflet", "title": "If there is a value", "body": ["if let ${1:value} {", "\t$0", "}"] },
+      { "word": "guard", "title": "Leave when there is no value", "body": ["guard let ${1:value} else {", "\treturn$2", "}", "$0"] },
+      { "word": "for", "title": "Loop over a list", "body": ["for ${1:item} in ${2:items} {", "\t$0", "}"] },
+      { "word": "switch", "title": "Choose by value", "body": ["switch ${1:value} {", "case ${2:.one}:", "\t$0", "default:", "\tbreak", "}"] },
+      { "word": "do", "title": "Catch an error", "body": ["do {", "\ttry $1", "} catch {", "\t$0", "}"] },
+      { "word": "view", "title": "Part of the screen in SwiftUI", "body": ["struct ${1:${TM_FILENAME_BASE}}: View {", "\tvar body: some View {", "\t\t$0", "\t}", "}"] },
+      { "word": "test", "title": "Test", "body": ["@Test func ${1:works}() {", "\t#expect($0)", "}"] }
+    ]
+  },
+  {
+    "languages": ["csharp"],
+    "snippets": [
+      { "word": "class", "title": "Class", "body": ["public class ${1:${TM_FILENAME_BASE}}", "{", "\t$0", "}"] },
+      { "word": "record", "title": "Class that only holds data", "body": ["public record ${1:${TM_FILENAME_BASE}}(${2:string Name});$0"] },
+      { "word": "interface", "title": "Interface", "body": ["public interface ${1:${TM_FILENAME_BASE}}", "{", "\t$0", "}"] },
+      { "word": "prop", "title": "Property", "body": ["public ${1:string} ${2:Name} { get; ${3:set}; }$0"] },
+      { "word": "method", "title": "Method", "body": ["public ${1:void} ${2:Name}($3)", "{", "\t$0", "}"] },
+      { "word": "async", "title": "Async method", "body": ["public async Task${1:<string>} ${2:Name}Async($3)", "{", "\t$0", "}"] },
+      { "word": "if", "title": "If", "body": ["if (${1:condition})", "{", "\t$0", "}"] },
+      { "word": "foreach", "title": "Loop over a list", "body": ["foreach (var ${1:item} in ${2:items})", "{", "\t$0", "}"] },
+      { "word": "for", "title": "Loop with a number", "body": ["for (var ${1:i} = 0; $1 < ${2:count}; $1++)", "{", "\t$0", "}"] },
+      { "word": "switch", "title": "Choose by value", "body": ["var ${1:result} = ${2:value} switch", "{", "\t${3:1} => $0,", "\t_ => throw new ArgumentOutOfRangeException(nameof($2)),", "};"] },
+      { "word": "try", "title": "Catch an error", "body": ["try", "{", "\t$1", "}", "catch (${2:Exception} ${3:error})", "{", "\t$0", "}"] },
+      { "word": "print", "title": "Print a line", "body": ["Console.WriteLine($1);$0"] },
+      { "word": "test", "title": "Test", "body": ["[Fact]", "public void ${1:Works}()", "{", "\t$0", "}"] }
+    ]
+  },
+  {
+    "languages": ["php"],
+    "snippets": [
+      { "word": "php", "title": "Start of a PHP file", "body": ["<?php", "", "declare(strict_types=1);", "", "$0"] },
+      { "word": "function", "title": "Function", "body": ["function ${1:name}($2): ${3:void}", "{", "\t$0", "}"] },
+      { "word": "class", "title": "Class", "body": ["final class ${1:${TM_FILENAME_BASE}}", "{", "\tpublic function __construct(", "\t\tprivate readonly ${2:string} \\$${3:name},", "\t) {}", "\t$0", "}"] },
+      { "word": "method", "title": "Method", "body": ["public function ${1:name}($2): ${3:void}", "{", "\t$0", "}"] },
+      { "word": "if", "title": "If", "body": ["if (${1:\\$condition}) {", "\t$0", "}"] },
+      { "word": "foreach", "title": "Loop over a list", "body": ["foreach (${1:\\$items} as ${2:\\$item}) {", "\t$0", "}"] },
+      { "word": "foreachk", "title": "Loop with names and values", "body": ["foreach (${1:\\$items} as ${2:\\$key} => ${3:\\$value}) {", "\t$0", "}"] },
+      { "word": "match", "title": "Choose by value", "body": ["${1:\\$result} = match (${2:\\$value}) {", "\t${3:1} => $0,", "\tdefault => null,", "};"] },
+      { "word": "fn", "title": "Short function", "anywhere": true, "body": ["fn (${1:\\$item}) => $0"] },
+      { "word": "try", "title": "Catch an error", "body": ["try {", "\t$1", "} catch (${2:Exception} \\$${3:error}) {", "\t$0", "}"] },
+      { "word": "test", "title": "Test", "body": ["public function test${1:Works}(): void", "{", "\t$0", "}"] }
+    ]
+  },
+  {
+    "languages": ["ruby"],
+    "snippets": [
+      { "word": "def", "title": "Method", "body": ["def ${1:name}", "\t$0", "end"] },
+      { "word": "class", "title": "Class", "body": ["class ${1:Name}", "\tdef initialize(${2:value})", "\t\t@$2 = $2", "\tend", "\t$0", "end"] },
+      { "word": "module", "title": "Module", "body": ["module ${1:Name}", "\t$0", "end"] },
+      { "word": "each", "title": "Loop over a list", "body": ["${1:items}.each do |${2:item}|", "\t$0", "end"] },
+      { "word": "map", "title": "Change every item of a list", "anywhere": true, "body": ["${1:items}.map { |${2:item}| $0 }"] },
+      { "word": "if", "title": "If", "body": ["if ${1:condition}", "\t$0", "end"] },
+      { "word": "unless", "title": "If not", "body": ["unless ${1:condition}", "\t$0", "end"] },
+      { "word": "case", "title": "Choose by value", "body": ["case ${1:value}", "when ${2:one}", "\t$0", "end"] },
+      { "word": "begin", "title": "Catch an error", "body": ["begin", "\t$1", "rescue ${2:StandardError} => ${3:error}", "\t$0", "end"] },
+      { "word": "reader", "title": "Values others may read", "body": ["attr_reader :${1:name}$0"] },
+      { "word": "describe", "title": "Group of tests", "body": ["describe \"${1:name}\" do", "\t$0", "end"] },
+      { "word": "it", "title": "Test", "body": ["it \"${1:works}\" do", "\t$0", "end"] }
+    ]
+  },
+  {
+    "languages": ["html", "vue", "svelte", "php", "astro"],
+    "snippets": [
+      { "word": "link", "title": "Link to another page", "body": ["<a href=\"$1\">$0</a>"] },
+      { "word": "img", "title": "Picture", "body": ["<img src=\"$1\" alt=\"$2\" width=\"$3\" height=\"$4\">$0"] },
+      { "word": "div", "title": "Box", "body": ["<div class=\"$1\">", "\t$0", "</div>"] },
+      { "word": "section", "title": "Section with a heading", "body": ["<section>", "\t<h2>${1:Heading}</h2>", "\t$0", "</section>"] },
+      { "word": "ul", "title": "List", "body": ["<ul>", "\t<li>$0</li>", "</ul>"] },
+      { "word": "form", "title": "Form", "body": ["<form action=\"$1\" method=\"${2:post}\">", "\t$0", "\t<button type=\"submit\">${3:Send}</button>", "</form>"] },
+      { "word": "input", "title": "Text field with its label", "body": ["<label for=\"${1:name}\">${2:Name}</label>", "<input type=\"${3:text}\" id=\"$1\" name=\"$1\">$0"] },
+      { "word": "button", "title": "Button", "body": ["<button type=\"button\">$0</button>"] },
+      { "word": "table", "title": "Table", "body": ["<table>", "\t<thead>", "\t\t<tr><th>${1:Name}</th></tr>", "\t</thead>", "\t<tbody>", "\t\t<tr><td>$0</td></tr>", "\t</tbody>", "</table>"] }
+    ]
+  },
+  {
+    "languages": ["html"],
+    "snippets": [
+      { "word": "page", "title": "Whole page", "body": ["<!doctype html>", "<html lang=\"${1:en}\">", "<head>", "\t<meta charset=\"utf-8\">", "\t<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">", "\t<title>${2:Title}</title>", "\t<link rel=\"stylesheet\" href=\"${3:style.css}\">", "</head>", "<body>", "\t$0", "</body>", "</html>"] },
+      { "word": "style", "title": "Use a style sheet", "body": ["<link rel=\"stylesheet\" href=\"${1:style.css}\">$0"] },
+      { "word": "script", "title": "Use a script", "body": ["<script type=\"module\" src=\"${1:main.js}\"></script>$0"] }
+    ]
+  },
+  {
+    "languages": ["css", "scss", "less"],
+    "snippets": [
+      { "word": "flex", "title": "Boxes next to each other", "body": ["display: flex;", "align-items: ${1:center};", "gap: ${2:1rem};$0"] },
+      { "word": "grid", "title": "As many columns as fit", "body": ["display: grid;", "grid-template-columns: repeat(auto-fill, minmax(${1:16rem}, 1fr));", "gap: ${2:1rem};$0"] },
+      { "word": "center", "title": "In the middle of its box", "body": ["display: grid;", "place-items: center;$0"] },
+      { "word": "media", "title": "Only for wide windows", "body": ["@media (width >= ${1:48rem}) {", "\t$0", "}"] },
+      { "word": "dark", "title": "Only in the dark", "body": ["@media (prefers-color-scheme: dark) {", "\t$0", "}"] },
+      { "word": "calm", "title": "Only when motion is welcome", "body": ["@media (prefers-reduced-motion: no-preference) {", "\t$0", "}"] },
+      { "word": "keyframes", "title": "Animation", "body": ["@keyframes ${1:name} {", "\tfrom { $2 }", "\tto { $0 }", "}"] },
+      { "word": "root", "title": "Colours and sizes for the whole page", "body": [":root {", "\t--${1:accent}: ${2:#0b6bc2};", "\t$0", "}"] },
+      { "word": "transition", "title": "Change softly", "body": ["transition: ${1:background-color} ${2:150ms} ease;$0"] },
+      { "word": "ellipsis", "title": "Cut long text with dots", "body": ["overflow: hidden;", "text-overflow: ellipsis;", "white-space: nowrap;$0"] }
+    ]
+  },
+  {
+    "languages": ["shellscript"],
+    "snippets": [
+      { "word": "bash", "title": "Start of a careful script", "body": ["#!/usr/bin/env bash", "set -euo pipefail", "", "$0"] },
+      { "word": "if", "title": "If", "body": ["if [[ ${1:condition} ]]; then", "\t$0", "fi"] },
+      { "word": "iffile", "title": "If a file exists", "body": ["if [[ -f \"${1:file}\" ]]; then", "\t$0", "fi"] },
+      { "word": "for", "title": "Loop over a list", "body": ["for ${1:item} in ${2:*.txt}; do", "\t$0", "done"] },
+      { "word": "while", "title": "Loop over the lines of a file", "body": ["while IFS= read -r ${1:line}; do", "\t$0", "done < \"${2:file}\""] },
+      { "word": "function", "title": "Function", "body": ["${1:name}() {", "\tlocal ${2:value}=\"\\$1\"", "\t$0", "}"] },
+      { "word": "case", "title": "Choose by value", "body": ["case \"${1:value}\" in", "\t${2:one}) $0 ;;", "\t*) echo \"Unknown: $1\" >&2; exit 1 ;;", "esac"] },
+      { "word": "temporary", "title": "Folder that is removed at the end", "body": ["folder=\"\\$(mktemp -d)\"", "trap 'rm -rf \"\\$folder\"' EXIT", "$0"] },
+      { "word": "need", "title": "Stop when a program is missing", "body": ["command -v ${1:git} > /dev/null || { echo \"$1 is not installed\" >&2; exit 1; }", "$0"] }
+    ]
+  },
+  {
+    "languages": ["sql"],
+    "snippets": [
+      { "word": "select", "title": "Read rows", "body": ["SELECT ${1:*}", "FROM ${2:table_name}", "WHERE ${3:id} = ${4:1};$0"] },
+      { "word": "join", "title": "Read from two tables", "body": ["SELECT ${1:*}", "FROM ${2:orders} o", "JOIN ${3:customers} c ON c.id = o.${4:customer_id};$0"] },
+      { "word": "insert", "title": "Add a row", "body": ["INSERT INTO ${1:table_name} (${2:name})", "VALUES (${3:'value'});$0"] },
+      { "word": "update", "title": "Change rows", "body": ["UPDATE ${1:table_name}", "SET ${2:name} = ${3:'value'}", "WHERE ${4:id} = ${5:1};$0"] },
+      { "word": "delete", "title": "Delete rows", "body": ["DELETE FROM ${1:table_name}", "WHERE ${2:id} = ${3:1};$0"] },
+      { "word": "table", "title": "New table", "body": ["CREATE TABLE ${1:table_name} (", "\tid BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,", "\t${2:name} TEXT NOT NULL,", "\tcreated_at TIMESTAMPTZ NOT NULL DEFAULT now()$0", ");"] },
+      { "word": "index", "title": "Find rows faster", "body": ["CREATE INDEX ${1:table_name}_${2:name}_index ON $1 ($2);$0"] },
+      { "word": "with", "title": "Query in steps", "body": ["WITH ${1:step} AS (", "\tSELECT $2", "\tFROM ${3:table_name}", ")", "SELECT *", "FROM $1;$0"] },
+      { "word": "group", "title": "Count by something", "body": ["SELECT ${1:name}, count(*) AS total", "FROM ${2:table_name}", "GROUP BY $1", "ORDER BY total DESC;$0"] },
+      { "word": "case", "title": "Choose by value", "anywhere": true, "body": ["CASE WHEN ${1:condition} THEN ${2:1} ELSE ${3:0} END$0"] }
+    ]
+  },
+  {
+    "languages": ["dockerfile"],
+    "snippets": [
+      { "word": "node", "title": "Image for a Node app", "body": ["FROM node:${1:24}-slim", "WORKDIR /app", "COPY package*.json ./", "RUN npm ci --omit=dev", "COPY . .", "USER node", "CMD [\"node\", \"${2:server.js}\"]$0"] },
+      { "word": "python", "title": "Image for a Python app", "body": ["FROM python:${1:3.14}-slim", "WORKDIR /app", "COPY requirements.txt .", "RUN pip install --no-cache-dir -r requirements.txt", "COPY . .", "USER nobody", "CMD [\"python\", \"${2:main.py}\"]$0"] },
+      { "word": "go", "title": "Small image for a Go program", "body": ["FROM golang:${1:1.27} AS build", "WORKDIR /src", "COPY go.mod go.sum ./", "RUN go mod download", "COPY . .", "RUN CGO_ENABLED=0 go build -o /app ${2:.}", "", "FROM gcr.io/distroless/static:nonroot", "COPY --from=build /app /app", "ENTRYPOINT [\"/app\"]$0"] },
+      { "word": "apt", "title": "Install Debian packages", "body": ["RUN apt-get update \\\\", "\t&& apt-get install -y --no-install-recommends ${1:curl} \\\\", "\t&& rm -rf /var/lib/apt/lists/*$0"] },
+      { "word": "healthcheck", "title": "Check that the app still answers", "body": ["HEALTHCHECK --interval=30s --timeout=3s CMD ${1:curl -f http://localhost:8080/health} || exit 1$0"] },
+      { "word": "copy", "title": "Copy files into the image", "body": ["COPY ${1:.} ${2:.}$0"] },
+      { "word": "cmd", "title": "What the container runs", "body": ["CMD [\"${1:program}\", \"${2:argument}\"]$0"] }
+    ]
+  },
+  {
+    "languages": ["markdown"],
+    "snippets": [
+      { "word": "link", "title": "Link", "anywhere": true, "body": ["[${1:words}](${2:https://})$0"] },
+      { "word": "image", "title": "Picture", "anywhere": true, "body": ["![${1:what it shows}](${2:picture.png})$0"] },
+      { "word": "code", "title": "Block of code", "body": ["```${1:python}", "$0", "```"] },
+      { "word": "table", "title": "Table", "body": ["| ${1:Name} | ${2:Value} |", "| --- | --- |", "| $3 | $0 |"] },
+      { "word": "tasks", "title": "List to tick off", "body": ["- [ ] ${1:first}", "- [ ] $0"] },
+      { "word": "details", "title": "Part that can be opened", "body": ["<details>", "<summary>${1:More}</summary>", "", "$0", "", "</details>"] },
+      { "word": "note", "title": "Box with a note", "body": ["> [!NOTE]", "> $0"] }
+    ]
+  }
+]

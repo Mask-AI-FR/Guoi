@@ -1,0 +1,37 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Guoi builder <builder@guoi.invalid>
+Date: Wed, 30 Dec 2026 17:35:08 +0100
+Subject: [PATCH] Text is drawn as it was typed: no arrow for "->" and no cross
+ between
+
+Text is drawn as it was typed: no arrow for "->" and no cross between two numbers. Inter's contextual replacements are off for Latin, Greek and Cyrillic text, because an editor shows code and names in its lists and tips too
+
+diff --git a/src/text/font_db.cpp b/src/text/font_db.cpp
+index 227aba0..9449acb 100644
+--- a/src/text/font_db.cpp
++++ b/src/text/font_db.cpp
+@@ -1178,6 +1178,14 @@ FontMetrics font_metrics(FontId id, float px) {
+     return m;
+ }
+ 
++// Fonts like Inter draw an arrow for "->" and a cross between two numbers. An
++// editor shows code, names and messages everywhere, and has to show the signs
++// that are really there. Other scripts need these replacements to be readable.
++static bool draws_signs_as_typed(hb_script_t script) {
++    return script == HB_SCRIPT_LATIN || script == HB_SCRIPT_GREEK || script == HB_SCRIPT_CYRILLIC ||
++           script == HB_SCRIPT_COMMON || script == HB_SCRIPT_INVALID;
++}
++
+ ShapedRun shape_impl(FontId id, float px, std::string_view utf8, bool cell_mode,
+                        float weight) {
+     ShapedRun out;
+@@ -1255,6 +1263,9 @@ ShapedRun shape_impl(FontId id, float px, std::string_view utf8, bool cell_mode,
+             features[1] = {HB_TAG('c', 'l', 'i', 'g'), 0, 0, HB_FEATURE_GLOBAL_END};
+             features[2] = {HB_TAG('c', 'a', 'l', 't'), 0, 0, HB_FEATURE_GLOBAL_END};
+             feature_count = 3;
++        } else if (draws_signs_as_typed(hb_buffer_get_script(buffer))) {
++            features[0] = {HB_TAG('c', 'a', 'l', 't'), 0, 0, HB_FEATURE_GLOBAL_END};
++            feature_count = 1;
+         }
+         hb_shape(face_entry->hb, buffer, features, feature_count);
+ 

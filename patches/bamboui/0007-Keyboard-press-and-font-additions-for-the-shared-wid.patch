@@ -1,0 +1,677 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Guoi builder <builder@guoi.invalid>
+Date: Wed, 30 Dec 2026 16:09:26 +0100
+Subject: [PATCH] Keyboard, press and font additions for the shared widgets
+ Element::pre
+
+Keyboard, press and font additions for the shared widgets
+Element::press_keeps_focus (a tool bar button does not take the keyboard from the text), Element::dim_while_pressed (a pressed button is seen at once), Ui::focused_edit_key and Ui::edit_text (a field can be drawn as focused, filled and selected by the app), txt::api::set_fallback_fonts (symbols, other scripts and emoji on every distribution). Fixed: focus_edit while a surface had the keyboard sent the keys to the surface; repaint requests from focus and on_layout were lost; a missing sign searched and warned again for every text.
+
+diff --git a/components/text/api/api.cpp b/components/text/api/api.cpp
+index ad3be8d..216d0af 100644
+--- a/components/text/api/api.cpp
++++ b/components/text/api/api.cpp
+@@ -107,6 +107,10 @@ bool load_font_file(std::string_view path) { return txt::load_font_file(path); }
+ 
+ void scan_system_fonts() { txt::scan_system_fonts(); }
+ 
++void set_fallback_fonts(std::vector<std::string> paths) {
++    txt::set_fallback_fonts(std::move(paths));
++}
++
+ bool scan_system_fonts_step(std::size_t max_files) {
+     return txt::scan_system_fonts_step(max_files);
+ }
+diff --git a/include/bamboo/components/text/TextApi.hpp b/include/bamboo/components/text/TextApi.hpp
+index 4f36d91..7e8c61a 100644
+--- a/include/bamboo/components/text/TextApi.hpp
++++ b/include/bamboo/components/text/TextApi.hpp
+@@ -54,6 +54,11 @@ bool set_default_font(std::string_view path);
+ // the file carries). TTC collections register every face inside.
+ bool load_font_file(std::string_view path);
+ 
++// Files to look in, in this order, for signs that the chosen font does not
++// have (symbols, other scripts, emoji). They replace the built-in list; a file
++// is opened when a sign needs it. UI thread only.
++void set_fallback_fonts(std::vector<std::string> paths);
++
+ // Scans the usual system font directories and registers every family found.
+ void scan_system_fonts();
+ 
+diff --git a/include/bamboo/core/app.hpp b/include/bamboo/core/app.hpp
+index 98a2628..1b92f24 100644
+--- a/include/bamboo/core/app.hpp
++++ b/include/bamboo/core/app.hpp
+@@ -275,6 +275,15 @@ public:
+     [[nodiscard]] virtual ime::ImeService* ime() { return nullptr; }
+     [[nodiscard]] virtual const ime::ImeService* ime() const { return nullptr; }
+ 
++    // Edit key of the editable field that has the keyboard, empty when none.
++    [[nodiscard]] virtual std::string_view focused_edit_key() const { return {}; }
++    // Replaces the text of the editable field `key`, also while somebody types
++    // in it, gives it the keyboard and selects the bytes from `from` to `to`
++    // (the name without its ending for a rename). No on_text_change runs: the
++    // app that calls this already knows the text.
++    virtual void edit_text(std::string /*key*/, std::string /*text*/, uint32_t /*from*/,
++                           uint32_t /*to*/) {}
++
+ private:
+     State m_state{};
+     Anim m_anim{};
+diff --git a/include/bamboo/core/frame.hpp b/include/bamboo/core/frame.hpp
+index 5513253..c4cf86f 100644
+--- a/include/bamboo/core/frame.hpp
++++ b/include/bamboo/core/frame.hpp
+@@ -459,6 +459,12 @@ struct Node {
+     // focused surface before any text-edit handling; returning true consumes
+     // the event. Key/mods are GLFW values (GLFW_KEY_*, GLFW_MOD_*).
+     bool focusable = false;
++    // Element::press_keeps_focus: a press here leaves the keyboard where it was.
++    bool press_keeps_focus = false;
++    // Element::dim_while_pressed, and whether the pointer holds it right now
++    // (set by the host, paint only).
++    bool dim_while_pressed = false;
++    bool pressed = false;
+     std::function<bool(int key, int action, int mods)> on_key{};
+     std::function<bool(unsigned int codepoint)> on_char{};
+     // Pointer events for a focused surface, in local pixels from this node's
+diff --git a/include/bamboo/ui/element.hpp b/include/bamboo/ui/element.hpp
+index f3971af..9cafb6a 100644
+--- a/include/bamboo/ui/element.hpp
++++ b/include/bamboo/ui/element.hpp
+@@ -1011,6 +1011,20 @@ public:
+         detail::frame().node(m_id).focusable = value;
+         return *this;
+     }
++    // A press on this node, or on anything inside it that does not take the
++    // keyboard for itself, leaves the keyboard where it was: tool bar buttons
++    // that act on the text being written, empty spots of a window. On a
++    // focusable node it means that only the keyboard can move the focus there.
++    Element& press_keeps_focus(bool value = true) {
++        detail::frame().node(m_id).press_keeps_focus = value;
++        return *this;
++    }
++    // Paints this node and everything inside it a little weaker while the
++    // pointer holds it down, so a button answers at once. Paint only.
++    Element& dim_while_pressed(bool value = true) {
++        detail::frame().node(m_id).dim_while_pressed = value;
++        return *this;
++    }
+     // Key event for a focused surface: GLFW key/action/mods. Return true to
+     // consume (the host's editing fields and window shortcuts are skipped).
+     Element& on_key(std::function<bool(int key, int action, int mods)> fn) {
+diff --git a/src/core/app.cpp b/src/core/app.cpp
+index 621cfd5..718b9b3 100644
+--- a/src/core/app.cpp
++++ b/src/core/app.cpp
+@@ -258,6 +258,17 @@ struct AppState final : Ui {
+     bool m_ime_context_dirty = true;
+     // Edit key the app asked to focus on the next frame (Ui::focus_edit).
+     std::string m_focus_request{};
++    // The text and selection that go with it (Ui::edit_text).
++    struct EditRequest {
++        std::string text;
++        uint32_t from = 0;
++        uint32_t to = 0;
++    };
++    std::optional<EditRequest> m_edit_request{};
++    // Element::dim_while_pressed: the node the press began on, and the same
++    // node while the pointer is still over it.
++    NodeId m_held_node = kInvalidNode;
++    NodeId m_dimmed_node = kInvalidNode;
+     // Focused custom surface (Element::focusable), resolved by key across
+     // rebuilds exactly like edit focus. Empty key means no surface focus.
+     NodeId m_focused_surface = kInvalidNode;
+@@ -1017,6 +1028,17 @@ struct AppState final : Ui {
+ 
+     void focus_edit(std::string key) override {
+         m_focus_request = std::move(key);
++        m_edit_request.reset();
++        m_dirty = true;
++    }
++
++    [[nodiscard]] std::string_view focused_edit_key() const override {
++        return m_focused_edit;
++    }
++
++    void edit_text(std::string key, std::string text, uint32_t from, uint32_t to) override {
++        m_focus_request = std::move(key);
++        m_edit_request = EditRequest{std::move(text), from, to};
+         m_dirty = true;
+     }
+ 
+@@ -1652,6 +1674,42 @@ NodeId surface_ancestor(const AppState& state, NodeId id) {
+     return kInvalidNode;
+ }
+ 
++// True when the nearest node with a say about the keyboard wants a press to
++// leave it where it is (Element::press_keeps_focus).
++bool press_keeps_focus(const AppState& state, NodeId hit) {
++    for (NodeId cur = hit; cur != kInvalidNode; cur = state.frame.node(cur).parent) {
++        const Node& node = state.frame.node(cur);
++        if (node.press_keeps_focus) return true;
++        if (node.focusable) return false;
++    }
++    return false;
++}
++
++// Marks the node the pointer holds down, so the renderer paints it weaker. It
++// has to be the node the press began on: sliding onto another button with the
++// button held must not light that one.
++void update_dimmed_node(AppState& state, NodeId pressed) {
++    if (pressed == state.m_dimmed_node &&
++        (pressed == kInvalidNode || state.frame.node(pressed).pressed)) {
++        return;
++    }
++    if (state.m_dimmed_node != kInvalidNode &&
++        state.m_dimmed_node < state.frame.node_count()) {
++        state.frame.node(state.m_dimmed_node).pressed = false;
++    }
++    if (pressed != kInvalidNode) state.frame.node(pressed).pressed = true;
++    state.m_dimmed_node = pressed;
++    state.m_needs_render = true;
++}
++
++NodeId dimming_node_at(const AppState& state, float x, float y) {
++    for (NodeId cur = input::hit_test(state.frame, x, y); cur != kInvalidNode;
++         cur = state.frame.node(cur).parent) {
++        if (state.frame.node(cur).dim_while_pressed) return cur;
++    }
++    return kInvalidNode;
++}
++
+ bool offer_key_to_surface(AppState& state, int key, int action, int mods) {
+     if (state.m_focused_surface == kInvalidNode ||
+         state.m_focused_surface >= state.frame.node_count()) {
+@@ -1750,16 +1808,37 @@ void sync_drag_node(AppState& state) {
+ 
+ // A focus asked for by the app (Ui::focus_edit), applied after the rebuild so
+ // the node it names exists: caret at the end of the buffer, no pointer needed.
++// Puts the asked text and selection into a field that just got the keyboard.
++void apply_edit_request(AppState& state, NodeId id, AppState::EditState& edit) {
++    if (!state.m_edit_request) return;
++    const AppState::EditRequest request = std::move(*state.m_edit_request);
++    state.m_edit_request.reset();
++    const uint32_t size = uint32_t(request.text.size());
++    edit.history.push({edit.text, edit.caret, edit.caret}, "");
++    edit.text = request.text;
++    edit.caret = std::min(request.to, size);
++    Node& node = state.frame.node(id);
++    node.text = edit.text;
++    TextSelection& selection = state.frame.selection();
++    selection = TextSelection{id, std::min(request.from, size), id, edit.caret, false};
++    selection.active = selection.anchor != selection.focus;
++}
++
+ void apply_focus_request(AppState& state) {
+     if (state.m_focus_request.empty()) return;
+     const std::string key = std::move(state.m_focus_request);
+     state.m_focus_request.clear();
+     for (NodeId id = 0; id < state.frame.node_count(); ++id) {
+         if (edit_key(state.frame, id) != key) continue;
++        // A surface that kept the keyboard would still get every key first.
++        clear_surface_focus(state);
++        // The view was built before it could know: once more for its border.
++        if (state.m_focused_edit != key) state.m_dirty = true;
+         Node& node = state.frame.node(id);
+         auto [it, inserted] = state.m_edits.try_emplace(key);
+         if (inserted) it->second.text = node.text_placeholder ? "" : node.text;
+         it->second.caret = uint32_t(it->second.text.size());
++        apply_edit_request(state, id, it->second);
+         state.m_focused_edit = key;
+         state.m_focused_node = id;
+         node.focused = true;
+@@ -1772,6 +1851,7 @@ void apply_focus_request(AppState& state) {
+         state.m_ime_context_dirty = true;
+         return;
+     }
++    state.m_edit_request.reset();
+ }
+ 
+ void focus_editable(AppState& state, NodeId id, float x, float y) {
+@@ -3307,6 +3387,22 @@ void apply_autoscroll(AppState& state, float dt) {
+     }
+ }
+ 
++// Where a node sits, as child positions from the root down. The same place in
++// two builds of one view gives the same answer, while node ids do not.
++std::vector<uint32_t> place_in_tree(const Frame& frame, NodeId id) {
++    std::vector<uint32_t> place;
++    for (NodeId at = id; at != kInvalidNode && at < frame.node_count();) {
++        const NodeId parent = frame.node(at).parent;
++        if (parent == kInvalidNode || parent == at) break;
++        const std::vector<NodeId>& siblings = frame.node(parent).children;
++        place.push_back(uint32_t(std::find(siblings.begin(), siblings.end(), at) -
++                                 siblings.begin()));
++        at = parent;
++    }
++    std::reverse(place.begin(), place.end());
++    return place;
++}
++
+ void update_hover(AppState& state) {
+     if (!state.m_window || state.frame.root() == kInvalidNode) return;
+ 
+@@ -4457,6 +4553,10 @@ int App::run(const WindowOptions& options, const Theme& theme,
+                 st->m_needs_render = true;
+             }
+         }
++        if (st->m_held_node != kInvalidNode) {
++            const NodeId over = dimming_node_at(*st, st->m_mouse_x, st->m_mouse_y);
++            update_dimmed_node(*st, over == st->m_held_node ? over : kInvalidNode);
++        }
+         update_hover(*st);
+         update_cursor(*st);
+     });
+@@ -4622,13 +4722,25 @@ int App::run(const WindowOptions& options, const Theme& theme,
+                 if (offer_pointer_button()) return;
+             }
+ 
++            // Element::press_keeps_focus: this press does not end the typing.
++            const bool keeps_focus = press_keeps_focus(
++                *st, input::hit_test(st->frame, st->m_mouse_x, st->m_mouse_y));
++            const auto end_typing = [&] {
++                if (!keeps_focus) blur_editing(*st);
++            };
++            if (button == GLFW_MOUSE_BUTTON_LEFT) {
++                st->m_held_node = dimming_node_at(*st, st->m_mouse_x, st->m_mouse_y);
++                update_dimmed_node(*st, st->m_held_node);
++            }
++
+             // Focusable surfaces (full-app components) take keyboard focus on
+             // press; a press anywhere else drops it, mirroring edit focus.
+             if (button == GLFW_MOUSE_BUTTON_LEFT) {
+                 const NodeId hit =
+                     input::hit_test(st->frame, st->m_mouse_x, st->m_mouse_y);
+                 const NodeId surface =
+-                    hit == kInvalidNode ? kInvalidNode : surface_ancestor(*st, hit);
++                    hit == kInvalidNode || keeps_focus ? kInvalidNode
++                                                       : surface_ancestor(*st, hit);
+                 if (surface != kInvalidNode) {
+                     focus_surface_node(*st, surface);
+                     for (NodeId cur = surface; cur != kInvalidNode;
+@@ -4652,7 +4764,7 @@ int App::run(const WindowOptions& options, const Theme& theme,
+                         }
+                     }
+                     st->m_needs_render = true;
+-                } else {
++                } else if (!keeps_focus) {
+                     clear_surface_focus(*st);
+                 }
+             }
+@@ -4704,7 +4816,7 @@ int App::run(const WindowOptions& options, const Theme& theme,
+                      cur = st->frame.node(cur).parent) {
+                     if (st->frame.node(cur).editable) { on_editable = true; break; }
+                 }
+-                if (!on_editable) blur_editing(*st);
++                if (!on_editable) end_typing();
+                 st->m_dirty = true;
+                 st->m_needs_render = true;
+                 const bool handled =
+@@ -4749,7 +4861,7 @@ int App::run(const WindowOptions& options, const Theme& theme,
+                 st->m_scroll_drag_key = st->frame.node(bar).scroll_key;
+                 st->m_scroll_drag_x = st->m_mouse_x;
+                 st->m_scroll_drag_offset_x = st->frame.node(bar).scroll_offset_x;
+-                blur_editing(*st);
++                end_typing();
+                 st->m_needs_render = true;
+                 return;
+             } else if (const NodeId bar =
+@@ -4761,7 +4873,7 @@ int App::run(const WindowOptions& options, const Theme& theme,
+                 st->m_scroll_drag_key = st->frame.node(bar).scroll_key;
+                 st->m_scroll_drag_y = st->m_mouse_y;
+                 st->m_scroll_drag_offset = st->frame.node(bar).scroll_offset;
+-                blur_editing(*st);
++                end_typing();
+                 st->m_needs_render = true;
+                 return;
+             } else if (const NodeId splitter =
+@@ -4777,14 +4889,14 @@ int App::run(const WindowOptions& options, const Theme& theme,
+                 // the dots/capsule start morphing on the click itself instead
+                 // of waiting for the release to reset them.
+                 update_motion_press(*st, st->m_hover_node);
+-                blur_editing(*st);
++                end_typing();
+                 st->m_needs_render = true;
+                 return;
+             } else if (const NodeId grip =
+                            input::resize_grip_at(st->frame, st->m_mouse_x, st->m_mouse_y);
+                        grip != kInvalidNode && st->frame.node(grip).parent != kInvalidNode &&
+                        st->frame.node(st->frame.node(grip).parent).resizable) {
+-                blur_editing(*st);
++                end_typing();
+                 const NodeId target = st->frame.node(grip).parent;
+                 const Node& node = st->frame.node(target);
+                 st->m_resize_grip_node = grip;
+@@ -4796,7 +4908,7 @@ int App::run(const WindowOptions& options, const Theme& theme,
+                 st->m_resize_start_h = node.rect.h;
+                 return;
+             } else if (input::link_at(st->frame, st->m_mouse_x, st->m_mouse_y) != nullptr) {
+-                blur_editing(*st);
++                end_typing();
+             } else if (const NodeId draggable =
+                            input::draggable_at(st->frame, st->m_mouse_x, st->m_mouse_y);
+                        draggable != kInvalidNode) {
+@@ -4805,7 +4917,7 @@ int App::run(const WindowOptions& options, const Theme& theme,
+                 st->m_drag_node = draggable;
+                 st->m_drag_node_key = st->frame.node(draggable).key;
+                 if (click_trace) std::fprintf(stderr, "[click] -> drag surface id=%u\n", draggable);
+-                blur_editing(*st);
++                end_typing();
+                 input::dispatch_drag_begin(st->frame, draggable, st->m_mouse_x,
+                                            st->m_mouse_y);
+                 input::dispatch_drag(st->frame, draggable, st->m_mouse_x, st->m_mouse_y);
+@@ -4818,7 +4930,7 @@ int App::run(const WindowOptions& options, const Theme& theme,
+                 st->m_drag.begin(st->frame, item, st->m_mouse_x, st->m_mouse_y);
+                 if (click_trace) std::fprintf(stderr, "[click] -> drag item id=%u\n", item);
+                 auto started = st->frame.node(item).on_drag_start;
+-                blur_editing(*st);
++                end_typing();
+                 if (started) started();
+             } else if (const NodeId text =
+                            input::text_at(st->frame, st->m_mouse_x, st->m_mouse_y);
+@@ -4837,7 +4949,7 @@ int App::run(const WindowOptions& options, const Theme& theme,
+                 if (st->frame.node(text).editable) {
+                     st->m_press_editable = text;
+                     focus_editable(*st, text, st->m_mouse_x, st->m_mouse_y);
+-                } else {
++                } else if (!keeps_focus) {
+                     const bool was_editing = !st->m_focused_edit.empty() ||
+                                              st->m_focused_node != kInvalidNode;
+                     st->m_focused_edit.clear();
+@@ -4847,12 +4959,16 @@ int App::run(const WindowOptions& options, const Theme& theme,
+             } else if (input::hover_at(st->frame, st->m_mouse_x,
+                                         st->m_mouse_y) != kInvalidNode) {
+                 // Interactive surfaces (buttons) own clicks, not text selection.
+-                blur_editing(*st);
++                end_typing();
+             } else {
+-                blur_editing(*st);
++                end_typing();
+             }
+             st->m_needs_render = true;
+         } else if (action == GLFW_RELEASE) {
++            if (button == GLFW_MOUSE_BUTTON_LEFT) {
++                st->m_held_node = kInvalidNode;
++                update_dimmed_node(*st, kInvalidNode);
++            }
+             if (button != GLFW_MOUSE_BUTTON_LEFT && button != GLFW_MOUSE_BUTTON_MIDDLE) {
+                 if (offer_pointer_button()) return;
+                 return;
+@@ -5864,6 +5980,8 @@ int App::run(const WindowOptions& options, const Theme& theme,
+             const bool first_frame = !state.m_window_shown;
+             const auto rebuild_begin = std::chrono::steady_clock::now();
+ 
++            const std::vector<uint32_t> hovered_before =
++                place_in_tree(state.frame, state.m_hover_node);
+             // Node ids are recreated by every build; re-resolve hover after layout.
+             state.m_hover_node = kInvalidNode;
+             state.m_hover_leave_node = kInvalidNode;
+@@ -5936,6 +6054,10 @@ int App::run(const WindowOptions& options, const Theme& theme,
+                 apply_scroll_offsets(state, state.frame.root(), scroll_path);
+             }
+ 
++            // Cleared here and not after drawing: a view that has to know about
++            // a focus given by this very build, or a size measured by it, asks
++            // for the next build below, and that request must not get lost.
++            state.m_dirty = false;
+             // Apply the core-owned edit buffer before measuring/painting.
+             sync_editable(state, state.frame.root());
+             apply_focus_request(state);
+@@ -6103,11 +6225,25 @@ int App::run(const WindowOptions& options, const Theme& theme,
+ 
+             // No offsets or pointer on the first frame: both functions walk the
+             // whole tree for nothing while the window is still hidden.
++            const bool asked_again = state.m_dirty;
+             if (!first_frame) {
+                 store_scroll_offsets(state, state.frame.root());
+                 update_hover(state);
+                 update_cursor(state);
++                if (state.m_dimmed_node != kInvalidNode) {
++                    state.m_dimmed_node = kInvalidNode; // it was in the old tree
++                    state.m_held_node =
++                        dimming_node_at(state, state.m_mouse_x, state.m_mouse_y);
++                    update_dimmed_node(state, state.m_held_node);
++                }
+             }
++            // Every build calls on_hover_enter again for what the pointer is
++            // over. A request from there counts only when that is something
++            // else than before; otherwise a view that asks on every enter would
++            // build itself again and again.
++            state.m_dirty =
++                asked_again || (state.m_dirty && hovered_before !=
++                                                     place_in_tree(state.frame, state.m_hover_node));
+ 
+             const auto draw_begin = std::chrono::steady_clock::now();
+             // A virtualized window that changed mid-glide rebuilds inside the
+@@ -6123,7 +6259,6 @@ int App::run(const WindowOptions& options, const Theme& theme,
+             // The first frame built by the new generation is on screen, so the
+             // previous module can be unmapped and its staged copy deleted.
+             if (state.m_hot) state.m_hot->commit();
+-            state.m_dirty = false;
+             state.m_scroll_window_changed = false;
+             state.m_reflow = false;
+             // Layout/rects may have moved the caret: refresh IME context.
+diff --git a/src/core/frame.cpp b/src/core/frame.cpp
+index 73d18f9..c1bc554 100644
+--- a/src/core/frame.cpp
++++ b/src/core/frame.cpp
+@@ -252,6 +252,9 @@ NodeId Frame::create(NodeKind kind, std::string_view text) {
+     n.virtual_row_height = 0.0f;
+     n.virtual_overscan_rows = 12.0f;
+     n.focusable = false;
++    n.press_keeps_focus = false;
++    n.dim_while_pressed = false;
++    n.pressed = false;
+     n.baseline = 0.0f;
+     return id;
+ }
+diff --git a/src/render/renderer.cpp b/src/render/renderer.cpp
+index a537b1c..48ae1cb 100644
+--- a/src/render/renderer.cpp
++++ b/src/render/renderer.cpp
+@@ -51,6 +51,9 @@ namespace bamboo::render {
+ 
+ namespace {
+ 
++// Element::dim_while_pressed: weak enough to be seen at once, on dark and light.
++constexpr float kPressedOpacity = 0.7f;
++
+ constexpr uint64_t kRectStride = sizeof(float) * 112; // 28 vec4 (transform, clip-path, gradient stops)
+ constexpr uint64_t kGlyphStride = sizeof(float) * 32; // 8 vec4 (projected quad)
+ constexpr uint64_t kImageStride = sizeof(float) * 36; // 9 vec4 (projected quad)
+@@ -1176,6 +1179,7 @@ void Renderer::paint(const Frame& frame, NodeId id, float opacity, float scale,
+     if (has_clip && (clip.w <= 0.0f || clip.h <= 0.0f)) return;
+ 
+     const Node& node = frame.node(id);
++    if (node.pressed) opacity *= kPressedOpacity;
+     const Style& style = node.style;
+     // Hover animates between the two styles instead of swapping them; a
+     // component that only declares hover_style gets the transition for free.
+@@ -3415,6 +3419,7 @@ void Renderer::render(const Frame& frame, const Theme& theme, const wgpu::Textur
+                 combinef(n.resolved_font_size);
+                 combinef(n.hover_mix);
+                 combine(n.hovered ? 1 : 0);
++                combine(n.pressed ? 1 : 0);
+                 if (n.has_hover_style) {
+                     combinec(n.hover_style.bg);
+                     combine_gradient(n.hover_style.gradient);
+diff --git a/src/text/font_db.cpp b/src/text/font_db.cpp
+index c9d1b5f..227aba0 100644
+--- a/src/text/font_db.cpp
++++ b/src/text/font_db.cpp
+@@ -301,8 +301,23 @@ struct FontDb {
+     FontId embedded_id = kInvalidFont;
+     FontId mono_id = kInvalidFont;
+     bool mono_loaded = false;
+-    // System faces for scripts the embedded font does not cover.
++    // System faces for scripts the embedded font does not cover, and the files
++    // they come from. A file is opened when a sign needs it, never before.
++    struct FallbackFile {
++        std::string path;
++        bool opened = false;
++    };
++    std::vector<FallbackFile> fallback_files{
++        {"/usr/share/fonts/truetype/noto/NotoSansHebrew-Regular.ttf"},
++        {"/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf"},
++        {"/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"},
++        {"/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf"},
++        {"/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf"}};
+     std::vector<FontId> fallbacks;
++    // The face found for a sign, or that there is none: text is shaped again
++    // with every key stroke, and a search looks through every face.
++    std::unordered_map<uint32_t, FontId> fallback_answers;
++    uint64_t fallback_answers_generation = 0;
+     // Family registry: lowercased family -> (weight, italic) -> face.
+     std::map<std::pair<std::string, std::pair<int, bool>>, FontId> families;
+     std::set<std::string> loaded_paths;
+@@ -555,6 +570,13 @@ struct FontDb {
+     // and come out blank.
+     void ensure_cbdt(FaceEntry& entry) {
+         if (!entry.file_bytes.empty() || entry.source_path.empty()) return;
++        // Most fonts have no such strikes, and FreeType knows without reading
++        // the file, which can be 30 MB for a Chinese one.
++        FT_ULong length = 0;
++        if (entry.ft && FT_Load_Sfnt_Table(entry.ft, FT_MAKE_TAG('C', 'B', 'D', 'T'), 0,
++                                           nullptr, &length) != 0) {
++            return;
++        }
+         std::ifstream in(entry.source_path, std::ios::binary);
+         if (!in) return;
+         std::string bytes((std::istreambuf_iterator<char>(in)),
+@@ -838,6 +860,12 @@ struct ShapeCache {
+             map.erase(it);
+         }
+     }
++
++    void clear() {
++        map.clear();
++        order.clear();
++        bytes = 0;
++    }
+ };
+ 
+ ShapeCache& shape_cache() {
+@@ -902,42 +930,82 @@ FontId load_font(std::string_view path) {
+     return db().load(std::string(path));
+ }
+ 
+-FontId fallback_font(uint32_t codepoint) {
+-    if (db().default_id == kInvalidFont) init();
++namespace {
++
++bool face_has(FontId id, uint32_t codepoint) {
++    FaceEntry* face = db().get(id);
++    return face && FT_Get_Char_Index(face->ft, codepoint) != 0;
++}
++
++FontId open_fallback(FontDb::FallbackFile& file) {
++    file.opened = true;
++    const FontId id = db().load(file.path);
++    if (id != kInvalidFont) db().fallbacks.push_back(id);
++    return id;
++}
++
++// Emoji prefer a face with colours: another font can have the same sign as a
++// plain outline, and that is not what people expect to see.
++FontId search_colour_face(uint32_t codepoint) {
+     FontDb& database = db();
+-    if (database.fallbacks.empty()) {
+-        // Faces Inter does not ship: Hebrew/Arabic, CJK and color emoji. They
+-        // load lazily on the first codepoint the primary face cannot draw.
+-        for (const char* path :
+-             {"/usr/share/fonts/truetype/noto/NotoSansHebrew-Regular.ttf",
+-              "/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf",
+-              "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+-              "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf",
+-              "/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf"}) {
+-            const FontId fallback = database.load(path);
+-            if (fallback != kInvalidFont) database.fallbacks.push_back(fallback);
++    for (FontDb::FallbackFile& file : database.fallback_files) {
++        if (!file.opened && FontDb::lower_ascii(file.path).find("emoji") != std::string::npos) {
++            open_fallback(file);
+         }
+     }
+-    // Emoji ranges prefer a color-capable face (probed at registration);
+-    // otherwise a CJK face would win a monochrome triangle over the emoji.
++    const FontId id = database.emoji_id;
++    return id != kInvalidFont && face_has(id, codepoint) ? id : kInvalidFont;
++}
++
++FontId search_fallback(uint32_t codepoint) {
++    FontDb& database = db();
+     const bool emoji_range = codepoint >= 0x1F000 ||
+                              (codepoint >= 0x2600 && codepoint <= 0x2BFF);
+-    if (emoji_range && database.emoji_id != kInvalidFont) {
+-        FaceEntry* face = database.get(database.emoji_id);
+-        if (face && FT_Get_Char_Index(face->ft, codepoint) != 0) return database.emoji_id;
++    if (emoji_range) {
++        const FontId colour = search_colour_face(codepoint);
++        if (colour != kInvalidFont) return colour;
+     }
+-    for (const FontId fallback : database.fallbacks) {
+-        FaceEntry* face = database.get(fallback);
+-        if (face && FT_Get_Char_Index(face->ft, codepoint) != 0) return fallback;
++    for (const FontId id : database.fallbacks) {
++        if (face_has(id, codepoint)) return id;
++    }
++    for (FontDb::FallbackFile& file : database.fallback_files) {
++        if (file.opened) continue;
++        const FontId id = open_fallback(file);
++        if (id != kInvalidFont && face_has(id, codepoint)) return id;
+     }
+     // Generic: any registered face that covers the codepoint.
+     for (size_t i = 0; i < database.faces.size(); ++i) {
+-        FaceEntry* face = database.get(FontId(i));
+-        if (face && FT_Get_Char_Index(face->ft, codepoint) != 0) return FontId(i);
++        if (face_has(FontId(i), codepoint)) return FontId(i);
+     }
+     return kInvalidFont;
+ }
+ 
++} // namespace
++
++FontId fallback_font(uint32_t codepoint) {
++    if (db().default_id == kInvalidFont) init();
++    FontDb& database = db();
++    if (database.fallback_answers_generation != database.generation_counter) {
++        database.fallback_answers.clear();
++    }
++    const auto known = database.fallback_answers.find(codepoint);
++    if (known != database.fallback_answers.end()) return known->second;
++    const FontId found = search_fallback(codepoint);
++    // The search itself may have registered faces; its answer is newer.
++    database.fallback_answers_generation = database.generation_counter;
++    database.fallback_answers[codepoint] = found;
++    return found;
++}
++
++void set_fallback_fonts(std::vector<std::string> paths) {
++    FontDb& database = db();
++    database.fallback_files.clear();
++    for (std::string& path : paths) database.fallback_files.push_back({std::move(path)});
++    // Text shaped before shows an empty box where a new face may have the sign.
++    shape_cache().clear();
++    ++database.generation_counter;
++}
++
+ FontId font_for_family(std::string_view family, int weight, bool italic) {
+     FontDb& database = db();
+     if (database.families.empty()) return kInvalidFont;
+diff --git a/src/text/text_internal.hpp b/src/text/text_internal.hpp
+index fdec3fa..864cd7d 100644
+--- a/src/text/text_internal.hpp
++++ b/src/text/text_internal.hpp
+@@ -113,9 +113,10 @@ FontId default_font();
+ FontId embedded_font();
+ FontId load_font(std::string_view path);
+ bool set_default_font(std::string_view path);
+-// System face that can draw `codepoint`, or kInvalidFont. Lazily loads the
+-// Noto Hebrew/Arabic faces the first time a missing glyph is seen.
++// System face that can draw `codepoint`, or kInvalidFont. Opens the fallback
++// files one after another until one has it.
+ FontId fallback_font(uint32_t codepoint);
++void set_fallback_fonts(std::vector<std::string> paths);
+ 
+ // Family registry: every loaded face registers under its family name with
+ // (weight, italic) from its style metadata. Resolution picks the nearest

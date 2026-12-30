@@ -1,0 +1,78 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Guoi builder <builder@guoi.invalid>
+Date: Wed, 30 Dec 2026 18:19:23 +0100
+Subject: [PATCH] A program can end what holds on to Ui while there still is
+ one, after
+
+A program can end what holds on to Ui while there still is one, after the window went from the screen: without it, whatever asked for a repaint while it was destroyed called a dead object
+
+diff --git a/include/bamboo/core/window_extras.hpp b/include/bamboo/core/window_extras.hpp
+index 1816150..8d4bafc 100644
+--- a/include/bamboo/core/window_extras.hpp
++++ b/include/bamboo/core/window_extras.hpp
+@@ -1,5 +1,6 @@
+ #pragma once
+ 
++#include <functional>
+ #include <string>
+ #include <string_view>
+ 
+@@ -18,6 +19,11 @@ void set_window_title(Ui& ui, const std::string& title);
+ void toggle_fullscreen(Ui& ui);
+ [[nodiscard]] bool is_fullscreen(const Ui& ui);
+ 
++/** Runs once at the end, after the window went from the screen and while Ui can
++    still be used: the moment to destroy what holds on to it. After App::run
++    there is no Ui any more. */
++void before_window_ends(std::function<void()> task);
++
+ /** How often a mouse button went down in this program so far. A tip sees by it
+     that somebody used what it is about since the pointer came there. */
+ [[nodiscard]] int pointer_presses();
+diff --git a/src/core/app.cpp b/src/core/app.cpp
+index 78267f9..910bcfa 100644
+--- a/src/core/app.cpp
++++ b/src/core/app.cpp
+@@ -4083,6 +4083,14 @@ int App::run(const WindowOptions& options, std::function<Element(Ui&)> build) {
+ 
+ namespace {
+ 
++// See before_window_ends(). One window per program.
++std::function<void()> g_window_ending;
++
++void run_window_ending() {
++    if (const auto task = std::exchange(g_window_ending, nullptr)) task();
++}
++
++
+ desktop::AppIdentity resolve_app_identity(const WindowOptions& options) {
+     if (!options.app.app_id.empty()) return options.app;
+     if (const desktop::AppIdentity* embedded = desktop::embedded_app_identity()) {
+@@ -4131,6 +4139,8 @@ int App::run(const WindowOptions& options, const Theme& theme,
+     const auto startup_ms = [&] { return elapsed_ms(startup_begin); };
+ 
+     AppState state;
++    // On every way out of here, also when there is no graphics driver.
++    struct Ending { ~Ending() { run_window_ending(); } } ending;
+     state.m_window_size_limits = options.size_limits.normalized();
+     const WindowSize initial_size =
+         clamp_window_size(options.width, options.height, state.m_window_size_limits);
+@@ -6562,6 +6572,9 @@ int App::run(const WindowOptions& options, const Theme& theme,
+         }
+     }
+ 
++    // What the program ends now can take a moment. Nobody should watch that.
++    glfwHideWindow(window);
++    run_window_ending();
+     detail::set_post_waker(nullptr);
+     // Release everything that points into module code before it is unmapped.
+     state.m_ime.stop();
+@@ -6640,6 +6653,8 @@ namespace {
+ int g_pointer_presses = 0;
+ }
+ 
++void before_window_ends(std::function<void()> task) { g_window_ending = std::move(task); }
++
+ int pointer_presses() { return g_pointer_presses; }
+ void count_pointer_press() { ++g_pointer_presses; }
+ 

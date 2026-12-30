@@ -1,0 +1,76 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Guoi builder <builder@guoi.invalid>
+Date: Wed, 30 Dec 2026 18:28:23 +0100
+Subject: [PATCH] The caret stands still ten seconds after the last key: each
+ blink of a
+
+The caret stands still ten seconds after the last key: each blink of a code editor built the whole window again, twice a second, all day long
+
+diff --git a/src/core/app.cpp b/src/core/app.cpp
+index 910bcfa..bf99af0 100644
+--- a/src/core/app.cpp
++++ b/src/core/app.cpp
+@@ -1576,6 +1576,13 @@ void reset_caret_blink(AppState& state) {
+     state.m_ime_context_dirty = true;
+ }
+ 
++// Ten seconds after the last key the caret stands still, as on most desktops:
++// for a code editor each blink builds the whole window again, all day long.
++bool caret_blinks_now(const AppState& state) {
++    constexpr double kBlinksFor = 10.0;
++    return glfwGetTime() - state.m_caret_blink_start < kBlinksFor;
++}
++
+ void update_caret_blink(AppState& state) {
+     const bool owner = !state.m_focused_edit.empty() ||
+                        state.m_focused_surface != kInvalidNode;
+@@ -1588,7 +1595,7 @@ void update_caret_blink(AppState& state) {
+     }
+     const double phase =
+         std::fmod(glfwGetTime() - state.m_caret_blink_start, 1.0);
+-    const bool visible = phase < 0.5;
++    const bool visible = phase < 0.5 || !caret_blinks_now(state);
+     if (visible == state.frame.caret_visible()) return;
+     state.frame.set_caret_visible(visible);
+     // Edit fields paint their caret dynamically in the renderer. Focusable
+@@ -6524,8 +6531,8 @@ int App::run(const WindowOptions& options, const Theme& theme,
+             // focusable surface owns the keyboard, wake at the next caret
+             // toggle instead of polling.
+             double timeout = 0.15;
+-            if (!state.m_focused_edit.empty() ||
+-                state.m_focused_surface != kInvalidNode) {
++            if ((!state.m_focused_edit.empty() ||
++                 state.m_focused_surface != kInvalidNode) && caret_blinks_now(state)) {
+                 const double phase =
+                     std::fmod(glfwGetTime() - state.m_caret_blink_start, 1.0);
+                 timeout = std::max(0.01, phase < 0.5 ? 0.5 - phase : 1.0 - phase);
+diff --git a/src/layout/layout.cpp b/src/layout/layout.cpp
+index 5debdd6..b20650f 100644
+--- a/src/layout/layout.cpp
++++ b/src/layout/layout.cpp
+@@ -554,12 +554,21 @@ void measure(Frame& frame, NodeId id, float avail_w, LayoutScratch& scratch,
+         // every width, and text that already fit on one line measures
+         // identically at any width that still fits. (measure_valid is
+         // per-generation, cleared in compute() and on node recycling.)
+-        const bool nowrap_reuse = node.measure_valid &&
+-                                  style.text_wrap == TextWrap::NoWrap &&
+-                                  style.line_clamp <= 1;
++        //
++        // A text that may be cut with "..." is the exception: once cut it is
++        // still one line and no wider than its box, so it looks like a text
++        // that fits, but a wider box shows more of it. Only a measurement
++        // taken in a box at least this wide may stand in for this one.
++        // Without this, a button in a dialog kept the width it was given while
++        // the dialog was measured against a narrow page.
++        const bool may_be_cut = style.text_wrap == TextWrap::Ellipsis ||
++                                style.line_clamp > 0;
++        const bool nowrap_reuse = node.measure_valid && !may_be_cut &&
++                                  style.text_wrap == TextWrap::NoWrap;
+         const bool single_line_reuse = node.measure_valid &&
+                                        node.text_lines <= 1 &&
+-                                       inner_avail >= node.measured_text_w;
++                                       inner_avail >= node.measured_text_w &&
++                                       (!may_be_cut || avail_w <= node.measure_avail_w);
+         if (nowrap_reuse || single_line_reuse) {
+             node.intrinsic_w = node.measured_text_w + padding_w(style);
+             node.intrinsic_h = node.measured_text_h + padding_h(style);

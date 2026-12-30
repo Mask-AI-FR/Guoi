@@ -1,0 +1,23 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Guoi builder <builder@guoi.invalid>
+Date: Wed, 30 Dec 2026 16:46:02 +0100
+Subject: [PATCH] Underlines end where their box ends: the pattern used to run
+ about 2 p
+
+Underlines end where their box ends: the pattern used to run about 2 px over on both sides, into the soft edge of the quad
+
+diff --git a/shaders/rect.wgsl b/shaders/rect.wgsl
+index 7c9c961..7533c49 100644
+--- a/shaders/rect.wgsl
++++ b/shaders/rect.wgsl
+@@ -324,7 +324,9 @@ fn sd_underline(style: f32, p: vec2<f32>, half: vec2<f32>, thickness: f32) -> f3
+ fn shape_distance(kind: f32, shapev: vec4<f32>, radius: vec4<f32>,
+                   p: vec2<f32>, half: vec2<f32>) -> f32 {
+     if (kind > 4.5) {
+-        return sd_underline(shapev.w, p, half, shapev.y);
++        // The quad is a little wider than the box (room for soft edges), and
++        // the pattern has no ends of its own: cut it where the box ends.
++        return max(sd_underline(shapev.w, p, half, shapev.y), abs(p.x) - half.x);
+     }
+     if (kind > 2.5) {
+         return sd_ellipse(p, half);

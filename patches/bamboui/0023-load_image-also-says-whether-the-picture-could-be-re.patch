@@ -1,0 +1,78 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Guoi builder <builder@guoi.invalid>
+Date: Wed, 30 Dec 2026 19:06:05 +0100
+Subject: [PATCH] load_image also says whether the picture could be read
+
+load_image also says whether the picture could be read
+
+diff --git a/include/bamboo/core/window_extras.hpp b/include/bamboo/core/window_extras.hpp
+index 61ad03f..d80397f 100644
+--- a/include/bamboo/core/window_extras.hpp
++++ b/include/bamboo/core/window_extras.hpp
+@@ -31,10 +31,11 @@ void before_window_ends(std::function<void()> task);
+ void count_pointer_press();
+ 
+ /** Reads and unpacks a picture on another thread and calls `ready` on the window
+-    thread. After that Element::image_path(path) shows it at once; without this
+-    call the first frame with a big picture waits for all of that. With a Ui
+-    that is no desktop window `ready` comes at once. */
+-void load_image(Ui& ui, const std::string& path, std::function<void()> ready);
++    thread, with false when the file is no picture or a damaged one. After that
++    Element::image_path(path) shows it at once; without this call the first
++    frame with a big picture waits for all of that. With a Ui that is no desktop
++    window `ready` comes at once. */
++void load_image(Ui& ui, const std::string& path, std::function<void(bool works)> ready);
+ 
+ struct ImageSize {
+     int width = 0;
+diff --git a/src/core/app.cpp b/src/core/app.cpp
+index be60cd0..68c37dc 100644
+--- a/src/core/app.cpp
++++ b/src/core/app.cpp
+@@ -6693,15 +6693,12 @@ void toggle_fullscreen(Ui& ui) {
+     glfwSetWindowMonitor(window, monitor, 0, 0, mode->width, mode->height, mode->refreshRate);
+ }
+ 
+-void load_image(Ui& ui, const std::string& path, std::function<void()> ready) {
++void load_image(Ui& ui, const std::string& path, std::function<void(bool works)> ready) {
+     auto* state = dynamic_cast<AppState*>(&ui);
+-    if (!state) return ready();
++    if (!state) return ready(true);
+     // Posted tasks run only while the window lives, so `state` is there then.
+     state->m_renderer.load_image(path, [state, path, ready = std::move(ready)] {
+-        post([state, path, ready] {
+-            state->m_renderer.upload_image(path);
+-            ready();
+-        });
++        post([state, path, ready] { ready(state->m_renderer.upload_image(path)); });
+     });
+ }
+ 
+diff --git a/src/render/renderer.cpp b/src/render/renderer.cpp
+index 34c3348..8f62922 100644
+--- a/src/render/renderer.cpp
++++ b/src/render/renderer.cpp
+@@ -3001,7 +3001,7 @@ void Renderer::load_image(std::string_view path, std::function<void()> done) {
+     m_image_cache.prefetch(path, std::move(done));
+ }
+ 
+-void Renderer::upload_image(std::string_view path) { m_image_cache.ensure(path); }
++bool Renderer::upload_image(std::string_view path) { return m_image_cache.ensure(path) != nullptr; }
+ 
+ void Renderer::prefetch_images(const Frame& frame) {
+     std::unordered_set<std::string> seen;
+diff --git a/src/render/renderer.hpp b/src/render/renderer.hpp
+index 25c4aa9..ada4c36 100644
+--- a/src/render/renderer.hpp
++++ b/src/render/renderer.hpp
+@@ -81,8 +81,8 @@ public:
+     void prefetch_images(const Frame& frame);
+     // One picture, before a frame shows it. `done` is called on a worker.
+     void load_image(std::string_view path, std::function<void()> done);
+-    // Takes what load_image() decoded to the GPU.
+-    void upload_image(std::string_view path);
++    // Takes what load_image() decoded to the GPU. False: it was no picture.
++    bool upload_image(std::string_view path);
+ 
+     // Releases fullscreen GPU targets and shrinks instance buffers to their
+     // initial sizes (used when the window is hidden/iconified, so an idle

@@ -1,0 +1,210 @@
+// From the bytes of a file to the lines of the result list.
+#include "project/contents.hpp"
+#include "project/hits.hpp"
+#include "project/only_in.hpp"
+#include "project/results.hpp"
+
+#include <doctest/doctest.h>
+
+#include <string>
+#include <vector>
+
+using namespace guoi;
+using namespace guoi::project;
+
+namespace {
+
+std::vector<Hit> hits_of(const std::string& words, const std::string& text) {
+    text::Matcher matcher({words});
+    HitMaker maker(text, false);
+    std::vector<Hit> out;
+    matcher.each(text, [&](const text::Match& match) { return out.push_back(maker.make(match)), true; });
+    return out;
+}
+
+std::string marked(const Hit& hit) { return hit.line.substr(0, hit.from) + "[" + hit.line.substr(hit.from, hit.to - hit.from) + "]" + hit.line.substr(hit.to); }
+
+text::Range range(int line, int from, int to) { return {{line, from}, {line, to}}; }
+
+FileHits file(std::size_t place, const std::string& name, std::size_t hits) {
+    FileHits out;
+    out.place = place;
+    out.path = "/bakery/" + name;
+    out.shown = name;
+    out.hits.resize(hits);
+    return out;
+}
+
+} // namespace
+
+TEST_CASE("a match knows its line and its bytes, and shows the line without its indent") {
+    const auto hits = hits_of("prix", "é prix\n\t\tle prix = prix\nprix");
+    REQUIRE(hits.size() == 4);
+    CHECK(hits[0].range == range(0, 3, 7)); // é takes two bytes
+    CHECK(hits[1].range == range(1, 5, 9));
+    CHECK(hits[2].range == range(1, 12, 16));
+    CHECK(hits[3].range == range(2, 0, 4)); // no line break at the end
+    CHECK(marked(hits[1]) == "le [prix] = prix");
+    CHECK(marked(hits[2]) == "le prix = [prix]");
+}
+
+TEST_CASE("a very long line is cut around the match, never through a letter") {
+    std::string text;
+    for (int i = 0; i < 1000; ++i) text += "é";
+    text += "here";
+    for (int i = 0; i < 1000; ++i) text += "€";
+    const auto hits = hits_of("here", text);
+    REQUIRE(hits.size() == 1);
+    CHECK(hits[0].range == range(0, 2000, 2004));
+    CHECK(hits[0].line.size() < 400);
+    CHECK(text::valid_utf8(hits[0].line));
+    CHECK(marked(hits[0]).find("é[here]€") != std::string::npos);
+    CHECK(hits[0].line.starts_with("\u2026"));
+    CHECK(hits[0].line.ends_with("\u2026"));
+}
+
+TEST_CASE("a match over several lines shows the first one") {
+    text::Matcher matcher({.words = R"(one\n\s+two)", .pattern = true});
+    const std::string text = "x = one\n  two + one\n two";
+    HitMaker maker(text, true);
+    std::vector<Hit> hits;
+    matcher.each(text, [&](const text::Match& match) { return hits.push_back(maker.make(match)), true; });
+    REQUIRE(hits.size() == 2);
+    CHECK(hits[0].range == text::Range{{0, 4}, {1, 5}});
+    CHECK(hits[1].range == text::Range{{1, 8}, {2, 4}});
+    CHECK(marked(hits[0]) == "x = [one]");
+    CHECK(hits[0].groups == std::vector<std::string>{"one\n  two"});
+}
+
+TEST_CASE("a file is searched as the editor shows it, whatever it uses on disk") {
+    CHECK(contents_of("a\r\nb\r\n").text == "a\nb\n");
+    CHECK(contents_of("a\r\nb\n").text == "a\r\nb\n"); // both kinds: left as they are
+    CHECK(contents_of("\xEF\xBB\xBFone").text == "one");
+    CHECK(contents_of("caf\xE9").text == "café");
+    CHECK(contents_of(std::string("\xFF\xFE" "a\0b\0", 6)).text == "ab");
+    CHECK(contents_of(std::string("\x7F" "ELF\0\1", 6)).kind == Contents::Kind::no_text);
+    CHECK(contents_of("").kind == Contents::Kind::text);
+}
+
+TEST_CASE("only the files that are asked for are searched") {
+    CHECK(OnlyIn("").takes("shop/orders.py"));
+    CHECK(OnlyIn("*.py").takes("shop/orders.py"));
+    CHECK_FALSE(OnlyIn("*.py").takes("web/App.tsx"));
+    CHECK(OnlyIn("*.py, *.tsx").takes("web/App.tsx"));
+    CHECK(OnlyIn("shop/").takes("shop/tests/orders.py"));
+    CHECK(OnlyIn("shop/").takes("old/shop/orders.py"));
+    CHECK_FALSE(OnlyIn("shop/").takes("shop.py"));
+    CHECK(OnlyIn("/shop").takes("shop/orders.py"));
+    CHECK_FALSE(OnlyIn("/shop").takes("old/shop/orders.py"));
+    CHECK(OnlyIn("./shop/orders.py").takes("shop/orders.py"));
+    // A word alone, the way people type it.
+    CHECK(OnlyIn("test").takes("shop/test_orders.py"));
+    CHECK(OnlyIn("test").takes("tests/orders.py"));
+    CHECK(OnlyIn(".py").takes("orders.py"));
+    CHECK_FALSE(OnlyIn("test").takes("shop/orders.py"));
+}
+
+TEST_CASE("files can be left out of a search") {
+    CHECK(OnlyIn("!test").takes("shop/orders.py"));
+    CHECK_FALSE(OnlyIn("!test").takes("shop/test_orders.py"));
+    CHECK_FALSE(OnlyIn("*.py, !test").takes("shop/test_orders.py"));
+    CHECK(OnlyIn("*.py, ! test/").takes("shop/test_orders.py"));
+    CHECK(OnlyIn(" , ,").takes("shop/orders.py"));
+}
+
+TEST_CASE("results stay in the order of the project, whoever finds them first") {
+    Results results;
+    std::vector<FileHits> some, more;
+    some.push_back(file(7, "c", 1));
+    some.push_back(file(2, "a", 2));
+    more.push_back(file(4, "b", 3));
+    results.add(std::move(some));
+    results.add(std::move(more));
+    CHECK(results.files()[0].shown == "a");
+    CHECK(results.files()[1].shown == "b");
+    CHECK(results.files()[2].shown == "c");
+    CHECK(results.hits() == 6);
+    CHECK(results.rows() == 9);
+}
+
+TEST_CASE("each row of the results is a file or one of its matches") {
+    Results results;
+    std::vector<FileHits> some;
+    some.push_back(file(1, "a", 2));
+    some.push_back(file(2, "b", 1));
+    results.add(std::move(some));
+    CHECK(results.row(0) == Results::Row{0, std::nullopt});
+    CHECK(results.row(2) == Results::Row{0, 1});
+    CHECK(results.row(3) == Results::Row{1, std::nullopt});
+    CHECK(results.row(4) == Results::Row{1, 0});
+    CHECK(results.number_of({1, 0}) == 4);
+    results.set_open(0, false);
+    CHECK(results.rows() == 3);
+    CHECK(results.row(1) == Results::Row{1, std::nullopt});
+    CHECK(results.number_of({0, 1}) == 0); // its matches are not shown: the file itself
+    results.change({{"/bakery/a", {}}});
+    CHECK(results.files().size() == 1);
+    CHECK(results.hits() == 1);
+}
+
+TEST_CASE("a row is found again after others came and went, or the one that took its place") {
+    Results results;
+    std::vector<FileHits> some;
+    some.push_back(file(1, "a", 1));
+    some.push_back(file(4, "b", 3));
+    some.push_back(file(9, "c", 1));
+    for (int i = 0; i < 3; ++i) some[1].hits[static_cast<std::size_t>(i)].range = range(i * 10, 0, 1);
+    results.add(std::move(some));
+    const Results::Spot second = results.spot_of({1, 1});
+
+    std::vector<FileHits> more;
+    more.push_back(file(0, "0", 1));
+    results.add(std::move(more));
+    CHECK(results.nearest(second) == Results::Row{2, 1});
+    CHECK(results.find(second) == Results::Row{2, 1}); // it is still there itself
+
+    std::vector<Hit> left(2);
+    left[0].range = range(0, 0, 1);
+    left[1].range = range(21, 0, 1);
+    results.change({{"/bakery/b", left}}); // the second match was replaced
+    CHECK(results.nearest(second) == Results::Row{2, 1});
+    CHECK_FALSE(results.find(second));
+    left.pop_back();
+    results.change({{"/bakery/b", left}});
+    CHECK(results.nearest(second) == Results::Row{2, 0}); // the last one of the file
+    results.change({{"/bakery/b", {}}});
+    CHECK(results.nearest(second) == Results::Row{2, 0}); // the first one of the next file
+    results.change({{"/bakery/c", {}}});
+    CHECK(results.nearest(second) == Results::Row{1, 0}); // the last row of all
+    results.clear();
+    CHECK_FALSE(results.nearest(second));
+    CHECK_FALSE(results.find(second));
+}
+
+TEST_CASE("files that were closed stay closed after the same search again") {
+    Results before, now;
+    for (Results* results : {&before, &now}) {
+        std::vector<FileHits> some;
+        some.push_back(file(1, "a", 2));
+        some.push_back(file(2, "b", 1));
+        results->add(std::move(some));
+    }
+    before.set_open(0, false);
+    now.close_like(before);
+    CHECK_FALSE(now.files()[0].open);
+    CHECK(now.rows() == 3);
+}
+
+TEST_CASE("in a narrow row the line begins later, so that the match can be seen") {
+    const auto hits = hits_of("prix", "def total(panier): return somme(ligne.prix for ligne in panier)");
+    REQUIRE(hits.size() == 1);
+    CHECK(marked(fitted(hits[0], 70)) == marked(hits[0]));
+    const Hit narrow = fitted(hits[0], 24);
+    CHECK(marked(narrow) == "\u2026ligne.[prix] for ligne in panier)");
+    // Nothing comes after it: what stands before gets the room.
+    const auto last = hits_of("fin", "Le début, le milieu et la fin");
+    CHECK(marked(fitted(last[0], 16)) == "\u2026milieu et la [fin]");
+    // A match longer than the row still starts in it.
+    const auto wide = hits_of("milieu et la fin", "Le début, le milieu et la fin");
+    CHECK(marked(fitted(wide[0], 10)) == "\u2026[milieu et la fin]");
+}

@@ -1,0 +1,49 @@
+#include "window/layout.hpp"
+
+#include "look/tokens.hpp"
+
+#include <algorithm>
+
+namespace guoi::window {
+
+namespace {
+
+constexpr float kNarrowestSide = 172;
+constexpr float kNarrowestCode = 300;
+constexpr float kLowestTerminal = 96;
+constexpr float kLowestCode = 120;
+
+// The three window buttons with the space around them.
+constexpr float kWindowButtons = 106;
+constexpr float kRunWithWord = 96;
+constexpr float kRunIcon = 62;
+constexpr float kWidestSearch = 296;
+constexpr float kNarrowestSearch = 90;
+
+} // namespace
+
+Layout fitted(Layout wanted, float width, float height) {
+    const float widest = std::max(kNarrowestSide, width - kNarrowestCode);
+    wanted.side_width = std::clamp(wanted.side_width, kNarrowestSide, widest);
+    const float around = look::kTitleBar + look::kTabBar + look::kStatusBar + kLowestCode;
+    const float highest = std::max(kLowestTerminal, height - around);
+    wanted.terminal_height = std::clamp(wanted.terminal_height, kLowestTerminal, highest);
+    return wanted;
+}
+
+TitleRoom title_room(float window_width, const Layout& layout) {
+    TitleRoom room;
+    // The search box begins where the code does. Without the side bar it stays
+    // where it usually is, so nothing jumps when somebody hides and shows it.
+    room.name = layout.side ? layout.side_width : std::min(layout.side_width, kSideWidth);
+    const float beside_name = window_width - room.name - kWindowButtons;
+    const float with_word = beside_name - kRunWithWord;
+    room.search_shortcut = with_word >= 280;
+    room.run_word = with_word >= 200;
+    const float left = room.run_word ? with_word : beside_name - kRunIcon;
+    room.search = left < kNarrowestSearch ? 0 : std::min(left, kWidestSearch);
+    room.search_words = room.search >= 130;
+    return room;
+}
+
+} // namespace guoi::window

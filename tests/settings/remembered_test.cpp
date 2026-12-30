@@ -1,0 +1,49 @@
+#include "own_folder.hpp"
+
+#include <string>
+#include <vector>
+
+using namespace guoi;
+using Folders = std::vector<std::string>;
+
+TEST_CASE("sizes and folders are remembered") {
+    const test::OwnFolder folder;
+    settings::remembered().width = 1500;
+    settings::remembered().maximized = true;
+    settings::remembered().folders = {"/a", "/b"};
+    settings::save_remembered();
+    settings::finish();
+    const std::string text = test::OwnFolder::get(folder.state_file());
+    CHECK(text.find("1500") != std::string::npos);
+    CHECK(text.find("\"/b\"") != std::string::npos);
+    CHECK(text.find("\"maximized\": true") != std::string::npos);
+}
+
+TEST_CASE("a window that was left big comes back big") {
+    const test::OwnFolder folder;
+    CHECK_FALSE(settings::remembered().maximized);
+    const test::OwnFolder other;
+    test::OwnFolder::put(other.state_file(), R"({"width": 1000, "maximized": true})");
+    CHECK(settings::remembered().maximized);
+    CHECK(settings::remembered().width == 1000);
+}
+
+TEST_CASE("numbers that would hide the window are not used") {
+    const test::OwnFolder folder;
+    test::OwnFolder::put(folder.state_file(), R"({"width": 3, "height": 9e9, "side_width": "wide", "panel_height": -5})");
+    CHECK(settings::remembered().width == 480);
+    CHECK(settings::remembered().height == 16000);
+    CHECK(settings::remembered().side_width == 240);
+    CHECK(settings::remembered().panel_height == 80);
+}
+
+TEST_CASE("two windows do not forget each other's folders") {
+    const test::OwnFolder folder;
+    test::OwnFolder::put(folder.state_file(), R"({"folders": ["/a", "/b"]})");
+    CHECK(settings::remembered().folders == Folders{"/a", "/b"});
+    // The other window opened /c; this one opens /d and takes /a out.
+    test::OwnFolder::put(folder.state_file(), R"({"folders": ["/c", "/a", "/b"]})");
+    settings::remembered().folders = {"/d", "/b"};
+    settings::save_remembered();
+    CHECK(settings::remembered().folders == Folders{"/d", "/b", "/c"});
+}

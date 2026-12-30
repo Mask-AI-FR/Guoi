@@ -1,0 +1,177 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Guoi builder <builder@guoi.invalid>
+Date: Wed, 30 Dec 2026 19:21:01 +0100
+Subject: [PATCH] The terminal engine knows weak text (code 2, off with 22): a
+ new bit a
+
+The terminal engine knows weak text (code 2, off with 22): a new bit at the end of the attributes of a cell, so programs that were compiled before still fit
+
+diff --git a/third_party/libvterm/include/vterm.h b/third_party/libvterm/include/vterm.h
+index 1ae2028..de953dc 100644
+--- a/third_party/libvterm/include/vterm.h
++++ b/third_party/libvterm/include/vterm.h
+@@ -245,6 +245,7 @@ typedef enum {
+   VTERM_ATTR_BACKGROUND, // color:  40-49 100-107
+   VTERM_ATTR_SMALL,      // bool:   73, 74, 75
+   VTERM_ATTR_BASELINE,   // number: 73, 74, 75
++  VTERM_ATTR_DIM,        // bool:   2, 22
+ 
+   VTERM_N_ATTRS
+ } VTermAttr;
+@@ -513,6 +514,7 @@ typedef struct {
+     unsigned int dhl       : 2; /* On a DECDHL line (1=top 2=bottom) */
+     unsigned int small     : 1;
+     unsigned int baseline  : 2;
++    unsigned int dim       : 1;
+ } VTermScreenCellAttrs;
+ 
+ enum {
+@@ -597,8 +599,9 @@ typedef enum {
+   VTERM_ATTR_CONCEAL_MASK    = 1 << 9,
+   VTERM_ATTR_SMALL_MASK      = 1 << 10,
+   VTERM_ATTR_BASELINE_MASK   = 1 << 11,
++  VTERM_ATTR_DIM_MASK        = 1 << 12,
+ 
+-  VTERM_ALL_ATTRS_MASK = (1 << 12) - 1
++  VTERM_ALL_ATTRS_MASK = (1 << 13) - 1
+ } VTermAttrMask;
+ 
+ int vterm_screen_get_attrs_extent(const VTermScreen *screen, VTermRect *extent, VTermPos pos, VTermAttrMask attrs);
+diff --git a/third_party/libvterm/src/pen.c b/third_party/libvterm/src/pen.c
+index 2227a6f..3e404f9 100644
+--- a/third_party/libvterm/src/pen.c
++++ b/third_party/libvterm/src/pen.c
+@@ -179,6 +179,7 @@ INTERNAL void vterm_state_resetpen(VTermState *state)
+   state->pen.font = 0;      setpenattr_int (state, VTERM_ATTR_FONT, 0);
+   state->pen.small = 0;     setpenattr_bool(state, VTERM_ATTR_SMALL, 0);
+   state->pen.baseline = 0;  setpenattr_int (state, VTERM_ATTR_BASELINE, 0);
++  state->pen.dim = 0;       setpenattr_bool(state, VTERM_ATTR_DIM, 0);
+ 
+   state->pen.fg = state->default_fg;  setpenattr_col(state, VTERM_ATTR_FOREGROUND, state->default_fg);
+   state->pen.bg = state->default_bg;  setpenattr_col(state, VTERM_ATTR_BACKGROUND, state->default_bg);
+@@ -202,6 +203,7 @@ INTERNAL void vterm_state_savepen(VTermState *state, int save)
+     setpenattr_int (state, VTERM_ATTR_FONT,      state->pen.font);
+     setpenattr_bool(state, VTERM_ATTR_SMALL,     state->pen.small);
+     setpenattr_int (state, VTERM_ATTR_BASELINE,  state->pen.baseline);
++    setpenattr_bool(state, VTERM_ATTR_DIM,       state->pen.dim);
+ 
+     setpenattr_col( state, VTERM_ATTR_FOREGROUND, state->pen.fg);
+     setpenattr_col( state, VTERM_ATTR_BACKGROUND, state->pen.bg);
+@@ -301,6 +303,11 @@ INTERNAL void vterm_state_setpen(VTermState *state, const long args[], int argco
+       break;
+     }
+ 
++    case 2: // Dim on
++      state->pen.dim = 1;
++      setpenattr_bool(state, VTERM_ATTR_DIM, 1);
++      break;
++
+     case 3: // Italic on
+       state->pen.italic = 1;
+       setpenattr_bool(state, VTERM_ATTR_ITALIC, 1);
+@@ -359,9 +366,11 @@ INTERNAL void vterm_state_setpen(VTermState *state, const long args[], int argco
+       setpenattr_int(state, VTERM_ATTR_UNDERLINE, state->pen.underline);
+       break;
+ 
+-    case 22: // Bold off
++    case 22: // Bold and dim off
+       state->pen.bold = 0;
+       setpenattr_bool(state, VTERM_ATTR_BOLD, 0);
++      state->pen.dim = 0;
++      setpenattr_bool(state, VTERM_ATTR_DIM, 0);
+       break;
+ 
+     case 23: // Italic and Gothic (currently unsupported) off
+@@ -508,6 +517,9 @@ INTERNAL int vterm_state_getpen(VTermState *state, long args[], int argcount)
+   if(state->pen.bold)
+     args[argi++] = 1;
+ 
++  if(state->pen.dim)
++    args[argi++] = 2;
++
+   if(state->pen.italic)
+     args[argi++] = 3;
+ 
+@@ -555,6 +567,10 @@ int vterm_state_get_penattr(const VTermState *state, VTermAttr attr, VTermValue
+     val->boolean = state->pen.bold;
+     return 1;
+ 
++  case VTERM_ATTR_DIM:
++    val->boolean = state->pen.dim;
++    return 1;
++
+   case VTERM_ATTR_UNDERLINE:
+     val->number = state->pen.underline;
+     return 1;
+diff --git a/third_party/libvterm/src/screen.c b/third_party/libvterm/src/screen.c
+index bdbb545..6edcab4 100644
+--- a/third_party/libvterm/src/screen.c
++++ b/third_party/libvterm/src/screen.c
+@@ -27,6 +27,7 @@ typedef struct
+   unsigned int font      : 4; /* 0 to 9 */
+   unsigned int small     : 1;
+   unsigned int baseline  : 2;
++  unsigned int dim       : 1;
+ 
+   /* Extra state storage that isn't strictly pen-related */
+   unsigned int protected_cell : 1;
+@@ -476,6 +477,9 @@ static int setpenattr(VTermAttr attr, VTermValue *val, void *user)
+   case VTERM_ATTR_BASELINE:
+     screen->pen.baseline = val->number;
+     return 1;
++  case VTERM_ATTR_DIM:
++    screen->pen.dim = val->boolean;
++    return 1;
+ 
+   case VTERM_N_ATTRS:
+     return 0;
+@@ -770,6 +774,7 @@ static void resize_buffer(VTermScreen *screen, int bufidx, int new_rows, int new
+         dst->pen.font      = src->attrs.font;
+         dst->pen.small     = src->attrs.small;
+         dst->pen.baseline  = src->attrs.baseline;
++        dst->pen.dim       = src->attrs.dim;
+ 
+         dst->pen.fg = src->fg;
+         dst->pen.bg = src->bg;
+@@ -1077,6 +1082,7 @@ int vterm_screen_get_cell(const VTermScreen *screen, VTermPos pos, VTermScreenCe
+   cell->attrs.font      = intcell->pen.font;
+   cell->attrs.small     = intcell->pen.small;
+   cell->attrs.baseline  = intcell->pen.baseline;
++  cell->attrs.dim       = intcell->pen.dim;
+ 
+   cell->attrs.dwl = intcell->pen.dwl;
+   cell->attrs.dhl = intcell->pen.dhl;
+@@ -1212,6 +1218,8 @@ static int attrs_differ(VTermAttrMask attrs, ScreenCell *a, ScreenCell *b)
+     return 1;
+   if((attrs & VTERM_ATTR_BASELINE_MASK)    && (a->pen.baseline != b->pen.baseline))
+     return 1;
++  if((attrs & VTERM_ATTR_DIM_MASK)      && (a->pen.dim != b->pen.dim))
++    return 1;
+ 
+   return 0;
+ }
+diff --git a/third_party/libvterm/src/state.c b/third_party/libvterm/src/state.c
+index ab6aaf9..b400846 100644
+--- a/third_party/libvterm/src/state.c
++++ b/third_party/libvterm/src/state.c
+@@ -1882,7 +1882,7 @@ static void request_status_string(VTermState *state, VTermStringFragment frag)
+   switch(tmp[0] | tmp[1]<<8 | tmp[2]<<16) {
+     case 'm': {
+       // Query SGR
+-      long args[20];
++      long args[24];
+       int argc = vterm_state_getpen(state, args, sizeof(args)/sizeof(args[0]));
+       size_t cur = 0;
+ 
+diff --git a/third_party/libvterm/src/vterm_internal.h b/third_party/libvterm/src/vterm_internal.h
+index 4761063..2c6fd5f 100644
+--- a/third_party/libvterm/src/vterm_internal.h
++++ b/third_party/libvterm/src/vterm_internal.h
+@@ -50,6 +50,7 @@ struct VTermPen
+   unsigned int font:4; /* To store 0-9 */
+   unsigned int small:1;
+   unsigned int baseline:2;
++  unsigned int dim:1;
+ };
+ 
+ struct VTermState

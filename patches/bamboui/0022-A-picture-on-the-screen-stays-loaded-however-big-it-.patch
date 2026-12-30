@@ -1,0 +1,202 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Guoi builder <builder@guoi.invalid>
+Date: Wed, 30 Dec 2026 19:04:33 +0100
+Subject: [PATCH] A picture on the screen stays loaded however big it is (over
+ 64 MB it
+
+A picture on the screen stays loaded however big it is (over 64 MB it was read and unpacked again for every frame), and load_image unpacks one on another thread before it is shown
+
+diff --git a/include/bamboo/core/window_extras.hpp b/include/bamboo/core/window_extras.hpp
+index 8d4bafc..61ad03f 100644
+--- a/include/bamboo/core/window_extras.hpp
++++ b/include/bamboo/core/window_extras.hpp
+@@ -30,6 +30,12 @@ void before_window_ends(std::function<void()> task);
+ /** For hosts without a desktop window, such as a test, that pass presses on. */
+ void count_pointer_press();
+ 
++/** Reads and unpacks a picture on another thread and calls `ready` on the window
++    thread. After that Element::image_path(path) shows it at once; without this
++    call the first frame with a big picture waits for all of that. With a Ui
++    that is no desktop window `ready` comes at once. */
++void load_image(Ui& ui, const std::string& path, std::function<void()> ready);
++
+ struct ImageSize {
+     int width = 0;
+     int height = 0;
+diff --git a/src/core/app.cpp b/src/core/app.cpp
+index bf99af0..be60cd0 100644
+--- a/src/core/app.cpp
++++ b/src/core/app.cpp
+@@ -6693,6 +6693,18 @@ void toggle_fullscreen(Ui& ui) {
+     glfwSetWindowMonitor(window, monitor, 0, 0, mode->width, mode->height, mode->refreshRate);
+ }
+ 
++void load_image(Ui& ui, const std::string& path, std::function<void()> ready) {
++    auto* state = dynamic_cast<AppState*>(&ui);
++    if (!state) return ready();
++    // Posted tasks run only while the window lives, so `state` is there then.
++    state->m_renderer.load_image(path, [state, path, ready = std::move(ready)] {
++        post([state, path, ready] {
++            state->m_renderer.upload_image(path);
++            ready();
++        });
++    });
++}
++
+ ImageSize image_size(std::string_view path) {
+     const render::ImageInfo info = render::image_info(path);
+     return {info.width, info.height};
+diff --git a/src/render/image_cache.cpp b/src/render/image_cache.cpp
+index 69427f9..94cb76f 100644
+--- a/src/render/image_cache.cpp
++++ b/src/render/image_cache.cpp
+@@ -289,21 +289,25 @@ bool ImageCache::init(wgpu::Device device, wgpu::Queue queue, int max_texture_si
+     return bool(m_sampler);
+ }
+ 
+-void ImageCache::prefetch(std::string_view path) {
++void ImageCache::prefetch(std::string_view path, std::function<void()> done) {
+     // Decoding does not need the device. Starting before init() lets image
+     // work overlap Dawn device and pipeline creation.
+     if (path.empty()) return;
+     const std::string key(path);
+-    if (m_cache.find(key) != m_cache.end() || m_failed.find(key) != m_failed.end() ||
++    const auto cached = m_cache.find(key);
++    if (cached != m_cache.end()) cached->second.last_use = ++m_use_counter;
++    if (cached != m_cache.end() || m_failed.find(key) != m_failed.end() ||
+         m_pending.find(key) != m_pending.end()) {
++        if (done) done();
+         return;
+     }
+ 
+     const int max_size = m_max_texture_size;
+-    m_pending.emplace(key, std::async(std::launch::async, [key, max_size] {
++    m_pending.emplace(key, std::async(std::launch::async, [key, max_size, done = std::move(done)] {
+         auto image = std::make_shared<ImageData>();
+-        if (!decode_image(key, *image)) return std::shared_ptr<ImageData>{};
+-        limit_dimensions(*image, max_size);
++        if (decode_image(key, *image)) limit_dimensions(*image, max_size);
++        else image.reset();
++        if (done) done();
+         return image;
+     }));
+ }
+@@ -514,11 +518,18 @@ const ImageCache::Entry* ImageCache::ensure(std::string_view path) {
+ }
+ 
+ void ImageCache::collect_garbage(uint64_t budget_bytes) {
+-    while (m_total_bytes > budget_bytes && !m_cache.empty()) {
++    uint64_t unused = 0;
++    for (const auto& [path, entry] : m_cache) {
++        if (budget_bytes == 0 || entry.last_use <= m_frame_start) unused += entry.bytes;
++    }
++    // The frame uses only entries that are newer than all others, so the oldest
++    // one is never part of it as long as something unused is left.
++    while (unused > budget_bytes && !m_cache.empty()) {
+         auto lru = m_cache.begin();
+         for (auto it = m_cache.begin(); it != m_cache.end(); ++it) {
+             if (it->second.last_use < lru->second.last_use) lru = it;
+         }
++        unused -= std::min(unused, lru->second.bytes);
+         m_total_bytes -= lru->second.bytes;
+         m_cache.erase(lru);
+     }
+diff --git a/src/render/image_cache.hpp b/src/render/image_cache.hpp
+index ce11e7b..febb249 100644
+--- a/src/render/image_cache.hpp
++++ b/src/render/image_cache.hpp
+@@ -19,6 +19,7 @@
+ #include <dawn/webgpu_cpp.h>
+ 
+ #include <cstddef>
++#include <functional>
+ #include <future>
+ #include <memory>
+ #include <string>
+@@ -66,7 +67,8 @@ public:
+     bool init(wgpu::Device device, wgpu::Queue queue, int max_texture_size = 8192);
+     // Starts decoding on a worker so independent images overlap. ensure() waits
+     // for the decode and only does the GPU upload on the render thread.
+-    void prefetch(std::string_view path);
++    // `done` is called on the worker, or at once when there is nothing to do.
++    void prefetch(std::string_view path, std::function<void()> done = {});
+     const Entry* ensure(std::string_view path);
+     // Persistent-texture variant for host-owned RGBA frames (video/preview):
+     // uploads into the existing texture only when generation changes.
+@@ -82,9 +84,13 @@ public:
+ 
+     [[nodiscard]] wgpu::Sampler sampler() const { return m_sampler; }
+ 
+-    // Evicts least-recently-used entries until the cached GPU textures fit
+-    // budget_bytes. Must not run while Entry pointers from ensure() are in
+-    // use (the renderer calls it before the paint walk and from trim).
++    // Everything asked for from here on belongs to the next frame.
++    void begin_frame() { m_frame_start = m_use_counter; }
++    // Evicts least-recently-used entries until the cached GPU textures the
++    // current frame does not show fit budget_bytes. What it shows stays,
++    // however big: it would be decoded again for every single frame. Must not
++    // run while Entry pointers from ensure() are in use (the renderer calls it
++    // before the paint walk and from trim).
+     void collect_garbage(uint64_t budget_bytes);
+ 
+ private:
+@@ -105,6 +111,7 @@ private:
+     std::unordered_map<std::string, bool> m_failed;
+     std::unordered_map<std::string, AnimationClock> m_clocks;
+     uint64_t m_use_counter = 0;
++    uint64_t m_frame_start = 0;
+     uint64_t m_total_bytes = 0;
+ };
+ 
+diff --git a/src/render/renderer.cpp b/src/render/renderer.cpp
+index afc0d8b..34c3348 100644
+--- a/src/render/renderer.cpp
++++ b/src/render/renderer.cpp
+@@ -2997,6 +2997,12 @@ void Renderer::trim_memory() {
+ #endif
+ }
+ 
++void Renderer::load_image(std::string_view path, std::function<void()> done) {
++    m_image_cache.prefetch(path, std::move(done));
++}
++
++void Renderer::upload_image(std::string_view path) { m_image_cache.ensure(path); }
++
+ void Renderer::prefetch_images(const Frame& frame) {
+     std::unordered_set<std::string> seen;
+     for (size_t i = 0; i < frame.node_count(); ++i) {
+@@ -3126,14 +3132,16 @@ void Renderer::render(const Frame& frame, const Theme& theme, const wgpu::Textur
+         std::fprintf(stderr, "[render] %s=%.2f ", label,
+                      std::chrono::duration<double, std::milli>(now - rlog_t0).count());
+     };
+-    // Keep cached raster textures within budget (LRU). Runs before the
+-    // paint walk, while no Entry pointers from a previous frame are live.
++    // Keep cached raster textures within budget (LRU), after marking the ones
++    // this frame shows. Runs before the paint walk, while no Entry pointers
++    // from a previous frame are live.
++    m_image_cache.begin_frame();
++    prefetch_images(frame);
+     m_image_cache.collect_garbage(64ull * 1024 * 1024);
+     m_next_animation_time = std::numeric_limits<double>::infinity();
+     if (!view) return;
+     begin_custom_surface_frame();
+     m_atlas.begin_frame();
+-    prefetch_images(frame);
+ 
+     // Partial-frame damage by structural path (not recycled index): node
+     // identity is the DFS path (sibling index or key), signatures fold
+diff --git a/src/render/renderer.hpp b/src/render/renderer.hpp
+index e527e44..25c4aa9 100644
+--- a/src/render/renderer.hpp
++++ b/src/render/renderer.hpp
+@@ -79,6 +79,10 @@ public:
+     // Kicks off background decodes for every raster image in `frame`. Safe to
+     // call before init(): only the GPU upload performed by render() needs it.
+     void prefetch_images(const Frame& frame);
++    // One picture, before a frame shows it. `done` is called on a worker.
++    void load_image(std::string_view path, std::function<void()> done);
++    // Takes what load_image() decoded to the GPU.
++    void upload_image(std::string_view path);
+ 
+     // Releases fullscreen GPU targets and shrinks instance buffers to their
+     // initial sizes (used when the window is hidden/iconified, so an idle

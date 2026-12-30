@@ -1,0 +1,475 @@
+=====html index.html
+<!doctype html>
+<html lang="en">
+  <head>
+    <title>Bakery</title>
+    <style>
+      .shop { color: #333; }
+    </style>
+  </head>
+  <body class="shop">
+    <!-- The list of today -->
+    <h1>Bread &amp; cake</h1>
+    <input type="text" disabled>
+    <script>
+      const limit = 20;
+      function add(item) { console.log(`Added ${item}`); }
+    </script>
+  </body>
+</html>
+=====css style.css
+@import url("base.css");
+
+:root {
+  --ink: #1a1a1a;
+}
+
+/* The button to buy. */
+.shop > button:hover,
+#cart::before {
+  color: var(--ink);
+  padding: 4px 1.5em;
+  transition: opacity 0.2s ease-in !important;
+}
+
+@media (max-width: 600px) {
+  .shop { display: none; }
+}
+=====scss style.scss
+@use "base";
+$ink: #1a1a1a;
+
+@mixin button($size: 4px) {
+  padding: $size;
+}
+
+// The button to buy.
+.shop {
+  color: darken($ink, 10%);
+  &:hover { @include button(8px); }
+  @if $ink == black { display: none; }
+}
+=====less style.less
+@ink: #1a1a1a;
+
+/* The button to buy. */
+.shop {
+  color: @ink;
+  padding: 4px;
+  .button { width: 100%; }
+  &:hover { opacity: 0.5; }
+}
+=====vue Shop.vue
+<script setup lang="ts">
+import { ref } from "vue";
+
+const count = ref<number>(1);
+function add(step: number) {
+  count.value += step; // one more
+}
+</script>
+
+<template>
+  <button class="buy" :disabled="count > 20" @click="add(1)">
+    Buy {{ count }}
+  </button>
+</template>
+
+<style scoped>
+.buy { color: #333; }
+</style>
+=====svelte Shop.svelte
+<script>
+  export let items = [];
+  // One more.
+  function add(item) {
+    items = [...items, item];
+  }
+</script>
+
+{#if items.length > 0}
+  <button class="buy" on:click={() => add(1)}>Buy {items.length}</button>
+{:else}
+  <p>Nothing here yet</p>
+{/if}
+
+<style>
+  .buy { color: #333; }
+</style>
+=====astro index.astro
+---
+import Shop from "../components/Shop.astro";
+// Today only.
+const items = [1, 2, 3];
+---
+<html lang="en">
+  <body>
+    <h1 class="title">Bread for {items.length}</h1>
+    {items.map((item) => <Shop count={item} />)}
+  </body>
+</html>
+=====xml shop.xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- What is there today -->
+<shop xmlns:b="https://example.org/bread">
+  <b:item id="1" fresh="yes">Bread &amp; butter</b:item>
+  <note><![CDATA[2 < 3]]></note>
+</shop>
+=====markdown README.md
+# Bakery
+
+A small **shop** with *fresh* bread, see [the plan](https://example.org) or `run.sh`.
+
+- [x] Bread
+- [ ] Cake
+
+## How to start
+
+```python
+def total(items):
+    return sum(items)  # in cents
+```
+
+> Open from 7.
+
+| Day | Hour |
+| --- | --- |
+| Monday | 7 |
+=====latex paper.tex
+\documentclass[11pt]{article}
+\usepackage{amsmath}
+
+% What the shop earns.
+\title{Bakery}
+\begin{document}
+\section{Bread}\label{sec:bread}
+We sell \textbf{fresh} bread, see \ref{sec:bread}.
+
+\subsection{Prices}
+\begin{equation}
+  t = \sum_{i=1}^{n} p_i \cdot 2
+\end{equation}
+\end{document}
+=====json package.json
+{
+  "name": "bakery",
+  "private": true,
+  "limit": 20,
+  "scripts": {
+    "start": "node server.js"
+  },
+  "files": [null, "web\n"]
+}
+=====jsonc tsconfig.json
+{
+  // How the shop is built.
+  "compilerOptions": {
+    "strict": true,
+    "target": "ES2022"
+  },
+  "limit": 20
+}
+=====yaml deploy.yaml
+# How the shop is put online.
+name: deploy
+on:
+  push:
+    branches: [main]
+jobs:
+  build: &build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          echo "Building"
+    env: { DEBUG: true, NAME: "bakery" }
+=====toml pyproject.toml
+# What the shop needs.
+[project]
+name = "bakery"
+version = "0.1.0"
+limit = 20
+opened = 2026-12-30
+dependencies = ["flask>=3", 'jinja2']
+
+[tool.shop.oven]
+hot = true
+
+[[item]]
+name = "bread"
+=====ini shop.ini
+; How the shop is set up.
+[server]
+host = localhost
+port = 8080
+
+# At night.
+[oven]
+heat = 220
+=====conf shop.desktop
+# Starts the shop.
+[Desktop Entry]
+Name=Shop
+Name[fr]=Boutique
+Exec=shop --port 8080 %U
+Terminal=false
+
+[Desktop Action New]
+Name=New order
+Exec=shop \
+    --new
+Icons={
+}
+=====properties shop.properties
+# How the shop is set up.
+shop.name = Bakery
+shop.port=8080
+shop.greeting: Hello \u00e9 ${shop.name}
+shop.open = true
+=====dotenv .env
+# For this computer only.
+SHOP_NAME=bakery
+SHOP_PORT=8080
+SHOP_URL="http://localhost:8080"
+SHOP_DEBUG=true
+=====csv prices.csv
+name,price,fresh
+bread,3.5,true
+"cake, big",12,false
+=====tsv prices.tsv
+name	price	fresh
+bread	3.5	true
+cake	12	false
+=====sql schema.sql
+-- What somebody buys.
+CREATE TABLE orders (
+    id INTEGER PRIMARY KEY,
+    name VARCHAR(80) NOT NULL DEFAULT 'bread',
+    price NUMERIC(10, 2)
+);
+
+SELECT o.name, SUM(o.price) AS total
+FROM orders AS o
+LEFT JOIN items i ON i.order_id = o.id
+WHERE o.price > 20 AND o.name LIKE 'b%'
+GROUP BY o.name
+ORDER BY total DESC
+LIMIT 10;
+
+/* One more. */
+INSERT INTO orders (id, name) VALUES (1, 'cake');
+=====graphql shop.graphql
+# What somebody buys.
+type Order implements Node @key(fields: "id") {
+  id: ID!
+  items(first: Int = 20): [Item!]!
+}
+
+enum State { OPEN PAID }
+
+query Orders($limit: Int!) {
+  orders(limit: $limit, state: OPEN) {
+    ...Line
+    name @include(if: true)
+  }
+}
+=====proto shop.proto
+syntax = "proto3";
+
+package shop;
+
+import "google/protobuf/timestamp.proto";
+
+// What somebody buys.
+message Order {
+  int32 id = 1;
+  repeated string items = 2;
+  map<string, int32> prices = 3 [deprecated = true];
+}
+
+enum State { OPEN = 0; PAID = 1; }
+
+service Shop {
+  rpc Buy (Order) returns (stream Order);
+}
+=====prisma schema.prisma
+// What somebody buys.
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Order {
+  id    Int     @id @default(autoincrement())
+  name  String? @db.VarChar(80)
+  items Item[]
+
+  @@index([name])
+}
+
+enum State {
+  OPEN
+  PAID
+}
+=====diff change.diff
+diff --git a/shop/orders.py b/shop/orders.py
+index 1a2b3c4..5d6e7f8 100644
+--- a/shop/orders.py
++++ b/shop/orders.py
+@@ -1,4 +1,4 @@ class Item:
+ def total(items):
+-    return 0
++    return sum(items)
+ 
+=====dockerfile Dockerfile
+# How the shop runs.
+FROM python:3.14-slim AS base
+ARG LIMIT=20
+ENV SHOP_NAME="bakery" PORT=8080
+WORKDIR /app
+COPY --from=base . .
+RUN pip install -r requirements.txt \
+    && echo "ready"
+EXPOSE 8080
+CMD ["python", "-m", "shop"]
+=====makefile Makefile
+# How the shop is built.
+CC := gcc
+FILES = $(wildcard src/*.c)
+include shop.mk
+
+.PHONY: all clean
+
+all: shop
+	@echo "Built $(FILES)"
+
+shop: $(FILES)
+	$(CC) -O2 -o $@ $^
+
+ifdef DEBUG
+FLAGS += -g
+endif
+=====cmake CMakeLists.txt
+# How the shop is built.
+cmake_minimum_required(VERSION 3.28)
+project(shop LANGUAGES CXX)
+
+set(LIMIT 20)
+option(WITH_OVEN "Bake too" ON)
+
+function(add_part name)
+    add_library(${name} STATIC "${name}.cpp")
+    if(WITH_OVEN AND NOT WIN32)
+        target_link_libraries(${name} PRIVATE oven)
+    endif()
+endfunction()
+
+add_part(orders)
+=====just justfile
+# How the shop is built.
+limit := "20"
+set dotenv-load := true
+
+default: build
+
+# Builds everything.
+build target="all": clean
+    echo "Building {{target}}"
+    make -j4 {{target}}
+
+@clean:
+    rm -rf out
+=====terraform main.tf
+# Where the shop runs.
+variable "size" {
+  type    = number
+  default = 20
+}
+
+resource "aws_instance" "web" {
+  ami           = data.aws_ami.linux.id
+  instance_type = "t3.micro"
+  count         = var.size > 1 ? 2 : 1
+
+  tags = {
+    Name = "bakery-${count.index}"
+  }
+}
+=====terraform-vars prod.tfvars
+# Where the shop runs.
+region = "eu-west-3"
+size   = 20
+fresh  = true
+names  = ["one", "two"]
+=====hcl shop.hcl
+# Where the shop runs.
+job "bakery" {
+  datacenters = ["paris"]
+  count       = 20
+
+  task "web" {
+    driver = "docker"
+    config {
+      image = "bakery:${NOMAD_ALLOC_ID}"
+      fresh = true
+    }
+  }
+}
+=====go.mod go.mod
+module example.org/bakery
+
+go 1.25
+
+require (
+	github.com/gorilla/mux v1.8.1
+	golang.org/x/text v0.14.0 // indirect
+)
+
+replace example.org/oven => ../oven
+=====query highlights.scm
+; The names of functions.
+(function_definition
+  name: (identifier) @function
+  (#match? @function "^[a-z]+$"))
+
+["if" "else"] @keyword
+(call function: (_) @function.call)*
+=====bat start.bat
+@echo off
+rem Starts the shop.
+set NAME=bakery
+if exist "shop\run.bat" (
+    call shop\run.bat 20
+) else (
+    echo Not there
+    exit /b 1
+)
+=====sass style.sass
+// The button to buy.
+$ink: #1a1a1a
+
+.shop
+  color: $ink
+  padding: 4px
+  @include button(8px)
+=====bibtex books.bib
+% Books about bread.
+@book{baker2026,
+  title = {Bread for everybody},
+  author = "A. Baker",
+  year = 2026
+}
+=====ignore .gitignore
+# Not for others.
+node_modules/
+*.log
+!keep.log
+=====git-commit COMMIT_EDITMSG
+Orders: count twice when it is Monday
+
+# Please enter the commit message for your changes.
+=====git-rebase git-rebase-todo
+pick 1a2b3c4 Orders: add the total
+fixup 5d6e7f8 Orders: a missing sign
+# Commands:

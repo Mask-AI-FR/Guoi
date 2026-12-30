@@ -1,0 +1,55 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Guoi builder <builder@guoi.invalid>
+Date: Wed, 30 Dec 2026 16:57:14 +0100
+Subject: [PATCH] A terminal never ends the app, and its own header is public
+ libvterm c
+
+A terminal never ends the app, and its own header is public
+libvterm called abort() when a long line in several rows no longer fitted after making the window smaller. Its header is installed with the others, so an app can draw a terminal in its own way (the library was inside libbamboo already).
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 7de6030..c011745 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -1508,6 +1508,10 @@ install(TARGETS bamboo
+         LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR} COMPONENT bamboo-sdk
+         ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR} COMPONENT bamboo-sdk)
+ install(DIRECTORY include/bamboo DESTINATION ${CMAKE_INSTALL_INCLUDEDIR} COMPONENT bamboo-sdk)
++# The terminal library is part of libbamboo already. With its own header an app
++# can show a terminal in its own way.
++install(FILES third_party/libvterm/include/vterm.h third_party/libvterm/include/vterm_keycodes.h
++        DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/bamboo/components/terminal COMPONENT bamboo-sdk)
+ configure_file(cmake/bamboo.pc.in "${CMAKE_CURRENT_BINARY_DIR}/bamboo.pc" @ONLY)
+ install(FILES "${CMAKE_CURRENT_BINARY_DIR}/bamboo.pc"
+         DESTINATION ${CMAKE_INSTALL_LIBDIR}/pkgconfig COMPONENT bamboo-sdk)
+diff --git a/third_party/libvterm/src/screen.c b/third_party/libvterm/src/screen.c
+index 6747acb..930487d 100644
+--- a/third_party/libvterm/src/screen.c
++++ b/third_party/libvterm/src/screen.c
+@@ -608,7 +608,9 @@ static void resize_buffer(VTermScreen *screen, int bufidx, int new_rows, int new
+ #endif
+ 
+     if(new_row_start < 0) {
+-      if(old_row_start <= old_cursor.row && old_cursor.row < old_row_end) {
++      /* The last row of the line counts too. Without it the cursor got lost
++       * when a long line in several rows no longer fitted, see below. */
++      if(old_row_start <= old_cursor.row && old_cursor.row <= old_row_end) {
+         new_cursor.row = 0;
+         new_cursor.col = old_cursor.col;
+         if(new_cursor.col >= new_cols)
+@@ -671,10 +673,12 @@ static void resize_buffer(VTermScreen *screen, int bufidx, int new_rows, int new
+       new_cursor.col = new_cols-1;
+   }
+ 
+-  /* We really expect the cursor position to be set by now */
++  /* We really expect the cursor position to be set by now. If not, a cursor in
++   * the wrong place is better than the end of the program: it may hold work
++   * that is not saved. */
+   if(active && (new_cursor.row == -1 || new_cursor.col == -1)) {
+-    fprintf(stderr, "screen_resize failed to update cursor position\n");
+-    abort();
++    new_cursor.row = old_cursor.row < new_rows ? old_cursor.row : new_rows - 1;
++    new_cursor.col = old_cursor.col < new_cols ? old_cursor.col : new_cols - 1;
+   }
+ 
+   if(old_row >= 0 && bufidx == BUFIDX_PRIMARY) {

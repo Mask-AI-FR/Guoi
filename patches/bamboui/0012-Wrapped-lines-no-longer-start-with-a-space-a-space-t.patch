@@ -1,0 +1,30 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Guoi builder <builder@guoi.invalid>
+Date: Wed, 30 Dec 2026 16:53:00 +0100
+Subject: [PATCH] Wrapped lines no longer start with a space: a space that does
+ not fit
+
+Wrapped lines no longer start with a space: a space that does not fit stays at the end of its line, as thin as the room left. Before, about every tenth wrapped line was pushed in by one space.
+
+diff --git a/src/text/text_layout.cpp b/src/text/text_layout.cpp
+index a53da43..92750e8 100644
+--- a/src/text/text_layout.cpp
++++ b/src/text/text_layout.cpp
+@@ -763,12 +763,14 @@ Layout layout_uncached(FontId id, const TextProps& props, std::string_view utf8,
+ 
+         if (item.kind == Item::Kind::Space) {
+             // Place a real glyph so the byte is selectable and the caret has a
+-            // stop. Whitespace at a wrap boundary moves to the next line.
++            // stop. A space that does not fit any more stays at the end of its
++            // line, as thin as the room that is left: on the next line it would
++            // push the first word in.
+             if (space_shaped.glyphs.empty()) continue;
+             const ShapedGlyph& g = space_shaped.glyphs.front();
+-            const float add = g.advance;
++            float add = g.advance;
+             if (!single_line && pen + add > max_width + kFitEpsilon && !current.glyphs.empty()) {
+-                finish_line(item.byte);
++                add = std::max(0.0f, max_width - pen);
+             }
+             const float x = pen;
+             current.glyphs.push_back(PlacedGlyph{g.glyph, pen, add, item.run, item.byte, g.font});

@@ -1,0 +1,131 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Guoi builder <builder@guoi.invalid>
+Date: Wed, 30 Dec 2026 17:07:08 +0100
+Subject: [PATCH] Window title, full screen and the size of a picture, in a
+ header of th
+
+Window title, full screen and the size of a picture, in a header of their own: Guoi names its window after the file, F11 fills the screen, and small pictures are shown in their own size
+
+diff --git a/include/bamboo/core/window_extras.hpp b/include/bamboo/core/window_extras.hpp
+new file mode 100644
+index 0000000..119e182
+--- /dev/null
++++ b/include/bamboo/core/window_extras.hpp
+@@ -0,0 +1,28 @@
++#pragma once
++
++#include <string>
++#include <string_view>
++
++namespace bamboo {
++
++class Ui;
++
++// Small extras for a desktop app. They stand beside Ui and not in it, so
++// programs that do not use them are not compiled again. With a Ui that is no
++// desktop window (Embedded, a test) they do nothing. Window thread only.
++
++/** The name in the task bar and in the overview of windows. */
++void set_window_title(Ui& ui, const std::string& title);
++
++/** The whole screen the window is on; the second call goes back to the size before. */
++void toggle_fullscreen(Ui& ui);
++[[nodiscard]] bool is_fullscreen(const Ui& ui);
++
++struct ImageSize {
++    int width = 0;
++    int height = 0;
++};
++/** In pixels, from the first bytes of the file. {0, 0} when it is no picture. Any thread. */
++[[nodiscard]] ImageSize image_size(std::string_view path);
++
++} // namespace bamboo
+diff --git a/src/core/app.cpp b/src/core/app.cpp
+index 8daaad1..d05074b 100644
+--- a/src/core/app.cpp
++++ b/src/core/app.cpp
+@@ -15,6 +15,7 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ #include <bamboo/core/app.hpp>
++#include <bamboo/core/window_extras.hpp>
+ 
+ #include <bamboo/anim/CssEffect.hpp>
+ #include <bamboo/anim/CssEvents.hpp>
+@@ -3162,6 +3163,7 @@ void advance_flip(AppState& state) {
+ int window_resize_edges(AppState& state) {
+     if (state.window_native_titlebar()) return 0;
+     if (state.window_is_maximized()) return 0;
++    if (is_fullscreen(state)) return 0;
+     const float margin = 8.0f;
+     const float w = state.width();
+     const float h = state.height();
+@@ -6593,4 +6595,68 @@ bool App::remove_desktop_integration(std::string_view app_id, std::string* error
+     return true;
+ }
+ 
++// ── window_extras.hpp ───────────────────────────────────────────────────
++
++namespace {
++
++GLFWwindow* window_of(const Ui& ui) {
++    const auto* state = dynamic_cast<const AppState*>(&ui);
++    return state ? state->m_window : nullptr;
++}
++
++// Where a full screen window goes back to. One window per program.
++struct WindowPlace { int x = 0, y = 0, width = 0, height = 0; };
++WindowPlace g_before_fullscreen;
++
++// The screen under the middle of the window. Wayland does not tell where a
++// window is; there it is the first screen.
++GLFWmonitor* monitor_under(const WindowPlace& place) {
++    int count = 0;
++    GLFWmonitor** monitors = glfwGetMonitors(&count);
++    for (int i = 0; i < count; ++i) {
++        int x = 0, y = 0;
++        glfwGetMonitorPos(monitors[i], &x, &y);
++        const GLFWvidmode* mode = glfwGetVideoMode(monitors[i]);
++        const int middle_x = place.x + place.width / 2;
++        const int middle_y = place.y + place.height / 2;
++        if (mode && middle_x >= x && middle_x < x + mode->width && middle_y >= y && middle_y < y + mode->height) return monitors[i];
++    }
++    return glfwGetPrimaryMonitor();
++}
++
++} // namespace
++
++void set_window_title(Ui& ui, const std::string& title) {
++    if (GLFWwindow* window = window_of(ui)) glfwSetWindowTitle(window, title.c_str());
++}
++
++bool is_fullscreen(const Ui& ui) {
++    GLFWwindow* window = window_of(ui);
++    return window && glfwGetWindowMonitor(window);
++}
++
++void toggle_fullscreen(Ui& ui) {
++    GLFWwindow* window = window_of(ui);
++    if (!window) return;
++    WindowPlace& before = g_before_fullscreen;
++    if (glfwGetWindowMonitor(window)) {
++        glfwSetWindowMonitor(window, nullptr, before.x, before.y, before.width, before.height, GLFW_DONT_CARE);
++        return;
++    }
++    before = {};
++    if (glfwGetPlatform() != GLFW_PLATFORM_WAYLAND) glfwGetWindowPos(window, &before.x, &before.y);
++    glfwGetWindowSize(window, &before.width, &before.height);
++    GLFWmonitor* monitor = monitor_under(before);
++    const GLFWvidmode* mode = monitor ? glfwGetVideoMode(monitor) : nullptr;
++    if (!mode) return;
++    // Without this the window hides itself as soon as another one has the keyboard.
++    glfwSetWindowAttrib(window, GLFW_AUTO_ICONIFY, GLFW_FALSE);
++    glfwSetWindowMonitor(window, monitor, 0, 0, mode->width, mode->height, mode->refreshRate);
++}
++
++ImageSize image_size(std::string_view path) {
++    const render::ImageInfo info = render::image_info(path);
++    return {info.width, info.height};
++}
++
+ } // namespace bamboo

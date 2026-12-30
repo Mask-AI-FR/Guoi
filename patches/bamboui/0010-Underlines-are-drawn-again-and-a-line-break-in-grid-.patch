@@ -1,0 +1,41 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Guoi builder <builder@guoi.invalid>
+Date: Wed, 30 Dec 2026 16:42:11 +0100
+Subject: [PATCH] Underlines are drawn again, and a line break in grid text no
+ longer sh
+
+Underlines are drawn again, and a line break in grid text no longer shows as a box: the shader took every shape above 3 for a shadow, and the glyph of a line break stayed in the next row
+
+diff --git a/shaders/rect.wgsl b/shaders/rect.wgsl
+index 0d181a1..7c9c961 100644
+--- a/shaders/rect.wgsl
++++ b/shaders/rect.wgsl
+@@ -504,8 +504,9 @@ fn fs_main(in: VSOut) -> @location(0) vec4<f32> {
+ 
+     // Kind 4 is a pure shadow instance: coverage only, no fill and no ring.
+     // Spread moves the silhouette and its radii together, so the shadow keeps
+-    // the node's shape; several instances stack far to near.
+-    if (in.shapev.x > 3.5) {
++    // the node's shape; several instances stack far to near. Kind 5 is the
++    // underline: it has no shadow, so in here it would never be seen.
++    if (in.shapev.x > 3.5 && in.shapev.x < 4.5) {
+         // Dispersion per axis: the uniform spread plus the lateral/vertical
+         // extras. Radii take the smaller growth so corners stay inside.
+         let gx = in.shadow.y + in.shadow.z;
+diff --git a/src/text/text_layout.cpp b/src/text/text_layout.cpp
+index c999cc1..a53da43 100644
+--- a/src/text/text_layout.cpp
++++ b/src/text/text_layout.cpp
+@@ -540,6 +540,12 @@ Layout layout_cells_uncached(FontId id, const TextProps& props, std::string_view
+             if (run.text[size_t(i)] == '\n') {
+                 finish_line(run_base[run_index] + uint32_t(i + 1));
+                 ++i;
++                // Fonts have a glyph for the line break too. Left here it would
++                // be drawn as a box in the first cell of the next line.
++                while (glyph_index < shaped.glyphs.size() &&
++                       int32_t(shaped.glyphs[glyph_index].cluster) < i) {
++                    ++glyph_index;
++                }
+                 continue;
+             }
+ 

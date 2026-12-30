@@ -1,0 +1,59 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Guoi builder <builder@guoi.invalid>
+Date: Wed, 30 Dec 2026 19:36:22 +0100
+Subject: [PATCH] Colours that run into each other are right in drawings that
+ measure th
+
+Colours that run into each other are right in drawings that measure them with plain numbers (x1="0" x2="1" in the box of the shape): they were read as pixels, so everything had the last colour; of the 677 file icons only Maven was hit, but most drawings made by people are written that way
+
+diff --git a/third_party/nanosvg/nanosvg.h b/third_party/nanosvg/nanosvg.h
+index 291ecbf..85737ef 100644
+--- a/third_party/nanosvg/nanosvg.h
++++ b/third_party/nanosvg/nanosvg.h
+@@ -851,6 +851,14 @@ static NSVGgradientData* nsvg__findGradientData(NSVGparser* p, const char* id)
+ 	return NULL;
+ }
+ 
++// In the space of the shape's box a plain number is a part of that box ("1" is
++// all of it), not a number of pixels.
++static float nsvg__gradientPixels(NSVGparser* p, const NSVGgradientData* data, NSVGcoordinate c, float orig, float length)
++{
++	if (data->units == NSVG_OBJECT_SPACE && c.units == NSVG_UNITS_USER) return orig + c.value * length;
++	return nsvg__convertToPixels(p, c, orig, length);
++}
++
+ static NSVGgradient* nsvg__createGradient(NSVGparser* p, const char* id, const float* localBounds, float *xform, signed char* paintType)
+ {
+ 	NSVGgradientData* data = NULL;
+@@ -901,10 +909,10 @@ static NSVGgradient* nsvg__createGradient(NSVGparser* p, const char* id, const f
+ 
+ 	if (data->type == NSVG_PAINT_LINEAR_GRADIENT) {
+ 		float x1, y1, x2, y2, dx, dy;
+-		x1 = nsvg__convertToPixels(p, data->linear.x1, ox, sw);
+-		y1 = nsvg__convertToPixels(p, data->linear.y1, oy, sh);
+-		x2 = nsvg__convertToPixels(p, data->linear.x2, ox, sw);
+-		y2 = nsvg__convertToPixels(p, data->linear.y2, oy, sh);
++		x1 = nsvg__gradientPixels(p, data, data->linear.x1, ox, sw);
++		y1 = nsvg__gradientPixels(p, data, data->linear.y1, oy, sh);
++		x2 = nsvg__gradientPixels(p, data, data->linear.x2, ox, sw);
++		y2 = nsvg__gradientPixels(p, data, data->linear.y2, oy, sh);
+ 		// Calculate transform aligned to the line
+ 		dx = x2 - x1;
+ 		dy = y2 - y1;
+@@ -913,11 +921,11 @@ static NSVGgradient* nsvg__createGradient(NSVGparser* p, const char* id, const f
+ 		grad->xform[4] = x1; grad->xform[5] = y1;
+ 	} else {
+ 		float cx, cy, fx, fy, r;
+-		cx = nsvg__convertToPixels(p, data->radial.cx, ox, sw);
+-		cy = nsvg__convertToPixels(p, data->radial.cy, oy, sh);
+-		fx = nsvg__convertToPixels(p, data->radial.fx, ox, sw);
+-		fy = nsvg__convertToPixels(p, data->radial.fy, oy, sh);
+-		r = nsvg__convertToPixels(p, data->radial.r, 0, sl);
++		cx = nsvg__gradientPixels(p, data, data->radial.cx, ox, sw);
++		cy = nsvg__gradientPixels(p, data, data->radial.cy, oy, sh);
++		fx = nsvg__gradientPixels(p, data, data->radial.fx, ox, sw);
++		fy = nsvg__gradientPixels(p, data, data->radial.fy, oy, sh);
++		r = nsvg__gradientPixels(p, data, data->radial.r, 0, sl);
+ 		// Calculate transform aligned to the circle
+ 		grad->xform[0] = r; grad->xform[1] = 0;
+ 		grad->xform[2] = 0; grad->xform[3] = r;

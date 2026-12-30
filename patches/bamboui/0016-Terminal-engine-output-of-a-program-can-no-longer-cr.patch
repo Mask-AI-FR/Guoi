@@ -1,0 +1,285 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Guoi builder <builder@guoi.invalid>
+Date: Wed, 30 Dec 2026 17:19:58 +0100
+Subject: [PATCH] Terminal engine: output of a program can no longer crash or
+ freeze the
+
+Terminal engine: output of a program can no longer crash or freeze the app. libvterm copy, found with random input under the memory checkers: rows of a long line that left the screen half (read before the buffer, lost text), a scrolling area below the last row after a new size, more than 16 numbers in one code (wrote past an array), signs without a width (caret at -1), repeat without a sign (endless), wide sign in the last column, broken UTF-8 at the end of a long piece, a saved caret below a screen that became smaller. A new size while a full-screen program runs keeps the shell's rows and caret. Scrolling the whole screen moves one number instead of all cells: 4 times faster
+
+diff --git a/third_party/libvterm/src/parser.c b/third_party/libvterm/src/parser.c
+index b43a549..64bc199 100644
+--- a/third_party/libvterm/src/parser.c
++++ b/third_party/libvterm/src/parser.c
+@@ -222,8 +222,11 @@ size_t vterm_input_write(VTerm *vt, const char *bytes, size_t len)
+       if(c >= '0' && c <= '9') {
+         if(vt->parser.v.csi.args[vt->parser.v.csi.argi] == CSI_ARG_MISSING)
+           vt->parser.v.csi.args[vt->parser.v.csi.argi] = 0;
+-        vt->parser.v.csi.args[vt->parser.v.csi.argi] *= 10;
+-        vt->parser.v.csi.args[vt->parser.v.csi.argi] += c - '0';
++        /* More than any screen has, and still an int */
++        if(vt->parser.v.csi.args[vt->parser.v.csi.argi] < 1000000) {
++          vt->parser.v.csi.args[vt->parser.v.csi.argi] *= 10;
++          vt->parser.v.csi.args[vt->parser.v.csi.argi] += c - '0';
++        }
+         break;
+       }
+       if(c == ':') {
+@@ -231,7 +234,9 @@ size_t vterm_input_write(VTerm *vt, const char *bytes, size_t len)
+         c = ';';
+       }
+       if(c == ';') {
+-        vt->parser.v.csi.argi++;
++        /* Further ones go into the last place */
++        if(vt->parser.v.csi.argi < CSI_ARGS_MAX - 1)
++          vt->parser.v.csi.argi++;
+         vt->parser.v.csi.args[vt->parser.v.csi.argi] = CSI_ARG_MISSING;
+         break;
+       }
+@@ -263,8 +268,10 @@ size_t vterm_input_write(VTerm *vt, const char *bytes, size_t len)
+       if(c >= '0' && c <= '9') {
+         if(vt->parser.v.osc.command == -1)
+           vt->parser.v.osc.command = 0;
+-        else
++        else if(vt->parser.v.osc.command < 1000000)
+           vt->parser.v.osc.command *= 10;
++        else
++          break;
+         vt->parser.v.osc.command += c - '0';
+         break;
+       }
+diff --git a/third_party/libvterm/src/screen.c b/third_party/libvterm/src/screen.c
+index 930487d..6c6480a 100644
+--- a/third_party/libvterm/src/screen.c
++++ b/third_party/libvterm/src/screen.c
+@@ -68,6 +68,10 @@ struct VTermScreen
+   /* buffer will == buffers[0] or buffers[1], depending on altscreen */
+   ScreenCell *buffer;
+ 
++  /* The row of each buffer's memory that is the first one of the screen. When
++   * the whole screen scrolls, this moves on instead of all the cells. */
++  int first_row[2];
++
+   /* buffer for a single screen row used in scrollback storage callbacks */
+   VTermScreenCell *sb_buffer;
+ 
+@@ -86,6 +90,9 @@ static inline ScreenCell *getcell(const VTermScreen *screen, int row, int col)
+     return NULL;
+   if(col < 0 || col >= screen->cols)
+     return NULL;
++  row += screen->first_row[screen->buffer == screen->buffers[BUFIDX_PRIMARY] ? BUFIDX_PRIMARY : BUFIDX_ALTSCREEN];
++  if(row >= screen->rows)
++    row -= screen->rows;
+   return screen->buffer + (screen->cols * row) + col;
+ }
+ 
+@@ -187,7 +194,8 @@ static int putglyph(VTermGlyphInfo *info, VTermPos pos, void *user)
+   if(i < VTERM_MAX_CHARS_PER_CELL)
+     cell->chars[i] = 0;
+ 
+-  for(int col = 1; col < info->width; col++)
++  /* A wide character repeated into the last column has no second half */
++  for(int col = 1; col < info->width && pos.col + col < screen->cols; col++)
+     getcell(screen, pos.row, pos.col + col)->chars[0] = (uint32_t)-1;
+ 
+   VTermRect rect = {
+@@ -243,6 +251,16 @@ static int moverect_internal(VTermRect dest, VTermRect src, void *user)
+   int cols = src.end_col - src.start_col;
+   int downward = src.start_row - dest.start_row;
+ 
++  /* The rows that leave on one side become the new ones on the other; whoever
++   * scrolls erases those next */
++  if(cols == screen->cols &&
++     (downward > 0 ? dest.start_row == 0 && src.end_row == screen->rows
++                   : downward < 0 && src.start_row == 0 && dest.end_row == screen->rows)) {
++    int *first_row = &screen->first_row[screen->buffer == screen->buffers[BUFIDX_PRIMARY] ? BUFIDX_PRIMARY : BUFIDX_ALTSCREEN];
++    *first_row = (*first_row + downward + screen->rows) % screen->rows;
++    return 1;
++  }
++
+   int init_row, test_row, inc_row;
+   if(downward < 0) {
+     init_row = dest.end_row - 1;
+@@ -516,8 +534,31 @@ static int line_popcount(ScreenCell *buffer, int row, int rows, int cols)
+   return col + 1;
+ }
+ 
++/* Brings the first row of the screen back to the start of the memory */
++static void straighten_buffer(VTermScreen *screen, int bufidx)
++{
++  int first_row = screen->first_row[bufidx];
++  if(!first_row)
++    return;
++
++  ScreenCell *turned = screen->buffers[bufidx];
++  ScreenCell *straight = vterm_allocator_malloc(screen->vt, sizeof(ScreenCell) * screen->rows * screen->cols);
++  size_t head = (size_t)first_row * screen->cols;
++  size_t tail = (size_t)(screen->rows - first_row) * screen->cols;
++  memcpy(straight, turned + head, tail * sizeof(ScreenCell));
++  memcpy(straight + tail, turned, head * sizeof(ScreenCell));
++
++  if(screen->buffer == turned)
++    screen->buffer = straight;
++  screen->buffers[bufidx] = straight;
++  screen->first_row[bufidx] = 0;
++  vterm_allocator_free(screen->vt, turned);
++}
++
+ static void resize_buffer(VTermScreen *screen, int bufidx, int new_rows, int new_cols, bool active, VTermStateFields *statefields)
+ {
++  straighten_buffer(screen, bufidx);
++
+   int old_rows = screen->rows;
+   int old_cols = screen->cols;
+ 
+@@ -546,7 +587,8 @@ static void resize_buffer(VTermScreen *screen, int bufidx, int new_rows, int new
+   while(old_row >= 0) {
+     int old_row_end = old_row;
+     /* TODO: Stop if dwl or dhl */
+-    while(screen->reflow && old_lineinfo && old_row >= 0 && old_lineinfo[old_row].continuation)
++    /* Not above the first row: it goes on from one that has left the screen */
++    while(screen->reflow && old_lineinfo && old_row > 0 && old_lineinfo[old_row].continuation)
+       old_row--;
+     int old_row_start = old_row;
+ 
+@@ -616,6 +658,8 @@ static void resize_buffer(VTermScreen *screen, int bufidx, int new_rows, int new
+         if(new_cursor.col >= new_cols)
+           new_cursor.col = new_cols-1;
+       }
++      /* All rows of this line leave the screen, not only its first one */
++      old_row = old_row_end;
+       break;
+     }
+ 
+@@ -685,10 +729,16 @@ static void resize_buffer(VTermScreen *screen, int bufidx, int new_rows, int new
+     /* Push spare lines to scrollback buffer */
+     if((screen->callbacks && screen->callbacks->sb_pushline) ||
+           (screen->callbacks_has_pushline4 && screen->callbacks && screen->callbacks->sb_pushline4))
++    {
++      /* These rows, not those of the altscreen, which may be the shown one */
++      ScreenCell *shown_buffer = screen->buffer;
++      screen->buffer = old_buffer;
+       for(int row = 0; row <= old_row; row++) {
+         const VTermLineInfo *lineinfo = old_lineinfo + row;
+         sb_pushline_from_row(screen, row, lineinfo->continuation);
+       }
++      screen->buffer = shown_buffer;
++    }
+     if(active)
+       statefields->pos.row -= (old_row + 1);
+   }
+@@ -779,7 +829,20 @@ static int resize(int new_rows, int new_cols, VTermStateFields *fields, void *us
+     screen->sb_buffer = vterm_allocator_malloc(screen->vt, sizeof(VTermScreenCell) * new_cols);
+   }
+ 
+-  resize_buffer(screen, 0, new_rows, new_cols, !altscreen_active, fields);
++  if(altscreen_active) {
++    /* The cursor that comes back with the primary screen stays at its text */
++    VTermStateFields primary = *fields;
++    primary.pos = screen->state->saved.pos;
++    if(primary.pos.row >= old_rows)
++      primary.pos.row = old_rows - 1;
++    if(primary.pos.col >= old_cols)
++      primary.pos.col = old_cols - 1;
++    resize_buffer(screen, 0, new_rows, new_cols, true, &primary);
++    fields->lineinfos[0] = primary.lineinfos[0];
++    screen->state->saved.pos = primary.pos;
++  }
++  else
++    resize_buffer(screen, 0, new_rows, new_cols, true, fields);
+   if(screen->buffers[BUFIDX_ALTSCREEN])
+     resize_buffer(screen, 1, new_rows, new_cols, altscreen_active, fields);
+   else if(new_rows != old_rows) {
+diff --git a/third_party/libvterm/src/state.c b/third_party/libvterm/src/state.c
+index a411852..ab6aaf9 100644
+--- a/third_party/libvterm/src/state.c
++++ b/third_party/libvterm/src/state.c
+@@ -115,6 +115,11 @@ static void scroll(VTermState *state, VTermRect rect, int downward, int rightwar
+   if(!downward && !rightward)
+     return;
+ 
++  /* Nothing to move. A line of double width ends before the last column, so
++   * the cursor can stand behind its end */
++  if(rect.start_row >= rect.end_row || rect.start_col >= rect.end_col)
++    return;
++
+   int rows = rect.end_row - rect.start_row;
+   if(downward > rows)
+     downward = rows;
+@@ -316,7 +321,8 @@ static int on_text(const char bytes[], size_t len, void *user)
+                              &state->encoding[state->gr_set];
+ 
+   (*encoding->enc->decode)(encoding->enc, encoding->data,
+-      codepoints, &npoints, state->gsingle_set ? 1 : maxpoints,
++      /* One less: a broken UTF-8 sequence gives two at once */
++      codepoints, &npoints, state->gsingle_set ? 1 : maxpoints - 1,
+       bytes, &eaten, len);
+ 
+   /* There's a chance an encoding (e.g. UTF-8) hasn't found enough bytes yet
+@@ -348,11 +354,13 @@ static int on_text(const char bytes[], size_t len, void *user)
+       while(state->combine_chars[saved_i])
+         saved_i++;
+ 
+-      /* Add extra ones */
++      /* Add extra ones. A cell shows no more than the first few of them */
+       while(i < npoints && vterm_unicode_is_combining(codepoints[i])) {
+         if(saved_i >= state->combine_chars_size)
+           grow_combine_buffer(state);
+-        state->combine_chars[saved_i++] = codepoints[i++];
++        if(saved_i < VTERM_MAX_CHARS_PER_CELL)
++          state->combine_chars[saved_i++] = codepoints[i];
++        i++;
+       }
+       if(saved_i >= state->combine_chars_size)
+         grow_combine_buffer(state);
+@@ -395,7 +403,9 @@ static int on_text(const char bytes[], size_t len, void *user)
+         abort();
+       }
+ #endif
+-      width += this_width;
++      /* -1 for control characters: the cursor must not go backwards */
++      if(this_width > 0)
++        width += this_width;
+     }
+ 
+     /* VS16 (U+FE0F) pide presentación EMOJI: la celda pasa a DOS columnas, como
+@@ -614,6 +624,11 @@ static void savecursor(VTermState *state, int save)
+     VTermPos oldpos = state->pos;
+ 
+     state->pos = state->saved.pos;
++    /* The screen may have become smaller since */
++    if(state->pos.row >= state->rows)
++      state->pos.row = state->rows - 1;
++    if(state->pos.col >= state->cols)
++      state->pos.col = state->cols - 1;
+ 
+     settermprop_bool(state, VTERM_PROP_CURSORVISIBLE, state->saved.mode.cursor_visible);
+     settermprop_bool(state, VTERM_PROP_CURSORBLINK,   state->saved.mode.cursor_blink);
+@@ -1271,7 +1286,8 @@ static int on_csi(const char *leader, const long args[], int argcount, const cha
+     count = CSI_ARG_COUNT(args[0]);
+     col = state->pos.col + count;
+     UBOUND(col, row_width);
+-    while (state->pos.col < col) {
++    /* No width: there was no character yet that could be repeated */
++    while (state->combine_width > 0 && state->pos.col < col) {
+       putglyph(state, state->combine_chars, state->combine_width, state->pos);
+       state->pos.col += state->combine_width;
+     }
+@@ -2021,6 +2037,18 @@ static int on_resize(int rows, int cols, void *user)
+   if(state->scrollregion_right > -1)
+     UBOUND(state->scrollregion_right, state->cols);
+ 
++  /* A region that begins below the last row, or right of the last column, would
++   * be moved outside of the screen's memory */
++  if(SCROLLREGION_BOTTOM(state) <= state->scrollregion_top) {
++    state->scrollregion_top    = 0;
++    state->scrollregion_bottom = -1;
++  }
++  if(state->scrollregion_left >= state->cols ||
++     (state->scrollregion_right > -1 && state->scrollregion_right <= state->scrollregion_left)) {
++    state->scrollregion_left  = 0;
++    state->scrollregion_right = -1;
++  }
++
+   VTermStateFields fields = {
+     .pos       = state->pos,
+     .lineinfos = { [0] = state->lineinfos[0], [1] = state->lineinfos[1] },

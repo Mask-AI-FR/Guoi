@@ -1,0 +1,119 @@
+# Every push builds the whole app, runs every test and leaves the finished app
+# as a download: at the bottom of the run's page, for three days.
+name: Build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  # release.yml builds a version with these same steps.
+  workflow_call:
+
+# No rights by default: each job asks for its own.
+permissions: {}
+
+jobs:
+  app:
+    name: App and tests
+    # The oldest system bamboui is made for: what is built here also starts on newer ones.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    env:
+      CC: gcc-14
+      CXX: g++-14
+      CCACHE_DIR: /home/runner/compiled
+      CCACHE_MAXSIZE: 500M
+    steps:
+      # Actions are pinned to a full commit: a moving name would let somebody
+      # else change what runs here.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # From Ubuntu itself: the window system, letters, Unicode, input methods,
+      # searching, and ccache, which remembers compiled files between two runs.
+      - name: Install what the build needs
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends \
+            pkg-config ccache \
+            libx11-dev libxext-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev \
+            libfreetype-dev libicu-dev libglib2.0-dev libpcre2-dev
+
+      # Downloads, bamboui and the language parsers. Each piece carries the
+      # fingerprint of what it was made from, so an older cache is a safe start.
+      # Fails open: without it everything is built again, with the same result.
+      - name: Take the parts built before
+        id: parts
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/parts
+          key: parts-ubuntu-24.04-gcc-14-${{ hashFiles('cmake/**', 'patches/**') }}
+          restore-keys: parts-ubuntu-24.04-gcc-14-
+
+      - name: Take the files compiled before
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/compiled
+          key: compiled-ubuntu-24.04-gcc-14-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: compiled-ubuntu-24.04-gcc-14-
+
+      - name: Configure, with bamboui
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+            -DGUOI_DOWNLOADS="$HOME/parts/downloads" \
+            -DGUOI_BAMBOUI_DIR="$HOME/parts/bamboui" \
+            -DGUOI_PARSERS_DIR="$HOME/parts/parsers"
+
+      - name: Language parsers
+        run: cmake --build build --target guoi_parsers
+
+      - name: Keep the parts
+        if: steps.parts.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/parts
+          key: ${{ steps.parts.outputs.cache-primary-key }}
+
+      # Goes on after a mistake, so that one run shows all of them.
+      - name: Build
+        run: cmake --build build -- -k 0
+
+      # Also after a failed build: the next try is then as quick as it can be.
+      - name: Keep the compiled files
+        if: always()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/compiled
+          key: compiled-ubuntu-24.04-gcc-14-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Tests
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Pack the finished app
+        run: |
+          version=$(sed -n 's/^project(guoi VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          folder="guoi-$version-linux-x64"
+          cmake --install build --strip --prefix "$PWD/$folder"
+          tar -czf "$folder.tar.gz" "$folder"
+          {
+            echo "### Guoi $version"
+            echo "Finished app: $(du -h "$folder.tar.gz" | cut -f1), unpacked $(du -sh "$folder" | cut -f1)"
+            echo '```'
+            grep -aE '^Test command|test cases:' build/Testing/Temporary/LastTest.log | sed -E 's|^Test command.*guoi_(.*)_tests.*|\1|; s/\[doctest\] //'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # The archive keeps which files are programs; a plain zip would lose that.
+      - name: Leave it as a download
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: guoi-linux-x64
+          path: guoi-*-linux-x64.tar.gz
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0

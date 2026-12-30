@@ -1,0 +1,1041 @@
+=====python orders.py
+from dataclasses import dataclass
+
+
+@dataclass
+class Item:
+    name: str
+    price: int  # in cents
+
+    def cost(self, count: int = 1) -> int:
+        """Price of this line."""
+        return self.price * count
+
+
+def receipt(order: list[Item]) -> str:
+    return "\n".join(f"{item.name} {item.cost()}" for item in order)
+=====javascript cart.js
+import { save } from "./store.js";
+
+/** Adds one item to the cart. */
+export function add(cart, item) {
+  if (!item) return null;
+  const total = cart.items.reduce((sum, next) => sum + next.price, 0);
+  console.log(`Total: ${total} €`);
+  return save({ ...cart, items: [...cart.items, item] });
+}
+
+class Shop extends Store {
+  open = () => this.load(/^bread-\d+$/i);
+}
+=====javascriptreact Cart.jsx
+export function Cart({ items, onBuy }) {
+  const empty = items.length === 0;
+  return (
+    <section className="cart">
+      {empty && <p>Nothing here yet</p>}
+      {items.map((item) => <Row key={item.id} {...item} />)}
+      <button disabled={empty} onClick={() => onBuy(items, 1)}>Buy</button>
+    </section>
+  );
+}
+=====typescript orders.ts
+import type { Item } from "./items";
+
+export interface Order {
+  readonly id: number;
+  items: Item[];
+  note?: string;
+}
+
+// The biggest order first.
+export async function sorted<T extends Order>(orders: T[]): Promise<T[]> {
+  const list = await Promise.all(orders);
+  return list.sort((a, b) => b.items.length - a.items.length) as T[];
+}
+
+enum State { Open = "open", Paid = "paid" }
+=====typescriptreact App.tsx
+type Props = { items: Item[] };
+
+export default function App({ items }: Props) {
+  const [open, setOpen] = useState<boolean>(false);
+  return (
+    <main className="shop">
+      {/* The list of today */}
+      <h1>Bakery {items.length}</h1>
+      <button onClick={() => setOpen(!open)}>Show</button>
+    </main>
+  );
+}
+=====go orders.go
+package shop
+
+import "fmt"
+
+const Limit = 20
+
+// Order is what somebody buys.
+type Order struct {
+	ID    int    `json:"id"`
+	Items []Item `json:"items"`
+}
+
+func (o *Order) Total() (sum int, err error) {
+	for _, item := range o.Items {
+		sum += item.Price
+	}
+	if sum == 0 {
+		return 0, fmt.Errorf("order %d is empty", o.ID)
+	}
+	return sum, nil
+}
+=====rust orders.rs
+use std::collections::HashMap;
+
+/// One line of an order.
+#[derive(Debug, Clone)]
+pub struct Item<'a> {
+    name: &'a str,
+    price: u32,
+}
+
+impl<'a> Item<'a> {
+    pub const LIMIT: usize = 20;
+
+    pub fn cost(&self, count: u32) -> Option<u32> {
+        let total = self.price.checked_mul(count)?;
+        println!("{}: {total}", self.name);
+        Some(total)
+    }
+}
+=====c orders.c
+#include <stdio.h>
+#define LIMIT 20
+
+/* One line of an order. */
+typedef struct {
+    const char *name;
+    unsigned int price;
+} Item;
+
+static int total(const Item *items, size_t count) {
+    int sum = 0;
+    for (size_t i = 0; i < count && i < LIMIT; ++i) {
+        sum += items[i].price;
+    }
+    printf("Total: %d\n", sum);
+    return sum;
+}
+=====cpp orders.hpp
+#pragma once
+#include <vector>
+
+namespace shop {
+
+// One line of an order.
+class Item final {
+public:
+    explicit Item(std::string name) : m_name(std::move(name)) {}
+    [[nodiscard]] double cost(int count) const { return m_price * count; }
+
+private:
+    std::string m_name = "bread";
+    double m_price = 1.5;
+};
+
+template <class T>
+auto first(const std::vector<T>& items) -> const T* {
+    return items.empty() ? nullptr : &items.front();
+}
+
+} // namespace shop
+=====java Order.java
+package shop;
+
+import java.util.List;
+
+/** What somebody buys. */
+public class Order implements Comparable<Order> {
+    private static final int LIMIT = 20;
+    private final List<Item> items;
+
+    @Override
+    public int compareTo(Order other) {
+        return Integer.compare(total(), other.total());
+    }
+
+    int total() {
+        // In cents.
+        return items.stream().mapToInt(item -> item.price * 2).sum();
+    }
+}
+=====kotlin Order.kt
+package shop
+
+import kotlin.math.max
+
+/** One line of an order. */
+data class Item(val name: String, val price: Int = 0)
+
+class Order(private val items: List<Item>) {
+    @Deprecated("Use total()")
+    fun first(): Item? = items.firstOrNull()
+
+    fun total(): Int {
+        var sum = 0
+        for (item in items) sum += max(item.price, 1)
+        println("Total: $sum of ${items.size}")
+        return sum // in cents
+    }
+}
+=====swift Order.swift
+import Foundation
+
+/// One line of an order.
+struct Item: Codable {
+    let name: String
+    var price: Int = 0
+}
+
+final class Order {
+    private var items: [Item] = []
+
+    func add(_ item: Item, count: Int = 1) throws -> Int {
+        guard count > 0 else { throw OrderError.empty }
+        items.append(item)
+        print("Added \(item.name)")
+        return items.reduce(0) { $0 + $1.price }
+    }
+}
+=====csharp Order.cs
+using System.Linq;
+
+namespace Shop;
+
+/// <summary>What somebody buys.</summary>
+public record Item(string Name, int Price);
+
+public class Order
+{
+    private readonly List<Item> _items = new();
+
+    [Obsolete("Use Total")]
+    public int Count => _items.Count;
+
+    public async Task<int> Total(int factor = 1)
+    {
+        var sum = _items.Sum(item => item.Price * factor);
+        Console.WriteLine($"Total: {sum}");
+        return await Task.FromResult(sum); // in cents
+    }
+}
+=====php order.php
+<?php
+
+namespace Shop;
+
+use Shop\Item;
+
+/** What somebody buys. */
+final class Order
+{
+    private const LIMIT = 20;
+
+    public function __construct(private array $items = []) {}
+
+    public function total(int $factor = 1): int
+    {
+        // In cents.
+        $sum = array_sum(array_map(fn(Item $item) => $item->price, $this->items));
+        return $sum * $factor;
+    }
+}
+?>
+<ul class="orders">
+  <li><?= htmlspecialchars("Bread") ?></li>
+</ul>
+=====ruby order.rb
+require "json"
+
+# What somebody buys.
+class Order
+  LIMIT = 20
+  attr_reader :items
+
+  def initialize(items = [])
+    @items = items
+  end
+
+  def total
+    sum = items.sum { |item| item.price * 2 }
+    puts "Total: #{sum}" if sum > LIMIT
+    sum
+  end
+end
+=====dart order.dart
+import 'dart:math';
+
+/// One line of an order.
+class Item {
+  final String name;
+  final int price;
+  const Item(this.name, {this.price = 0});
+}
+
+@immutable
+class Order extends Shop {
+  int total(List<Item> items) {
+    // In cents.
+    final sum = items.fold<int>(0, (all, item) => all + item.price);
+    print('Total: $sum');
+    return max(sum, 0);
+  }
+}
+=====lua order.lua
+local json = require("json")
+
+-- What somebody buys.
+local Order = { limit = 20 }
+
+function Order.total(items)
+  local sum = 0
+  for _, item in ipairs(items) do
+    sum = sum + item.price
+  end
+  if sum > Order.limit then print("Total: " .. sum) end
+  return sum
+end
+
+return Order
+=====luau order.luau
+--!strict
+export type Item = { name: string, price: number }
+
+-- What somebody buys.
+local function total(items: { Item }): number
+	local sum = 0
+	for _, item in items do
+		sum += item.price
+	end
+	print(`Total: {sum}`, "cents")
+	return sum
+end
+
+return total
+=====perl order.pl
+package Shop::Order;
+use strict;
+use warnings;
+
+# What somebody buys.
+my $limit = 20;
+
+sub total {
+    my ($self, @items) = @_;
+    my $sum = 0;
+    foreach my $item (@items) {
+        $sum += $item->{price};
+    }
+    print "Total: $sum\n" if $sum > $limit;
+    return $sum;
+}
+
+1;
+=====r order.R
+library(dplyr)
+
+# What somebody buys.
+total <- function(items, factor = 1) {
+  if (nrow(items) == 0) {
+    return(NULL)
+  }
+  sum <- sum(items$price) * factor
+  cat("Total:", sum, "\n")
+  sum
+}
+
+items <- data.frame(name = c("bread", "cake"), price = c(3.5, 12), fresh = TRUE)
+=====julia order.jl
+module Shop
+
+using Statistics
+
+"One line of an order."
+struct Item
+    name::String
+    price::Float64
+end
+
+# In euros.
+function total(items::Vector{Item}; factor=1)
+    isempty(items) && return 0
+    amount = sum(item.price for item in items) * factor
+    println("Total: $amount")
+    return amount
+end
+
+end
+=====scala Order.scala
+package shop
+
+import scala.math.max
+
+/** One line of an order. */
+case class Item(name: String, price: Int = 0)
+
+object Order {
+  val Limit = 20
+
+  def total(items: List[Item]): Int = {
+    // In cents.
+    val sum = items.map(_.price).sum
+    println(s"Total: $sum")
+    if (sum > Limit) max(sum, 1) else 0
+  }
+}
+=====groovy build.gradle
+plugins {
+    id 'java'
+}
+
+// What the shop needs.
+def limit = 20
+
+class Order {
+    List items = []
+
+    int total(int factor = 1) {
+        println "Total: ${items.size()}"
+        return items.sum { it.price * factor }
+    }
+}
+=====zig order.zig
+const std = @import("std");
+
+/// One line of an order.
+const Item = struct {
+    name: []const u8,
+    price: u32 = 0,
+};
+
+pub fn total(items: []const Item) !u32 {
+    var sum: u32 = 0;
+    for (items) |item| {
+        sum += item.price;
+    }
+    if (sum == 0) return error.Empty;
+    std.debug.print("Total: {d}\n", .{sum});
+    return sum; // in cents
+}
+=====odin order.odin
+package shop
+
+import "core:fmt"
+
+// One line of an order.
+Item :: struct {
+	name:  string,
+	price: int,
+}
+
+total :: proc(items: []Item, factor := 1) -> int {
+	sum := 0
+	for item in items {
+		sum += item.price * factor
+	}
+	fmt.println("Total:", sum)
+	return sum
+}
+=====nim order.nim
+import std/strformat
+
+type Item* = object
+  name: string
+  price: int
+
+# What somebody buys.
+proc total*(items: seq[Item], factor = 1): int =
+  for item in items:
+    result += item.price * factor
+  if result > 20:
+    echo &"Total: {result}"
+=====crystal order.cr
+require "json"
+
+# What somebody buys.
+class Order
+  LIMIT = 20
+  getter items : Array(Item)
+
+  def initialize(@items = [] of Item)
+  end
+
+  def total(factor : Int32 = 1) : Int32
+    sum = items.sum { |item| item.price * factor }
+    puts "Total: #{sum}" if sum > LIMIT
+    sum
+  end
+end
+=====objective-c Order.m
+#import <Foundation/Foundation.h>
+
+// One line of an order.
+@interface Item : NSObject
+@property (nonatomic, copy) NSString *name;
+@property (nonatomic) NSInteger price;
+@end
+
+@implementation Order
+
+- (NSInteger)totalWithFactor:(NSInteger)factor {
+    NSInteger sum = 0;
+    for (Item *item in self.items) {
+        sum += item.price * factor;
+    }
+    NSLog(@"Total: %ld", (long)sum);
+    return sum;
+}
+
+@end
+=====objective-cpp Order.mm
+#import <Foundation/Foundation.h>
+
+// Counts what is in the shop.
+static int count(NSArray *items) {
+    int sum = 0;
+    for (id item in items) {
+        sum += 1;
+    }
+    NSLog(@"Items: %d", sum);
+    return sum;
+}
+=====cuda order.cu
+#include <cstdio>
+
+// Adds up two lists of prices.
+__global__ void add(const float* a, const float* b, float* sum, int count) {
+    int i = threadIdx.x;
+    if (i < count) {
+        sum[i] = a[i] + b[i] * 2.0f;
+    }
+}
+
+int main() {
+    printf("Items: %d\n", 20);
+    return 0;
+}
+=====metal oven.metal
+#include <metal_stdlib>
+using namespace metal;
+
+// How hot one point of the oven looks.
+fragment float4 glow(float2 at [[stage_in]], constant float& heat [[buffer(0)]]) {
+    float distance = length(at);
+    if (distance > 1.0) return float4(0);
+    return float4(heat, 0.4 * heat, 0, 1 - distance);
+}
+=====opencl scale.cl
+// Makes every number bigger.
+__kernel void scale(__global const float *in, __global float *out, const float by) {
+    size_t i = get_global_id(0);
+    if (in[i] > 0.0f) {
+        out[i] = in[i] * by;
+    }
+}
+=====arduino oven.ino
+#include <Servo.h>
+
+const int kLamp = 13;
+
+void setup() {
+  pinMode(kLamp, OUTPUT);
+  Serial.begin(9600);
+}
+
+// Blinks while the oven is hot.
+void loop() {
+  digitalWrite(kLamp, HIGH);
+  delay(500);
+  Serial.println("hot");
+}
+=====glsl oven.frag
+#version 450
+
+// The colour of the oven.
+layout(location = 0) in vec2 place;
+layout(location = 0) out vec4 colour;
+
+uniform float heat;
+
+vec3 glow(float amount) {
+    return mix(vec3(0.1, 0.0, 0.0), vec3(1.0, 0.6, 0.2), amount);
+}
+
+void main() {
+    if (heat < 0.5) discard;
+    colour = vec4(glow(heat * place.x), 1.0);
+}
+=====hlsl oven.hlsl
+// The colour of the oven.
+cbuffer Settings
+{
+    float heat;
+};
+
+struct Place
+{
+    float4 position : SV_POSITION;
+    float2 uv : TEXCOORD0;
+};
+
+float4 main(Place input) : SV_TARGET
+{
+    float3 glow = lerp(float3(0.1, 0, 0), float3(1, 0.6, 0.2), heat);
+    return float4(glow * input.uv.x, 1.0);
+}
+=====wgsl oven.wgsl
+// The colour of the oven.
+struct Place {
+    @builtin(position) position: vec4<f32>,
+    @location(0) uv: vec2<f32>,
+};
+
+@group(0) @binding(0) var<uniform> heat: f32;
+
+@fragment
+fn main(place: Place) -> @location(0) vec4<f32> {
+    let glow = mix(vec3<f32>(0.1, 0.0, 0.0), vec3<f32>(1.0, 0.6, 0.2), heat);
+    return vec4<f32>(glow * place.uv.x, 1.0);
+}
+=====gdscript oven.gd
+extends Node2D
+class_name Oven
+
+signal ready_to_bake(heat)
+
+const LIMIT = 220
+@export var heat: float = 20.0
+
+# Warms up a bit with every frame.
+func _process(delta: float) -> void:
+	heat += delta * 2.0
+	if heat > LIMIT and is_visible():
+		emit_signal("ready_to_bake", heat)
+	else:
+		print("Warming up")
+=====verilog counter.v
+// Counts the orders.
+module counter #(parameter WIDTH = 8) (
+    input wire clk,
+    input wire reset,
+    output reg [WIDTH-1:0] count
+);
+    always @(posedge clk) begin
+        if (reset)
+            count <= 8'd0;
+        else
+            count <= count + 1;
+    end
+endmodule
+=====systemverilog counter.sv
+// Counts the orders.
+module counter (input logic clk, output logic [7:0] count);
+    localparam int LIMIT = 20;
+
+    always_ff @(posedge clk) begin
+        if (count == LIMIT)
+            count <= 0;
+        else
+            count <= count + 1;
+    end
+endmodule
+=====asm total.asm
+section .data
+message:
+    db "Total", 10
+
+section .text
+global _start
+
+; Prints the word.
+_start:
+    mov rax, 1
+    mov rdi, 1
+    mov rsi, message
+    mov rdx, 6
+    syscall
+    ret
+=====fortran total.f90
+! Adds up the prices.
+module shop
+  implicit none
+  integer, parameter :: limit = 20
+contains
+  function total(prices, count) result(amount)
+    integer, intent(in) :: count
+    real, intent(in) :: prices(count)
+    real :: amount
+    amount = sum(prices) * 1.5
+    if (amount > limit) then
+      print *, "Total: ", amount
+    end if
+  end function total
+end module shop
+=====pascal Orders.pas
+unit Orders;
+
+interface
+
+type
+  { One line of an order. }
+  TItem = record
+    Name: string;
+    Price: Integer;
+  end;
+
+function Total(const Items: array of TItem): Integer;
+
+implementation
+
+function Total(const Items: array of TItem): Integer;
+var
+  I: Integer;
+begin
+  Result := 0;
+  for I := 0 to High(Items) do
+    Result := Result + Items[I].Price;
+  if Result > 20 then
+    WriteLn('Total: ', Result);
+end;
+
+end.
+=====haskell Order.hs
+module Shop.Order (total) where
+
+import Data.List (sortOn)
+
+-- | One line of an order.
+data Item = Item
+  { name :: String
+  , price :: Int
+  } deriving (Show, Eq)
+
+-- In cents.
+total :: [Item] -> Int
+total [] = 0
+total items = sum (map price items) * 2
+
+main :: IO ()
+main = do
+  putStrLn "Total"
+  print (total [Item "bread" 350])
+=====ocaml order.ml
+open Printf
+
+(* One line of an order. *)
+type item = { name : string; price : int }
+
+let limit = 20
+
+let rec total items =
+  match items with
+  | [] -> 0
+  | item :: rest -> item.price + total rest
+
+let () =
+  let sum = total [ { name = "bread"; price = 350 } ] in
+  if sum > limit then printf "Total: %d\n" sum
+=====ocaml.interface order.mli
+(* One line of an order. *)
+type item = { name : string; price : int }
+
+exception Empty of string
+
+val limit : int
+val total : item list -> int
+=====fsharp Order.fs
+module Shop.Order
+
+open System
+
+/// One line of an order.
+type Item = { Name: string; Price: int }
+
+let limit = 20
+
+// In cents.
+let total (items: Item list) =
+    let sum = items |> List.sumBy (fun item -> item.Price * 2)
+    if sum > limit then printfn "Total: %d" sum
+    sum
+=====elixir order.ex
+defmodule Shop.Order do
+  @moduledoc "What somebody buys."
+  alias Shop.Item
+
+  @limit 20
+
+  # In cents.
+  def total(items, factor \\ 1) when is_list(items) do
+    sum = Enum.reduce(items, 0, fn item, all -> all + item.price * factor end)
+
+    if sum > @limit do
+      IO.puts("Total: #{sum}")
+    end
+
+    {:ok, sum}
+  end
+
+  defp empty?(items), do: items == []
+end
+=====erlang order.erl
+-module(order).
+-export([total/1]).
+
+-define(LIMIT, 20).
+-record(item, {name, price = 0}).
+
+%% In cents.
+total([]) -> 0;
+total([#item{price = Price} | Rest]) ->
+    Sum = Price + total(Rest),
+    case Sum > ?LIMIT of
+        true -> io:format("Total: ~p~n", [Sum]);
+        false -> ok
+    end,
+    Sum.
+=====gleam order.gleam
+import gleam/io
+import gleam/list
+
+/// One line of an order.
+pub type Item {
+  Item(name: String, price: Int)
+}
+
+const limit = 20
+
+// In cents.
+pub fn total(items: List(Item)) -> Int {
+  let sum = list.fold(items, 0, fn(all, item) { all + item.price })
+  case sum > limit {
+    True -> io.println("Total")
+    False -> Nil
+  }
+  sum
+}
+=====elm Order.elm
+module Order exposing (total, view)
+
+import Html exposing (Html, text)
+
+
+{-| One line of an order.
+-}
+type alias Item =
+    { name : String, price : Int }
+
+
+type Message
+    = Add Item
+    | Clear
+
+
+-- In cents.
+total : List Item -> Int
+total items =
+    if List.isEmpty items then
+        0
+
+    else
+        List.sum (List.map .price items) * 2
+
+
+view : Html msg
+view =
+    text "Total"
+=====clojure order.clj
+(ns shop.order
+  (:require [clojure.string :as str]))
+
+;; What somebody buys.
+(def limit 20)
+
+(defn total
+  "Adds up the prices, in cents."
+  [items factor]
+  (let [sum (reduce + (map :price items))]
+    (if (> sum limit)
+      (println "Total:" (* sum factor))
+      nil)
+    sum))
+=====lisp order.lisp
+(in-package :shop)
+
+;; What somebody buys.
+(defparameter *limit* 20)
+
+(defun total (items &optional (factor 1))
+  "Adds up the prices, in cents."
+  (let ((sum (reduce #'+ items :key #'item-price)))
+    (when (> sum *limit*)
+      (format t "Total: ~a~%" sum))
+    (* sum factor)))
+=====scheme order.scm
+; What somebody buys.
+(use-modules (srfi srfi-1))
+
+(define-record-type item
+  (make-item name price)
+  item?
+  (name item-name)
+  (price item-price))
+
+(define limit 20)
+
+(define (total items)
+  "Adds up the prices."
+  (let ((sum (fold + 0 (map item-price items))))
+    (if (> sum limit)
+        (* sum 0.9)
+        sum)))
+
+(display (total (list (make-item "bread" 3) (make-item "cake" 12))))
+=====racket order.rkt
+#lang racket
+; What somebody buys.
+(struct item (name price))
+
+(define (total items)
+  (for/sum ([one items])
+    (* (item-price one) 2)))
+
+(displayln (total (list (item "bread" 3))))
+=====nix shop.nix
+{ pkgs ? import <nixpkgs> { }, lib, ... }:
+
+# What the shop needs.
+let
+  limit = 20;
+  total = items: lib.foldl (all: item: all + item.price) 0 items;
+in
+pkgs.mkShell {
+  name = "bakery-${toString limit}";
+  buildInputs = [ pkgs.python3 pkgs.nodejs ];
+  shellHook = ''
+    echo "Welcome to ${pkgs.hello.name}"
+  '';
+}
+=====matlab total.m
+% Adds up the prices.
+function amount = total(items, factor)
+    amount = 0;
+    for i = 1:length(items)
+        amount = amount + items(i) * factor;
+    end
+    if amount > 20
+        disp('Total');
+        fprintf("Total: %d\n", amount);
+    end
+end
+=====solidity Shop.sol
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+
+/// What somebody buys.
+contract Shop {
+    struct Item { string name; uint256 price; }
+    uint256 public constant LIMIT = 20;
+    mapping(address => Item[]) private items;
+    event Bought(address indexed who, uint256 total);
+
+    function buy(Item memory item) external payable returns (uint256) {
+        require(msg.value >= item.price, "Too little");
+        items[msg.sender].push(item);
+        emit Bought(msg.sender, item.price);
+        return item.price;
+    }
+}
+=====starlark BUILD.bazel
+load("@rules_python//python:defs.bzl", "py_library")
+
+# What the shop needs.
+def shop_library(name, deps = []):
+    py_library(
+        name = name,
+        srcs = glob(["*.py"]),
+        deps = deps + [":items"],
+        size = 20,
+    )
+=====powershell order.ps1
+# What somebody buys.
+param([string]$Name = "bread", [int]$Count = 1)
+
+function Get-Total {
+    param($Items, [int]$Factor = 1)
+    $sum = 0
+    foreach ($item in $Items) {
+        $sum += $item.Price * $Factor
+    }
+    if ($sum -gt 20) { Write-Host "Total: $sum" }
+    return $sum
+}
+
+Get-ChildItem -Path . | Where-Object { $_.Length -gt 1kb }
+=====vim shop.vim
+" What somebody buys.
+let g:limit = 20
+
+function! s:Total(items) abort
+  let l:sum = 0
+  for item in a:items
+    let l:sum += item.price
+  endfor
+  if l:sum > g:limit
+    echo 'Total: ' . l:sum
+  endif
+  return l:sum
+endfunction
+
+nnoremap <leader>t :call <SID>Total([])<CR>
+set number
+=====shellscript deploy.sh
+#!/usr/bin/env bash
+# Puts the shop online.
+set -euo pipefail
+
+readonly LIMIT=20
+name=${1:-bakery}
+
+deploy() {
+  local target=$1
+  if [[ -f "$target/run.sh" ]]; then
+    echo "Sending $name to ${target}"
+    rsync -a --delete ./shop "$target" || exit 1
+  fi
+}
+
+for host in one two; do deploy "/srv/$host"; done
+=====zsh orders.zsh
+#!/usr/bin/env zsh
+# Greets the shop and lists its newest orders.
+autoload -Uz compinit && compinit
+setopt extended_glob share_history
+
+typeset -A prices=(bread 340 cake 1200)
+export EDITOR=${EDITOR:-vim}
+alias ll='ls -l'
+
+newest() {
+  local folder=${1:-./orders}
+  local -a files=($folder/*.txt(N.om[1,3]))
+  (( $#files )) || return 1
+  for file in $files; do
+    print -P "%F{green}${file:t:r}%f costs ${prices[bread]}"
+  done
+}
+
+[[ $OSTYPE == linux* ]] && bindkey '^R' history-incremental-search-backward
+PROMPT="%n in ${(U)HOST} > "
+newest "$@"

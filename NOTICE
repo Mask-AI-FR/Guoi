@@ -1,0 +1,42 @@
+Guoi
+Copyright 2026, under the MIT licence (see LICENSE)
+
+Guoi is made with the work of others. Their full licence texts are installed in
+share/guoi/licences.
+
+In the program
+
+  bamboui              the window and everything drawn in it    Apache-2.0
+                       https://github.com/Scrakk-Team/bamboui, commit ed4e365,
+                       changed for Guoi: see patches/bamboui
+  Dawn                 the graphics card (WebGPU)                BSD-3-Clause
+                       with Abseil and SPIRV-Tools inside        Apache-2.0
+  GLFW 3.4             window, keyboard, mouse                   Zlib
+  FreeType 2.13.2      letters. Portions of this software are copyright
+                       (c) 2023 The FreeType Project (www.freetype.org).
+                       All rights reserved.                      FTL
+  HarfBuzz 8.5.0       placing letters                           MIT (old style)
+  ICU                  Unicode                                   Unicode-3.0
+  libvterm             the terminal                              MIT
+  NanoSVG              drawings                                  Zlib
+  stb                  pictures                                  MIT or public domain
+  PCRE2                searching with patterns                   BSD-3-Clause
+  tree-sitter 0.25.10  reading code                              MIT
+
+Pictures and fonts
+
+  Material Icon Theme 5.41.0   an icon for every file type       MIT
+  ProIcons                     the icons on buttons              MIT
+  Inter                        the font for words                OFL-1.1
+  Obel Mono                    the font for code                 OFL-1.1
+
+Language parsers
+
+  One small tree-sitter library for each language, made by many people and
+  downloaded while Guoi is built. Their addresses and exact versions are in
+  cmake/ParserVersions.cmake. The full text of each licence is installed as
+  share/guoi/licences/tree-sitter-<name>.txt.
+
+  clojure                                                        CC0-1.0
+  elixir, erlang, gleam, hcl, ini, just, query, terraform        Apache-2.0
+  all others                                                     MIT

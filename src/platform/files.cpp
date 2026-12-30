@@ -1,0 +1,282 @@
+#include "platform/files.hpp"
+
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+#include <array>
+#include <atomic>
+#include <cctype>
+#include <cerrno>
+#include <cstdlib>
+#include <cstring>
+#include <ctime>
+#include <system_error>
+
+namespace guoi::platform {
+
+namespace {
+
+std::string reason_of(int code) { return std::system_category().message(code); }
+
+class FileHandle {
+public:
+    explicit FileHandle(int handle) : m_handle(handle) {}
+    ~FileHandle() {
+        if (m_handle >= 0) ::close(m_handle);
+    }
+    FileHandle(const FileHandle&) = delete;
+    FileHandle& operator=(const FileHandle&) = delete;
+    [[nodiscard]] int get() const { return m_handle; }
+
+private:
+    int m_handle;
+};
+
+bool write_all(int handle, std::string_view bytes) {
+    while (!bytes.empty()) {
+        const ssize_t written = ::write(handle, bytes.data(), bytes.size());
+        if (written < 0 && errno == EINTR) continue;
+        if (written <= 0) return false;
+        bytes.remove_prefix(static_cast<std::size_t>(written));
+    }
+    return true;
+}
+
+fs::path from_environment(const char* name, const fs::path& fallback) {
+    const char* value = std::getenv(name);
+    return value && *value == '/' ? fs::path(value) : fallback;
+}
+
+// The plain way, for files that must stay the same file on disk.
+Result<Done> write_over(const fs::path& target, std::string_view bytes) {
+    const FileHandle file(::open(target.c_str(), O_WRONLY | O_TRUNC | O_CLOEXEC));
+    if (file.get() < 0) return Result<Done>::failed(reason_of(errno));
+    if (!write_all(file.get(), bytes) || ::fsync(file.get()) != 0) return Result<Done>::failed(reason_of(errno));
+    return Done{};
+}
+
+// The address form the trash uses: everything but plain characters as %XX.
+std::string percent(const std::string& path) {
+    constexpr std::string_view kDigits = "0123456789ABCDEF";
+    std::string out;
+    for (const char c : path) {
+        const auto byte = static_cast<unsigned char>(c);
+        if (std::isalnum(byte) || std::strchr("/-_.~", c)) {
+            out.push_back(c);
+        } else {
+            out.push_back('%');
+            out.push_back(kDigits[byte >> 4]);
+            out.push_back(kDigits[byte & 0xF]);
+        }
+    }
+    return out;
+}
+
+constexpr const char* kNoTrashHere = "This disk has no trash, so nothing was deleted";
+
+struct Trash {
+    fs::path folder;
+    fs::path top; // of another disk: its notes tell the way from here. Empty for the one at home
+};
+
+Trash trash_at_home() { return {from_environment("XDG_DATA_HOME", home_folder() / ".local/share") / "Trash", {}}; }
+
+// A file can only be moved within its disk, so every other disk has a trash at
+// its top. File managers look for it there too.
+Trash trash_of_disk(const fs::path& path) {
+    std::error_code error;
+    fs::path top = fs::canonical(fs::absolute(path, error).parent_path(), error);
+    struct stat here {}, above {};
+    if (error || ::stat(top.c_str(), &here) != 0) return {};
+    while (top.has_relative_path() && ::stat(top.parent_path().c_str(), &above) == 0 && above.st_dev == here.st_dev) top = top.parent_path();
+    return {top / (".Trash-" + std::to_string(::getuid())), top};
+}
+
+bool make_trash(const Trash& trash) {
+    if (trash.folder.empty()) return (errno = ENOENT, false);
+    std::error_code error;
+    fs::create_directories(trash.folder.parent_path(), error);
+    ::mkdir(trash.folder.c_str(), 0700); // only for the person who throws away
+    struct stat info {};
+    if (!trash.top.empty() && ::lstat(trash.folder.c_str(), &info) != 0) return false;
+    // Fails closed: on a shared disk somebody else could have put a link there, to get the files.
+    if (!trash.top.empty() && (!S_ISDIR(info.st_mode) || info.st_uid != ::getuid())) return (errno = EACCES, false);
+    for (const char* part : {"files", "info"}) {
+        if (::mkdir((trash.folder / part).c_str(), 0700) != 0 && errno != EEXIST) return false;
+    }
+    return true;
+}
+
+struct TrashPlace {
+    fs::path source;
+    fs::path file; // a free name in the trash
+    fs::path note; // where the file was and when it left; already written
+};
+
+std::string trash_note(const fs::path& where) {
+    std::array<char, 32> date{};
+    const std::time_t now = std::time(nullptr);
+    std::tm local{};
+    ::localtime_r(&now, &local);
+    std::strftime(date.data(), date.size(), "%Y-%m-%dT%H:%M:%S", &local);
+    return "[Trash Info]\nPath=" + percent(where.string()) + "\nDeletionDate=" + date.data() + "\n";
+}
+
+Result<TrashPlace> place_in_trash(const fs::path& path, const Trash& trash) {
+    using Out = Result<TrashPlace>;
+    std::error_code error;
+    const fs::path source = fs::absolute(path, error).lexically_normal();
+    if (error || !fs::exists(fs::symlink_status(source, error))) return Out::failed("This file no longer exists");
+    if (!make_trash(trash)) return Out::failed(trash.top.empty() ? "The trash folder cannot be used: " + reason_of(errno) : kNoTrashHere);
+    const fs::path from_top = trash.top.empty() ? source : (fs::canonical(source.parent_path(), error) / source.filename()).lexically_relative(trash.top);
+
+    std::string name = source.filename().string();
+    for (int number = 2;; ++number) {
+        const TrashPlace place{source, trash.folder / "files" / name, trash.folder / "info" / (name + ".trashinfo")};
+        name = source.stem().string() + "." + std::to_string(number) + source.extension().string();
+        if (fs::exists(fs::symlink_status(place.file, error))) continue;
+        // Making the note takes the name: two threads can not both get it.
+        const FileHandle note(::open(place.note.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600));
+        if (note.get() < 0 && errno == EEXIST) continue;
+        if (note.get() < 0 || !write_all(note.get(), trash_note(from_top))) return Out::failed("The trash folder cannot be used: " + reason_of(errno));
+        return place;
+    }
+}
+
+} // namespace
+
+Result<std::string> read_file(const fs::path& path, std::uintmax_t largest) {
+    using Out = Result<std::string>;
+    // O_NONBLOCK: opening a named pipe would otherwise wait for ever.
+    const FileHandle file(::open(path.c_str(), O_RDONLY | O_CLOEXEC | O_NONBLOCK));
+    if (file.get() < 0) return Out::failed(reason_of(errno));
+    struct stat info {};
+    if (::fstat(file.get(), &info) != 0) return Out::failed(reason_of(errno));
+    if (S_ISDIR(info.st_mode)) return Out::failed("This is a folder");
+    if (!S_ISREG(info.st_mode)) return Out::failed("This is not a normal file");
+    if (static_cast<std::uintmax_t>(info.st_size) > largest) return Out::failed("This file is too big to open");
+    // One byte more than it says: the end of the file then shows without more memory.
+    std::string bytes(static_cast<std::size_t>(info.st_size) + 1, '\0');
+    std::size_t filled = 0;
+    while (true) {
+        // Files in /proc and files still being written are longer than they say.
+        if (filled == bytes.size()) bytes.resize(bytes.size() + 65536);
+        const ssize_t got = ::read(file.get(), bytes.data() + filled, bytes.size() - filled);
+        if (got < 0 && errno == EINTR) continue;
+        if (got < 0) return Out::failed(reason_of(errno));
+        if (got == 0) break;
+        filled += static_cast<std::size_t>(got);
+        if (filled > largest) return Out::failed("This file is too big to open");
+    }
+    bytes.resize(filled);
+    return bytes;
+}
+
+Result<std::string> read_start(const fs::path& path, std::size_t most) {
+    using Out = Result<std::string>;
+    const FileHandle file(::open(path.c_str(), O_RDONLY | O_CLOEXEC | O_NONBLOCK));
+    if (file.get() < 0) return Out::failed(reason_of(errno));
+    std::string bytes(most, '\0');
+    ssize_t got = 0;
+    do got = ::pread(file.get(), bytes.data(), most, 0);
+    while (got < 0 && errno == EINTR);
+    if (got < 0) return Out::failed(reason_of(errno));
+    bytes.resize(static_cast<std::size_t>(got));
+    return bytes;
+}
+
+Result<Done> write_file(const fs::path& path, std::string_view bytes) {
+    using Out = Result<Done>;
+    std::error_code error;
+    fs::path target = path;
+    if (fs::is_symlink(fs::symlink_status(path, error))) {
+        target = fs::canonical(path, error);
+        if (error) return Out::failed("This link points to a file that does not exist");
+    }
+    if (target.has_parent_path()) fs::create_directories(target.parent_path(), error);
+    struct stat before {};
+    const bool exists = ::stat(target.c_str(), &before) == 0;
+    if (exists && ::access(target.c_str(), W_OK) != 0) return Out::failed(reason_of(errno));
+    // A new file would lose another owner, and split a file with several names.
+    if (exists && (before.st_uid != ::geteuid() || before.st_nlink > 1)) return write_over(target, bytes);
+
+    static std::atomic<unsigned> counter = 0;
+    const std::string name = target.string() + ".guoi-" + std::to_string(::getpid()) + "-" + std::to_string(++counter);
+    const FileHandle file(::open(name.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, exists ? 0600 : 0666));
+    if (file.get() < 0) return exists && errno == EACCES ? write_over(target, bytes) : Out::failed(reason_of(errno));
+    const auto give_up = [&name](int code) {
+        ::unlink(name.c_str());
+        return Out::failed(reason_of(code));
+    };
+    if (!write_all(file.get(), bytes)) return give_up(errno);
+    if (exists && ::fchmod(file.get(), before.st_mode & 07777) != 0) return give_up(errno);
+    if (::fsync(file.get()) != 0) return give_up(errno);
+    if (::rename(name.c_str(), target.c_str()) != 0) return give_up(errno);
+    return Done{};
+}
+
+std::uint64_t stamp(const fs::path& path) {
+    struct stat info {};
+    if (::stat(path.c_str(), &info) != 0) return 0;
+    std::uint64_t value = static_cast<std::uint64_t>(info.st_mtim.tv_sec) * 1000000007ull;
+    value ^= static_cast<std::uint64_t>(info.st_mtim.tv_nsec) * 31;
+    value ^= static_cast<std::uint64_t>(info.st_size) << 32 ^ static_cast<std::uint64_t>(info.st_ino);
+    return value == 0 ? 1 : value;
+}
+
+Result<Done> move_to_trash(const fs::path& path) {
+    for (const Trash& trash : {trash_at_home(), trash_of_disk(path)}) {
+        const auto place = place_in_trash(path, trash);
+        if (!place) return Result<Done>::failed(place.reason());
+        std::error_code error, ignored;
+        fs::rename(place->source, place->file, error);
+        if (!error) return Done{};
+        fs::remove(place->note, ignored);
+        if (error != std::errc::cross_device_link) return Result<Done>::failed(error.message());
+    }
+    // Fails closed: the file stays where it is. Copying it to the trash at home
+    // and deleting it here could lose it half way.
+    return Result<Done>::failed(kNoTrashHere);
+}
+
+Result<Done> copy_to_trash(const fs::path& path) {
+    const auto place = place_in_trash(path, trash_at_home());
+    if (!place) return Result<Done>::failed(place.reason());
+    std::error_code error;
+    if (fs::is_symlink(fs::symlink_status(place->source, error))) fs::copy_symlink(place->source, place->file, error);
+    else fs::copy_file(place->source, place->file, error);
+    if (!error) return Done{};
+    std::error_code ignored;
+    fs::remove(place->file, ignored);
+    fs::remove(place->note, ignored);
+    return Result<Done>::failed("No copy could be put into the trash: " + error.message());
+}
+
+fs::path home_folder() { return from_environment("HOME", "/"); }
+fs::path config_folder() { return from_environment("XDG_CONFIG_HOME", home_folder() / ".config") / "guoi"; }
+fs::path data_folder() { return from_environment("XDG_DATA_HOME", home_folder() / ".local/share") / "guoi"; }
+fs::path state_folder() { return from_environment("XDG_STATE_HOME", home_folder() / ".local/state") / "guoi"; }
+fs::path cache_folder() { return from_environment("XDG_CACHE_HOME", home_folder() / ".cache") / "guoi"; }
+
+fs::path resource_folder() {
+    if (const char* chosen = std::getenv("GUOI_RESOURCES"); chosen && *chosen) return chosen;
+    std::error_code error;
+    const fs::path program = fs::read_symlink("/proc/self/exe", error);
+    for (const char* place : {"resources", "../share/guoi"}) {
+        fs::path candidate = (program.parent_path() / place).lexically_normal();
+        if (fs::is_directory(candidate, error)) return candidate;
+    }
+    return program.parent_path() / "resources";
+}
+
+std::string shown(const fs::path& path) {
+    const std::string full = path.string();
+    const std::string home = home_folder().string();
+    if (home.size() > 1 && full.starts_with(home) && (full.size() == home.size() || full[home.size()] == '/')) {
+        return "~" + full.substr(home.size());
+    }
+    return full;
+}
+
+} // namespace guoi::platform

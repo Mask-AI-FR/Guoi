@@ -1,0 +1,43 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Guoi builder <builder@guoi.invalid>
+Date: Wed, 30 Dec 2026 17:23:24 +0100
+Subject: [PATCH] What is selected in a field stays selected when the view
+ above it chan
+
+What is selected in a field stays selected when the view above it changes. The selection was kept by node number, and the number of the field changes as soon as something above it is built with more or fewer parts (the caret of the code that just lost the keyboard).
+
+diff --git a/src/core/app.cpp b/src/core/app.cpp
+index d05074b..af894bd 100644
+--- a/src/core/app.cpp
++++ b/src/core/app.cpp
+@@ -2320,7 +2320,16 @@ void sync_editable(AppState& state, NodeId id) {
+                 edit.anchor = edit.caret;
+             }
+         }
+-        if (focused) state.m_focused_node = id;
++        if (focused) {
++            // The numbers of nodes move when the view above is built with more
++            // or fewer parts. What is selected in a field goes along with it.
++            TextSelection& kept = state.frame.selection();
++            const NodeId before = state.m_focused_node;
++            if (before != id && before != kInvalidNode && kept.anchor_node == before &&
++                kept.focus_node == before)
++                kept.anchor_node = kept.focus_node = id;
++            state.m_focused_node = id;
++        }
+         // Keep the component's placeholder while empty/unfocused; once focused
+         // or once there is real text, the core-owned edit buffer wins.
+         if (focused || !edit.text.empty() || !node.text_placeholder) node.text = edit.text;
+diff --git a/third_party/libvterm/src/screen.c b/third_party/libvterm/src/screen.c
+index 6c6480a..bdbb545 100644
+--- a/third_party/libvterm/src/screen.c
++++ b/third_party/libvterm/src/screen.c
+@@ -839,6 +839,8 @@ static int resize(int new_rows, int new_cols, VTermStateFields *fields, void *us
+       primary.pos.col = old_cols - 1;
+     resize_buffer(screen, 0, new_rows, new_cols, true, &primary);
+     fields->lineinfos[0] = primary.lineinfos[0];
++    if(primary.pos.row < 0)
++      primary.pos.row = 0;
+     screen->state->saved.pos = primary.pos;
+   }
+   else

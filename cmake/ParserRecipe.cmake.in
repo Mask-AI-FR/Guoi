@@ -1,0 +1,13 @@
+# Written by Parsers.cmake for BuildParser.cmake.
+set(NAME "@name@")
+set(FOLDER "@arg_FOLDER@")
+set(ARCHIVES "@archives@")
+set(SCANNER "@arg_SCANNER@")
+set(LICENCE "@arg_LICENCE@")
+set(FLAGS "@flags@")
+set(FINISHED "@finished@")
+set(LINK "@GUOI_RESOURCES@/parsers/@name@")
+set(DONE "@done@")
+set(GUOI_DOWNLOADS "@GUOI_DOWNLOADS@")
+set(COMPILER "@CMAKE_C_COMPILER@")
+set(LAUNCHER "@CMAKE_C_COMPILER_LAUNCHER@")

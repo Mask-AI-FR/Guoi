@@ -1,0 +1,20 @@
+# Dependencies go one way, from the window down to the text. See docs/ARCHITECTURE.md.
+find_package(Threads REQUIRED)
+
+guoi_module(json)
+guoi_module(platform USES Threads::Threads)
+guoi_module(text USES bamboui PkgConfig::PCRE2)
+guoi_module(keys USES bamboui)
+guoi_module(syntax USES text json platform tree_sitter)
+guoi_module(look USES syntax platform keys bamboui)
+guoi_module(settings USES json platform look)
+guoi_module(editor USES text syntax look keys platform bamboui)
+guoi_module(complete USES editor syntax json look)
+guoi_module(lsp USES text json platform syntax complete editor look)
+guoi_module(project USES text platform look PkgConfig::PCRE2)
+guoi_module(git USES text platform syntax editor look project)
+guoi_module(terminal USES platform look bamboui)
+guoi_module(window USES editor complete lsp project git terminal settings look keys)
+
+add_executable(guoi app/main.cpp)
+target_link_libraries(guoi PRIVATE guoi_window)

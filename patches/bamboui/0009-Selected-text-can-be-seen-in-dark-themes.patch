@@ -1,0 +1,48 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Guoi builder <builder@guoi.invalid>
+Date: Wed, 30 Dec 2026 16:23:22 +0100
+Subject: [PATCH] Selected text can be seen in dark themes
+
+Selected text can be seen in dark themes
+
+diff --git a/src/render/renderer.cpp b/src/render/renderer.cpp
+index 48ae1cb..afc0d8b 100644
+--- a/src/render/renderer.cpp
++++ b/src/render/renderer.cpp
+@@ -53,6 +53,9 @@ namespace {
+ 
+ // Element::dim_while_pressed: weak enough to be seen at once, on dark and light.
+ constexpr float kPressedOpacity = 0.7f;
++// Selected text. The accent colour is dark in dark themes, so a light touch of
++// it cannot be seen there.
++constexpr float kSelectionOpacity = 0.38f;
+ 
+ constexpr uint64_t kRectStride = sizeof(float) * 112; // 28 vec4 (transform, clip-path, gradient stops)
+ constexpr uint64_t kGlyphStride = sizeof(float) * 32; // 8 vec4 (projected quad)
+@@ -2123,7 +2126,7 @@ void Renderer::paint(const Frame& frame, NodeId id, float opacity, float scale,
+         if (!sel_bands.empty() && !node.selection_bezier) {
+             // Normal selection (Rune): per-line rects with minimal 2px
+             // corners and edges snapped to the device-pixel grid.
+-            Color sc = with_alpha(theme.primary, 0.15f);
++            Color sc = with_alpha(theme.primary, kSelectionOpacity);
+             for (const auto& b : sel_bands) {
+                 const float x0 = snap_pixel(b.left, scale);
+                 const float y0 = snap_pixel(b.top, scale);
+@@ -2134,7 +2137,7 @@ void Renderer::paint(const Frame& frame, NodeId id, float opacity, float scale,
+             sel_bands.clear();
+         }
+         if (!sel_bands.empty() && node.selection_bezier && sel_bands.size() == 1) {
+-            Color sc = with_alpha(theme.primary, 0.15f);
++            Color sc = with_alpha(theme.primary, kSelectionOpacity);
+             const auto& b = sel_bands[0];
+             const float x0 = snap_pixel(b.left, scale);
+             const float y0 = snap_pixel(b.top, scale);
+@@ -2157,7 +2160,7 @@ void Renderer::paint(const Frame& frame, NodeId id, float opacity, float scale,
+                 verts.push_back({sel_bands[iIdx].right, sel_bands[iIdx].top});
+                 if (iIdx > 0) verts.push_back({sel_bands[iIdx - 1].right, sel_bands[iIdx].top});
+             }
+-            Color sc = with_alpha(theme.primary, 0.15f);
++            Color sc = with_alpha(theme.primary, kSelectionOpacity);
+             emit_filled_polygon(verts, 4.0f, sc.r / 255.0f, sc.g / 255.0f,
+                                 sc.b / 255.0f, sc.a / 255.0f, clip, has_clip, tris);
+         }

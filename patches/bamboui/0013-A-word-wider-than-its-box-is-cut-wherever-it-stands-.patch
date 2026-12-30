@@ -1,0 +1,55 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Guoi builder <builder@guoi.invalid>
+Date: Wed, 30 Dec 2026 16:55:10 +0100
+Subject: [PATCH] A word wider than its box is cut wherever it stands in the
+ text, not o
+
+A word wider than its box is cut wherever it stands in the text, not only when it is the first of its line: long paths in messages used to run out of the box. With checks for this and for the space at the start of a line.
+
+diff --git a/src/text/text_layout.cpp b/src/text/text_layout.cpp
+index 92750e8..1ac9106 100644
+--- a/src/text/text_layout.cpp
++++ b/src/text/text_layout.cpp
+@@ -801,6 +801,13 @@ Layout layout_uncached(FontId id, const TextProps& props, std::string_view utf8,
+                 next_byte = run_base[prepared.front().run] + prepared.front().offset;
+             }
+             finish_line(next_byte);
++            // Wider than a whole line of its own: cut it like one that came
++            // first, or it would run out of the box.
++            if (advance > max_width + kFitEpsilon) {
++                break_word(prepared);
++                if (truncated) break;
++                continue;
++            }
+         }
+ 
+         place_prepared(prepared);
+diff --git a/tests/text_break_test.cpp b/tests/text_break_test.cpp
+index d0dd398..4dbdd2c 100644
+--- a/tests/text_break_test.cpp
++++ b/tests/text_break_test.cpp
+@@ -1685,6 +1685,24 @@ int main() {
+     }
+     check(space_stops, "spaces get their own glyph and caret stop");
+ 
++    // A space that does not fit at the end of a wrapped line stays there. At
++    // every width between "word fits" and "word and space fit" the next line
++    // used to start with it, pushed in by one space. And a word wider than the
++    // line is cut wherever it stands, not only when it comes first.
++    bool starts_with_words = true;
++    TextProps wrapped_props;
++    wrapped_props.value = "one two three four five six seven eight";
++    wrapped_props.size = 15.0f;
++    for (float width = 40.0f; width < 200.0f; width += 0.5f) {
++        const Layout wrapped = layout(default_font(), wrapped_props, wrapped_props.value, width);
++        for (const auto& line : wrapped.lines) {
++            if (line.glyphs.empty()) continue;
++            if (wrapped_props.value[line.glyphs.front().byte] == ' ') starts_with_words = false;
++            if (line.width > width + 0.6f) starts_with_words = false;
++        }
++    }
++    check(starts_with_words, "a wrapped line starts with a word and stays inside its box");
++
+     TextProps rich_caret;
+     rich_caret.value = "**Bold**\nSecond";
+     rich_caret.size = 15.0f;

@@ -1,0 +1,49 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Guoi builder <builder@guoi.invalid>
+Date: Wed, 30 Dec 2026 15:55:37 +0100
+Subject: [PATCH] No inspector
+
+It opens a local port that shows the content of the window to any program, and takes F12.
+
+diff --git a/src/core/app.cpp b/src/core/app.cpp
+index 2fb25fc..621cfd5 100644
+--- a/src/core/app.cpp
++++ b/src/core/app.cpp
+@@ -5138,11 +5138,6 @@ int App::run(const WindowOptions& options, const Theme& theme,
+         st->m_suppress_char = false;
+         // Focusable surfaces draw their own caret: typing restarts the blink.
+         if (st->m_focused_surface != kInvalidNode) reset_caret_blink(*st);
+-        // The inspector is a window of its own, started on demand.
+-        if (key == GLFW_KEY_F12 && action == GLFW_PRESS) {
+-            (void)devtools::toggle();
+-            return;
+-        }
+         if (st->m_hot) {
+             // F5 forces a rebuild; Esc only dismisses the error panel, and falls
+             // through to closing the window when there is nothing to dismiss.
+diff --git a/src/devtools/devtools.cpp b/src/devtools/devtools.cpp
+index 7f7e50a..113fd22 100644
+--- a/src/devtools/devtools.cpp
++++ b/src/devtools/devtools.cpp
+@@ -152,10 +152,9 @@ bool spawn_window(int port) {
+ 
+ } // namespace
+ 
+-bool enabled() {
+-    const char* value = std::getenv("BAMBOO_DEVTOOLS");
+-    return value && *value && std::strcmp(value, "0") != 0;
+-}
++// Guoi never starts the inspector: it opens a local port that any program on
++// this computer could use to read the screen.
++bool enabled() { return false; }
+ 
+ bool attached() { return g_server != nullptr; }
+ 
+@@ -171,6 +170,7 @@ bool layout_overlay() { return detail::layout_overlay(); }
+ void set_layout_overlay(bool on) { detail::set_layout_overlay(on, true); }
+ 
+ bool open() {
++    if (!enabled()) return false;
+     if (g_server) return true;
+     auto server = std::make_unique<detail::Server>();
+     if (!server->start()) {

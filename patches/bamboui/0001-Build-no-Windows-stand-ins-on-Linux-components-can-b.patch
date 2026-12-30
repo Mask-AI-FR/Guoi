@@ -1,0 +1,47 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Guoi builder <builder@guoi.invalid>
+Date: Wed, 30 Dec 2026 15:55:36 +0100
+Subject: [PATCH] Build: no Windows stand-ins on Linux, components can be left
+ out
+
+The stand-ins export a weak _Unwind_Resume that replaces the real one: every C++ exception in the program then ends in a crash. BAMBOO_SKIP_COMPONENTS leaves out the components under the Commons Clause.
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 041a578..0ad3b06 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -352,7 +352,6 @@ add_dependencies(bamboo_embedded_assets bamboo_baked_glyphs)
+ # ── Core sources ────────────────────────────────────────────────────────────
+ set(BAMBOO_CORE_SOURCES
+     src/core/app.cpp
+-    src/core/sse_intrinsics_shim.c
+     src/core/bench.cpp
+     src/core/bindings.cpp
+     src/core/retained.cpp
+@@ -501,6 +500,12 @@ list(APPEND BAMBOO_CORE_SOURCES "${BAMBOO_GENERATED_ASSET_SOURCE}")
+ # so an application only compiles with -I<prefix>/include -L<prefix>/lib -lbamboo.
+ option(BAMBOO_SHARED "Kept for compatibility: BamboUI always builds shared" ON)
+ set(BAMBOO_LIBRARY_TYPE SHARED)
++# Only the MSVC-ABI cross build needs these stand-ins. In a Linux library its weak
++# _Unwind_Resume takes the place of the real one, and then every C++ exception
++# in the whole program ends in a crash.
++if(CMAKE_CXX_SIMULATE_ID STREQUAL "MSVC" AND NOT BAMBOO_NATIVE_WINDOWS)
++    list(APPEND BAMBOO_CORE_SOURCES src/core/sse_intrinsics_shim.c)
++endif()
+ add_library(bamboo ${BAMBOO_LIBRARY_TYPE} ${BAMBOO_CORE_SOURCES} ${BAMBOO_COMPONENT_SOURCES}
+                           ${BAMBOO_COMPONENT_TABLE} ${BAMBOO_ANIM_TABLE}
+                           ${BAMBOO_EMBEDDED_SOURCES})
+diff --git a/cmake/BambooComponents.cmake b/cmake/BambooComponents.cmake
+index ccbe86b..b2285e0 100644
+--- a/cmake/BambooComponents.cmake
++++ b/cmake/BambooComponents.cmake
+@@ -37,6 +37,9 @@ function(bamboo_scan_components out_sources out_table)
+         get_filename_component(data_dir "${manifest}" DIRECTORY)
+         get_filename_component(component_dir "${data_dir}" DIRECTORY)
+         get_filename_component(folder "${component_dir}" NAME)
++        if(folder IN_LIST BAMBOO_SKIP_COMPONENTS)
++            continue()
++        endif()
+ 
+         foreach(layer data api syntax logic ui)
+             if(NOT IS_DIRECTORY "${component_dir}/${layer}")

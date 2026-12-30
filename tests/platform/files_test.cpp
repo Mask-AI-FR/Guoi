@@ -1,0 +1,174 @@
+#include "platform/files.hpp"
+
+#include <doctest/doctest.h>
+
+#include <sched.h>
+#include <sys/mount.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+#include <cstdlib>
+#include <fstream>
+#include <optional>
+#include <set>
+#include <string>
+#include <thread>
+#include <vector>
+
+using namespace guoi::platform;
+
+namespace {
+
+struct Folder {
+    fs::path path;
+    Folder() {
+        std::string name = (fs::temp_directory_path() / "guoi-test-XXXXXX").string();
+        path = ::mkdtemp(name.data());
+    }
+    ~Folder() { fs::remove_all(path); }
+};
+
+// What `work` says in a child process that sees an empty disk of its own at
+// `where`; nobody else sees it. Nothing when this computer does not allow it.
+template <typename Work>
+std::optional<bool> with_another_disk(const fs::path& where, Work work) {
+    constexpr int kNotAllowed = 2;
+    const uid_t user = ::getuid();
+    const gid_t group = ::getgid();
+    const pid_t child = ::fork();
+    if (child == 0) {
+        if (::unshare(CLONE_NEWUSER | CLONE_NEWNS) != 0) ::_exit(kNotAllowed);
+        std::ofstream("/proc/self/setgroups") << "deny";
+        std::ofstream("/proc/self/uid_map") << user << ' ' << user << " 1";
+        std::ofstream("/proc/self/gid_map") << group << ' ' << group << " 1";
+        if (::mount("none", where.c_str(), "tmpfs", 0, nullptr) != 0) ::_exit(kNotAllowed);
+        ::_exit(work() ? 0 : 1);
+    }
+    int ended = 0;
+    if (child < 0 || ::waitpid(child, &ended, 0) != child) return std::nullopt;
+    if (WIFEXITED(ended) && WEXITSTATUS(ended) == kNotAllowed) return std::nullopt;
+    return WIFEXITED(ended) && WEXITSTATUS(ended) == 0;
+}
+
+} // namespace
+
+TEST_CASE("a file is written, read and replaced") {
+    const Folder folder;
+    const fs::path file = folder.path / "new/one.txt";
+    REQUIRE(write_file(file, "first"));
+    CHECK(*read_file(file) == "first");
+    const auto before = stamp(file);
+    REQUIRE(write_file(file, "second one"));
+    CHECK(*read_file(file) == "second one");
+    CHECK(stamp(file) != before);
+    CHECK(std::distance(fs::directory_iterator(file.parent_path()), fs::directory_iterator()) == 1);
+}
+
+TEST_CASE("permissions, links and second names survive a save") {
+    const Folder folder;
+    const fs::path file = folder.path / "run.sh";
+    REQUIRE(write_file(file, "a"));
+    fs::permissions(file, fs::perms::owner_all);
+    fs::create_symlink(file, folder.path / "link");
+    REQUIRE(write_file(folder.path / "link", "b"));
+    CHECK(fs::is_symlink(folder.path / "link"));
+    CHECK(*read_file(file) == "b");
+    CHECK((fs::status(file).permissions() & fs::perms::owner_exec) != fs::perms::none);
+    fs::create_hard_link(file, folder.path / "twin");
+    REQUIRE(write_file(file, "c"));
+    CHECK(*read_file(folder.path / "twin") == "c");
+}
+
+TEST_CASE("the start of a file is read without the rest") {
+    const Folder folder;
+    const fs::path file = folder.path / "big.txt";
+    REQUIRE(write_file(file, "first line\nsecond line\n"));
+    CHECK(*read_start(file, 5) == "first");
+    CHECK(*read_start(file, 1000) == "first line\nsecond line\n");
+    CHECK_FALSE(read_start(folder.path / "missing", 5));
+    CHECK_FALSE(read_start(folder.path, 5)); // a folder
+}
+
+TEST_CASE("reading says why it failed") {
+    const Folder folder;
+    CHECK_FALSE(read_file(folder.path / "missing").reason().empty());
+    CHECK(read_file(folder.path).reason() == "This is a folder");
+    REQUIRE(write_file(folder.path / "big", "12345"));
+    CHECK_FALSE(read_file(folder.path / "big", 4));
+    ::mkfifo((folder.path / "pipe").c_str(), 0600);
+    CHECK_FALSE(read_file(folder.path / "pipe"));
+}
+
+TEST_CASE("the trash keeps the file and where it was") {
+    const Folder folder;
+    ::setenv("XDG_DATA_HOME", (folder.path / "data").c_str(), 1);
+    REQUIRE(write_file(folder.path / "a b.txt", "x"));
+    REQUIRE(move_to_trash(folder.path / "a b.txt"));
+    REQUIRE(write_file(folder.path / "a b.txt", "y"));
+    REQUIRE(move_to_trash(folder.path / "a b.txt"));
+    CHECK_FALSE(fs::exists(folder.path / "a b.txt"));
+    CHECK(*read_file(folder.path / "data/Trash/files/a b.txt") == "x");
+    CHECK(*read_file(folder.path / "data/Trash/files/a b.2.txt") == "y");
+    CHECK(read_file(folder.path / "data/Trash/info/a b.txt.trashinfo")->find("a%20b.txt") != std::string::npos);
+    ::unsetenv("XDG_DATA_HOME");
+}
+
+TEST_CASE("a file on another disk goes to the trash of that disk") {
+    const Folder folder;
+    ::setenv("XDG_DATA_HOME", (folder.path / "data").c_str(), 1);
+    const fs::path disk = folder.path / "disk";
+    fs::create_directories(disk);
+    const fs::path trash = disk / (".Trash-" + std::to_string(::getuid()));
+    const auto moved = with_another_disk(disk, [&] {
+        const fs::path file = disk / "notes/a b.txt";
+        if (!write_file(file, "x") || !move_to_trash(file) || fs::exists(file)) return false;
+        const auto note = read_file(trash / "info/a b.txt.trashinfo");
+        return *read_file(trash / "files/a b.txt") == "x" && note && note->find("\nPath=notes/a%20b.txt\n") != std::string::npos;
+    });
+    // Somebody else's link in its place would take the files away.
+    const auto refused = with_another_disk(disk, [&] {
+        fs::create_directory_symlink(folder.path, trash);
+        const fs::path file = disk / "notes.txt";
+        return write_file(file, "x") && !move_to_trash(file) && fs::exists(file);
+    });
+    ::unsetenv("XDG_DATA_HOME");
+    if (!moved || !refused) {
+        MESSAGE("This computer allows no disk of one's own, so this was not tested");
+        return;
+    }
+    CHECK(*moved);
+    CHECK(*refused);
+    CHECK(fs::is_empty(folder.path / "data/Trash/info")); // nothing is left behind at home
+}
+
+TEST_CASE("a copy in the trash leaves the file where it is") {
+    const Folder folder;
+    ::setenv("XDG_DATA_HOME", (folder.path / "data").c_str(), 1);
+    REQUIRE(write_file(folder.path / "notes.txt", "first"));
+    REQUIRE(copy_to_trash(folder.path / "notes.txt"));
+    REQUIRE(write_file(folder.path / "notes.txt", "second"));
+    REQUIRE(copy_to_trash(folder.path / "notes.txt"));
+    CHECK(*read_file(folder.path / "notes.txt") == "second");
+    CHECK(*read_file(folder.path / "data/Trash/files/notes.txt") == "first");
+    CHECK(*read_file(folder.path / "data/Trash/files/notes.2.txt") == "second");
+    CHECK(fs::exists(folder.path / "data/Trash/info/notes.2.txt.trashinfo"));
+    CHECK_FALSE(copy_to_trash(folder.path / "gone.txt"));
+    ::unsetenv("XDG_DATA_HOME");
+}
+
+TEST_CASE("files with one name that go to the trash at the same time are all kept") {
+    const Folder folder;
+    ::setenv("XDG_DATA_HOME", (folder.path / "data").c_str(), 1);
+    std::vector<std::thread> threads;
+    for (int i = 0; i < 8; ++i) {
+        const fs::path file = folder.path / std::to_string(i) / "same.txt";
+        REQUIRE(write_file(file, std::to_string(i)));
+        threads.emplace_back([file] { (void)move_to_trash(file); });
+    }
+    for (std::thread& thread : threads) thread.join();
+    std::set<std::string> kept;
+    for (const auto& entry : fs::directory_iterator(folder.path / "data/Trash/files")) kept.insert(*read_file(entry.path()));
+    CHECK(kept.size() == 8);
+    ::unsetenv("XDG_DATA_HOME");
+}

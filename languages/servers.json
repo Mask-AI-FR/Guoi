@@ -1,0 +1,907 @@
+{"servers": [
+ {
+  "id": "pyright",
+  "name": "Pyright",
+  "languages": ["python"],
+  "program": ["pyright-langserver", "--stdio"],
+  "own": ["node", "{home}/node_modules/pyright/langserver.index.js", "--stdio"],
+  "roots": ["pyrightconfig.json", "pyproject.toml", "setup.py", "setup.cfg", "requirements.txt", "Pipfile", "manage.py"],
+  "settings": {"python": {"analysis": {"autoSearchPaths": true, "useLibraryCodeForTypes": true, "diagnosticMode": "openFilesOnly", "extraPaths": ["{python packages}"], "diagnosticSeverityOverrides": {"reportArgumentType": "warning", "reportAssignmentType": "warning", "reportAttributeAccessIssue": "warning", "reportCallIssue": "warning", "reportFunctionMemberAccess": "warning", "reportGeneralTypeIssues": "warning", "reportIncompatibleMethodOverride": "warning", "reportIncompatibleVariableOverride": "warning", "reportInconsistentOverload": "warning", "reportIndexIssue": "warning", "reportInvalidTypeArguments": "warning", "reportInvalidTypeForm": "warning", "reportMissingImports": "warning", "reportOperatorIssue": "warning", "reportOptionalCall": "warning", "reportOptionalContextManager": "warning", "reportOptionalIterable": "warning", "reportOptionalMemberAccess": "warning", "reportOptionalOperand": "warning", "reportOptionalSubscript": "warning", "reportOverlappingOverload": "warning", "reportPossiblyUnboundVariable": "warning", "reportPrivateImportUsage": "warning", "reportRedeclaration": "warning", "reportReturnType": "warning", "reportTypedDictNotRequiredAccess": "warning", "reportUnusedExcept": "warning"}}}},
+  "install": {
+    "version": "1.1.414",
+    "from": "registry.npmjs.org",
+    "needs": ["node 14"],
+    "downloads": [
+      {"url": "https://registry.npmjs.org/pyright/-/pyright-1.1.414.tgz", "sha256": "bf5f473f6167c0d14175492c3263d783b4489a6956e1c06c18e15228e3a3fa42", "bytes": 4226827, "pack": "tar", "into": "node_modules/pyright", "strip": 1}
+    ]
+  }
+ },
+ {
+  "id": "typescript",
+  "name": "TypeScript",
+  "languages": ["typescript", "typescriptreact", "javascript", "javascriptreact"],
+  "own": ["{home}/node_modules/@typescript/typescript-linux-x64/lib/tsc", "--lsp", "--stdio"],
+  "roots": ["tsconfig.json", "jsconfig.json", "package.json"],
+  "settings": {"typescript": {"disableAutomaticTypeAcquisition": true}, "js/ts": {"tsserver": {"automaticTypeAcquisition": {"enabled": false}}}},
+  "install": {
+    "version": "7.1.2",
+    "from": "registry.npmjs.org",
+    "downloads": [
+      {"url": "https://registry.npmjs.org/@typescript/typescript-linux-x64/-/typescript-linux-x64-7.1.2.tgz", "sha256": "aebf2043dea481bfe914e5c5243c3cd988ab3b390a412340de0f96583938e866", "bytes": 11185715, "pack": "tar", "into": "node_modules/@typescript/typescript-linux-x64", "strip": 1}
+    ]
+  }
+ },
+ {
+  "id": "rust-analyzer",
+  "name": "rust-analyzer",
+  "languages": ["rust"],
+  "program": ["rust-analyzer"],
+  "own": ["{home}/rust-analyzer"],
+  "roots": ["Cargo.toml", "rust-project.json"],
+  "runs": "build.rs and its macros, as cargo build does",
+  "options": {"cargo": {"targetDir": true}},
+  "settings": {"rust-analyzer": {"cargo": {"targetDir": true}}},
+  "install": {
+    "version": "2026-12-21",
+    "from": "github.com",
+    "needs": ["cargo"],
+    "downloads": [
+      {"url": "https://github.com/rust-lang/rust-analyzer/releases/download/2026-12-21/rust-analyzer-x86_64-unknown-linux-gnu.gz", "sha256": "bd94a6cf8f3487179a19b5d3f398670ea21054b0e27c75ca69fae6f2dbd6c84c", "bytes": 15782390, "pack": "gzip", "into": "rust-analyzer"}
+    ]
+  }
+ },
+ {
+  "id": "gopls",
+  "name": "gopls",
+  "languages": ["go", "go.mod"],
+  "program": ["gopls"],
+  "own": ["{home}/gopls"],
+  "roots": ["go.work", "go.mod"],
+  "settings": {"gopls": {"usePlaceholders": true, "linksInHover": false}},
+  "install": {
+    "version": "0.25.0",
+    "from": "golang.org",
+    "needs": ["go"],
+    "build": ["go", "install", "golang.org/x/tools/gopls@v0.25.0"]
+  }
+ },
+ {
+  "id": "clangd",
+  "name": "clangd",
+  "languages": ["c", "cpp", "objective-c", "objective-cpp", "cuda"],
+  "program": ["clangd", "--log=error", "--completion-style=bundled", "--header-insertion-decorators=0", "-j=4"],
+  "own": ["{home}/bin/clangd", "--log=error", "--completion-style=bundled", "--header-insertion-decorators=0", "-j=4"],
+  "note": "It makes a folder .cache in each project, to remember what it has read there.",
+  "roots": ["compile_commands.json", "compile_flags.txt", ".clangd", "CMakeLists.txt", "meson.build"],
+  "install": {
+    "version": "23.1.0",
+    "from": "github.com",
+    "downloads": [
+      {"url": "https://github.com/clangd/clangd/releases/download/23.1.0/clangd-linux-23.1.0.zip", "sha256": "e53b1a96196095faedb7642cf64964f7fb9ad4a0c1f00dd2c172a3d9dcbafdfd", "bytes": 117949007, "pack": "zip", "strip": 1}
+    ]
+  }
+ },
+ {
+  "id": "html",
+  "name": "HTML, CSS and JSON from VS Code",
+  "languages": ["html"],
+  "program": ["vscode-html-language-server", "--stdio"],
+  "own": ["node", "{home}/node_modules/vscode-langservers-extracted/bin/vscode-html-language-server", "--stdio"],
+  "options": {"provideFormatter": true, "embeddedLanguages": {"css": true, "javascript": true}},
+  "note": "Once it is there, it reads what may stand in known JSON files, such as package.json, from www.schemastore.org.",
+  "install": {
+    "version": "4.10.0",
+    "from": "registry.npmjs.org",
+    "needs": ["node 18"],
+    "downloads": [
+      {"url": "https://registry.npmjs.org/@vscode/l10n/-/l10n-0.0.18.tgz", "sha256": "f1c2dc897488595f6bb42121869f525c6c6a5f7c8dca550754199c3251ed7c5c", "bytes": 4548, "pack": "tar", "into": "node_modules/@vscode/l10n", "strip": 1},
+      {"url": "https://registry.npmjs.org/boolbase/-/boolbase-1.0.0.tgz", "sha256": "69628ff8092c5ff940ea4a0f29da98d520615bae138755c9e059033606c6caa8", "bytes": 851, "pack": "tar", "into": "node_modules/boolbase", "strip": 1},
+      {"url": "https://registry.npmjs.org/core-js/-/core-js-3.52.0.tgz", "sha256": "89c9671b6e954f3abece10cea601ddb8e27a8e0f5df5dcee7be7436f8341780e", "bytes": 391296, "pack": "tar", "into": "node_modules/core-js", "strip": 1},
+      {"url": "https://registry.npmjs.org/css-select/-/css-select-5.2.2.tgz", "sha256": "ab3c2a9c47abc354e4bb539f66746da87c80ed9e9623f4b0940147d0a1b2ae75", "bytes": 39643, "pack": "tar", "into": "node_modules/css-select", "strip": 1},
+      {"url": "https://registry.npmjs.org/css-what/-/css-what-6.2.2.tgz", "sha256": "275ef51d6c04b5f6e2441d73fa3503c5ac525cd82ef4ca55f022eeacaf227ab0", "bytes": 11158, "pack": "tar", "into": "node_modules/css-what", "strip": 1},
+      {"url": "https://registry.npmjs.org/dom-serializer/-/dom-serializer-2.0.0.tgz", "sha256": "e34511f144fc6b34ce536bd60fb1ed27dd965f07a7c317407e79dd6be9e8f399", "bytes": 6820, "pack": "tar", "into": "node_modules/dom-serializer", "strip": 1},
+      {"url": "https://registry.npmjs.org/domelementtype/-/domelementtype-2.3.0.tgz", "sha256": "c67164b4a994eaeaecbd968c2e5e5415407ae6fb4486bbb470594154e25feb45", "bytes": 2909, "pack": "tar", "into": "node_modules/domelementtype", "strip": 1},
+      {"url": "https://registry.npmjs.org/domhandler/-/domhandler-5.0.3.tgz", "sha256": "f3952abb7e2635d8e942822d68cfb1fdaba61148d17a1a5692bdd163d6ca4784", "bytes": 12587, "pack": "tar", "into": "node_modules/domhandler", "strip": 1},
+      {"url": "https://registry.npmjs.org/domutils/-/domutils-3.2.2.tgz", "sha256": "272918a13e7e093ddc983666954164e098fb2443f06f476f34bf47005e12c140", "bytes": 23891, "pack": "tar", "into": "node_modules/domutils", "strip": 1},
+      {"url": "https://registry.npmjs.org/entities/-/entities-4.5.0.tgz", "sha256": "6b0c60f7351a0b65bb1fc8dbb9299f09e7ecf6d89103d0651bf369e6f463a632", "bytes": 77368, "pack": "tar", "into": "node_modules/entities", "strip": 1},
+      {"url": "https://registry.npmjs.org/he/-/he-1.2.0.tgz", "sha256": "777a7c030c1b6c0bbe8638136dcc5cedbb36b1082f821b06648de5d7d11c1b68", "bytes": 40278, "pack": "tar", "into": "node_modules/he", "strip": 1},
+      {"url": "https://registry.npmjs.org/jsonc-parser/-/jsonc-parser-3.3.1.tgz", "sha256": "4a0315b8671e7463bae7af7c142cdf19e9aa7ba39eb36dc2df383b8648e3cbc9", "bytes": 27354, "pack": "tar", "into": "node_modules/jsonc-parser", "strip": 1},
+      {"url": "https://registry.npmjs.org/node-html-parser/-/node-html-parser-6.1.13.tgz", "sha256": "333e55a8f4ebdaf60126f796295dca085cd088899282180782dd38a4ea9295b7", "bytes": 34971, "pack": "tar", "into": "node_modules/node-html-parser", "strip": 1},
+      {"url": "https://registry.npmjs.org/nth-check/-/nth-check-2.1.1.tgz", "sha256": "45dc0a2bc34205656c0fbe8374c725c04b71b40e739b74c9fc763480c8063642", "bytes": 8576, "pack": "tar", "into": "node_modules/nth-check", "strip": 1},
+      {"url": "https://registry.npmjs.org/picomatch/-/picomatch-2.3.2.tgz", "sha256": "4c843ba015bec815ac52116162559ab7b4b4efbd3b86f7fcf38f3d770decace6", "bytes": 23492, "pack": "tar", "into": "node_modules/picomatch", "strip": 1},
+      {"url": "https://registry.npmjs.org/regenerator-runtime/-/regenerator-runtime-0.13.11.tgz", "sha256": "96a0a849ceb83d2cd717d775dc60ddb7c2384564f76a75d0d1e6849af04c2b8c", "bytes": 8520, "pack": "tar", "into": "node_modules/regenerator-runtime", "strip": 1},
+      {"url": "https://registry.npmjs.org/request-light/-/request-light-0.7.0.tgz", "sha256": "15d60d0da12c1e9eff0bc8f0f00417e760b672165fe9a77b64639de29285ace5", "bytes": 12422, "pack": "tar", "into": "node_modules/request-light", "strip": 1},
+      {"url": "https://registry.npmjs.org/semver/-/semver-7.8.6.tgz", "sha256": "c6584c324e8b1e5d0403c6c16ee2b25dd61567c13f0449a58820350c21cd71bf", "bytes": 33566, "pack": "tar", "into": "node_modules/semver", "strip": 1},
+      {"url": "https://registry.npmjs.org/typescript/-/typescript-4.9.5.tgz", "sha256": "6e2faae079c9047aa921e8a307f0cec0da4dc4853e20bb31d18acc678f5bf505", "bytes": 11620433, "pack": "tar", "into": "node_modules/typescript", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-css-languageservice/-/vscode-css-languageservice-6.3.10.tgz", "sha256": "75dfff4a7b2a9b8df08c17d5444a8224a3701e29fc30c2539db12a7a9ffc9448", "bytes": 451792, "pack": "tar", "into": "node_modules/vscode-css-languageservice", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-languageserver-types/-/vscode-languageserver-types-3.17.5.tgz", "sha256": "d673f9e7f8bbe51351be51c58f32d4dcfa97a670ebb86bc633368394c609cac0", "bytes": 71382, "pack": "tar", "into": "node_modules/vscode-css-languageservice/node_modules/vscode-languageserver-types", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-html-languageservice/-/vscode-html-languageservice-5.6.2.tgz", "sha256": "a519e4029da8cf4d7d4cf6d882307038635f203c505862a4ef68f18fa194322a", "bytes": 279402, "pack": "tar", "into": "node_modules/vscode-html-languageservice", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-json-languageservice/-/vscode-json-languageservice-5.7.2.tgz", "sha256": "18dc41edc48bdcab2da866a5b5f53956ee722b66fffe9d89740d04ba7f505459", "bytes": 84771, "pack": "tar", "into": "node_modules/vscode-json-languageservice", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-jsonrpc/-/vscode-jsonrpc-9.0.3.tgz", "sha256": "282d3d574a565ab9bea0af6518eadac91221dfd0cd55cfd308662b816a7920a7", "bytes": 37477, "pack": "tar", "into": "node_modules/vscode-jsonrpc", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-langservers-extracted/-/vscode-langservers-extracted-4.10.0.tgz", "sha256": "d6e2d090d09c4b91daa74e9e7462a3d3f244efb96aa5111004cfffa49d6dc9ef", "bytes": 135843, "pack": "tar", "into": "node_modules/vscode-langservers-extracted", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-languageserver/-/vscode-languageserver-10.1.2.tgz", "sha256": "991c66235ffb604630599a611bbd888768468f4707a6fb8691a977cf72bb286b", "bytes": 34520, "pack": "tar", "into": "node_modules/vscode-languageserver", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-languageserver-protocol/-/vscode-languageserver-protocol-3.18.4.tgz", "sha256": "76ff8f83f7f1bac53e351cd30740ff75610277b65b4043141d359660d88f0dcd", "bytes": 64345, "pack": "tar", "into": "node_modules/vscode-languageserver-protocol", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-languageserver-types/-/vscode-languageserver-types-3.18.4.tgz", "sha256": "83c119b73d1895194087e9376d0916161b5550c210e9e892b65a3e04a43ea68e", "bytes": 79419, "pack": "tar", "into": "node_modules/vscode-languageserver-protocol/node_modules/vscode-languageserver-types", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-languageserver-textdocument/-/vscode-languageserver-textdocument-1.0.16.tgz", "sha256": "3d00e3f62041ffb10b220a14b057116a9812ee41e04cc7eef12a78ca46302599", "bytes": 8576, "pack": "tar", "into": "node_modules/vscode-languageserver-textdocument", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-languageserver-types/-/vscode-languageserver-types-3.18.6.tgz", "sha256": "6060109abc144d5179a4fbac98344d53e4cf10e928d6059f703f6f3ae0f62ed8", "bytes": 79488, "pack": "tar", "into": "node_modules/vscode-languageserver-types", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-markdown-languageservice/-/vscode-markdown-languageservice-0.5.0.tgz", "sha256": "68301a155c1fffe17ec4ae97a62d6e600aa6e536d4acfbf059547af06a24a55c", "bytes": 58865, "pack": "tar", "into": "node_modules/vscode-markdown-languageservice", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-nls/-/vscode-nls-5.2.0.tgz", "sha256": "441f95396ae52a4eff2f69770219a522ed13dc0ba69deb982ac9456eda9ca779", "bytes": 20283, "pack": "tar", "into": "node_modules/vscode-nls", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-uri/-/vscode-uri-3.2.0.tgz", "sha256": "12fa4a47728ca404c3a679e351eda6c54030c8ed3dd9bc6762ab0be1bf04014b", "bytes": 59281, "pack": "tar", "into": "node_modules/vscode-uri", "strip": 1}
+    ]
+  }
+ },
+ {
+  "id": "css",
+  "name": "HTML, CSS and JSON from VS Code",
+  "languages": ["css", "scss", "less"],
+  "program": ["vscode-css-language-server", "--stdio"],
+  "own": ["node", "{home}/node_modules/vscode-langservers-extracted/bin/vscode-css-language-server", "--stdio"],
+  "options": {"provideFormatter": true},
+  "settings": {"css": {"validate": true}, "scss": {"validate": true}, "less": {"validate": true}},
+  "note": "Once it is there, it reads what may stand in known JSON files, such as package.json, from www.schemastore.org.",
+  "install": "html"
+ },
+ {
+  "id": "json",
+  "name": "HTML, CSS and JSON from VS Code",
+  "languages": ["json", "jsonc"],
+  "program": ["vscode-json-language-server", "--stdio"],
+  "own": ["node", "{home}/node_modules/vscode-langservers-extracted/bin/vscode-json-language-server", "--stdio"],
+  "options": {"provideFormatter": true},
+  "settings": {"json": {"validate": {"enable": true}, "format": {"enable": true}, "schemas": [{"fileMatch": ["package.json"], "url": "https://www.schemastore.org/package.json"}, {"fileMatch": ["tsconfig.json", "tsconfig.*.json"], "url": "https://www.schemastore.org/tsconfig.json"}, {"fileMatch": ["jsconfig.json"], "url": "https://www.schemastore.org/jsconfig.json"}, {"fileMatch": ["composer.json"], "url": "https://www.schemastore.org/composer.json"}, {"fileMatch": [".eslintrc", ".eslintrc.json"], "url": "https://www.schemastore.org/eslintrc.json"}, {"fileMatch": [".prettierrc", ".prettierrc.json"], "url": "https://www.schemastore.org/prettierrc.json"}, {"fileMatch": [".babelrc", "babel.config.json"], "url": "https://www.schemastore.org/babelrc.json"}, {"fileMatch": ["renovate.json"], "url": "https://www.schemastore.org/renovate.json"}, {"fileMatch": ["vercel.json"], "url": "https://www.schemastore.org/vercel.json"}, {"fileMatch": ["turbo.json"], "url": "https://www.schemastore.org/turbo.json"}, {"fileMatch": ["deno.json", "deno.jsonc"], "url": "https://www.schemastore.org/deno.json"}, {"fileMatch": ["appsettings.json", "appsettings.*.json"], "url": "https://www.schemastore.org/appsettings.json"}, {"fileMatch": [".markdownlint.json"], "url": "https://www.schemastore.org/markdownlint.json"}]}},
+  "note": "Once it is there, it reads what may stand in known JSON files, such as package.json, from www.schemastore.org.",
+  "install": "html"
+ },
+ {
+  "id": "bash",
+  "name": "Bash Language Server",
+  "languages": ["shellscript"],
+  "program": ["bash-language-server", "start"],
+  "own": ["node", "{home}/node_modules/bash-language-server/out/cli.js", "start"],
+  "install": {
+    "version": "5.8.1",
+    "from": "registry.npmjs.org",
+    "needs": ["node 20"],
+    "downloads": [
+      {"url": "https://registry.npmjs.org/@mixmark-io/domino/-/domino-2.3.0.tgz", "sha256": "77287efcb862c4ad5a7a03ebdbc2b3765783280f4db60466c36010d94abd3637", "bytes": 139098, "pack": "tar", "into": "node_modules/@mixmark-io/domino", "strip": 1},
+      {"url": "https://registry.npmjs.org/@nodelib/fs.scandir/-/fs.scandir-2.1.5.tgz", "sha256": "a924bfa317c78e8bdbb0bd361522aba431fffe0878bf3699a8cb35a6e50cf94c", "bytes": 6586, "pack": "tar", "into": "node_modules/@nodelib/fs.scandir", "strip": 1},
+      {"url": "https://registry.npmjs.org/@nodelib/fs.stat/-/fs.stat-2.0.5.tgz", "sha256": "d8f8533551f21aca87b3fc2d4bc2e2cc7ab221104902c07da3df20baaf52136b", "bytes": 4182, "pack": "tar", "into": "node_modules/@nodelib/fs.stat", "strip": 1},
+      {"url": "https://registry.npmjs.org/@nodelib/fs.walk/-/fs.walk-1.2.8.tgz", "sha256": "cbf9621f69b822ce97f71e842fea8e7bf9c7e986f01285689ede282092727d3d", "bytes": 7360, "pack": "tar", "into": "node_modules/@nodelib/fs.walk", "strip": 1},
+      {"url": "https://registry.npmjs.org/@one-ini/wasm/-/wasm-0.2.1.tgz", "sha256": "123125e661c374b8f9051a486eca726c88fe318478815168593f9c31bed8a85a", "bytes": 40242, "pack": "tar", "into": "node_modules/@one-ini/wasm", "strip": 1},
+      {"url": "https://registry.npmjs.org/balanced-match/-/balanced-match-4.0.4.tgz", "sha256": "9025508d9125eee531bbc49ce3ae560183975ad595f058c378bd56af4152fb16", "bytes": 4199, "pack": "tar", "into": "node_modules/balanced-match", "strip": 1},
+      {"url": "https://registry.npmjs.org/bash-language-server/-/bash-language-server-5.8.1.tgz", "sha256": "2ae910de8c50f4ec148222bdc580c121f2c621bdacc1225716218ca700f8ec79", "bytes": 390314, "pack": "tar", "into": "node_modules/bash-language-server", "strip": 1},
+      {"url": "https://registry.npmjs.org/brace-expansion/-/brace-expansion-5.1.6.tgz", "sha256": "b48af9ac230f8fc465a12e6d71dc825fad1816d006e8bddbb324d96b80ec85d5", "bytes": 51499, "pack": "tar", "into": "node_modules/brace-expansion", "strip": 1},
+      {"url": "https://registry.npmjs.org/braces/-/braces-3.0.3.tgz", "sha256": "1cd18e862c8640b4568b1425a7df4ee030ff201d45b2da8f9f222d2987494ffc", "bytes": 13972, "pack": "tar", "into": "node_modules/braces", "strip": 1},
+      {"url": "https://registry.npmjs.org/commander/-/commander-14.0.3.tgz", "sha256": "5849703c500e0f324eb01340d8bda1f9ec48fc37bb7be9712eb0dd52aad92f6c", "bytes": 53293, "pack": "tar", "into": "node_modules/commander", "strip": 1},
+      {"url": "https://registry.npmjs.org/editorconfig/-/editorconfig-3.0.2.tgz", "sha256": "f7df2a485de4c64d4ce676270fb9eff6d007ac2f865974a278e4e87b483e0cde", "bytes": 12907, "pack": "tar", "into": "node_modules/editorconfig", "strip": 1},
+      {"url": "https://registry.npmjs.org/fast-glob/-/fast-glob-3.3.3.tgz", "sha256": "5571ed1750bd1e77a0e4b5fea6e9afb3f2eb390a9576358c9aaacd04d3f60de8", "bytes": 25301, "pack": "tar", "into": "node_modules/fast-glob", "strip": 1},
+      {"url": "https://registry.npmjs.org/fastq/-/fastq-1.20.5.tgz", "sha256": "639803a2b1f8121cdddd55696e84f7aa30e1a118b450bdb29c5791199cb1bf33", "bytes": 6399, "pack": "tar", "into": "node_modules/fastq", "strip": 1},
+      {"url": "https://registry.npmjs.org/fill-range/-/fill-range-7.1.1.tgz", "sha256": "1a6c3a3446cb1d693cf6b62785e2f6d8f9596305aff474dd2b31b2d8d427593c", "bytes": 5723, "pack": "tar", "into": "node_modules/fill-range", "strip": 1},
+      {"url": "https://registry.npmjs.org/fuzzy-search/-/fuzzy-search-3.2.1.tgz", "sha256": "9e88cb4421f6052e38d0dc4bf384e3b6df2c5c36782a415c08c03a74096b64ae", "bytes": 127918, "pack": "tar", "into": "node_modules/fuzzy-search", "strip": 1},
+      {"url": "https://registry.npmjs.org/glob-parent/-/glob-parent-5.1.2.tgz", "sha256": "9616afebd18b93592a79d48cce6a841604593ae90563f0ec5554a07b6952d6d5", "bytes": 4853, "pack": "tar", "into": "node_modules/glob-parent", "strip": 1},
+      {"url": "https://registry.npmjs.org/is-extglob/-/is-extglob-2.1.1.tgz", "sha256": "8c5d4286146ad62fc1096981700ce1c22a167708926fca01f9ca74f9bb50bc19", "bytes": 2663, "pack": "tar", "into": "node_modules/is-extglob", "strip": 1},
+      {"url": "https://registry.npmjs.org/is-glob/-/is-glob-4.0.3.tgz", "sha256": "3fe453fb193bb58f6f0505dfb1151230935380b5b55e1f9864261c2aafc1bec6", "bytes": 4255, "pack": "tar", "into": "node_modules/is-glob", "strip": 1},
+      {"url": "https://registry.npmjs.org/is-number/-/is-number-7.0.0.tgz", "sha256": "7b75c1057198cf97696909a9bee176c9c5e9bcb5b03bf3ecef2f484defadd51e", "bytes": 3730, "pack": "tar", "into": "node_modules/is-number", "strip": 1},
+      {"url": "https://registry.npmjs.org/merge2/-/merge2-1.4.1.tgz", "sha256": "b8381291c9b3c859c5b58e75da8bdde64b424344054893c774c68c3c443d7881", "bytes": 3409, "pack": "tar", "into": "node_modules/merge2", "strip": 1},
+      {"url": "https://registry.npmjs.org/micromatch/-/micromatch-4.0.8.tgz", "sha256": "c78d05f20aff3bc95f024b19e53f72998cfc5f69c42b126c49dff8b1b271bc46", "bytes": 14663, "pack": "tar", "into": "node_modules/micromatch", "strip": 1},
+      {"url": "https://registry.npmjs.org/minimatch/-/minimatch-10.2.6.tgz", "sha256": "5a3d2c8074a28229665727e47b8a1090941856a7962905efe05d20d3760355f8", "bytes": 117068, "pack": "tar", "into": "node_modules/minimatch", "strip": 1},
+      {"url": "https://registry.npmjs.org/picomatch/-/picomatch-2.3.2.tgz", "sha256": "4c843ba015bec815ac52116162559ab7b4b4efbd3b86f7fcf38f3d770decace6", "bytes": 23492, "pack": "tar", "into": "node_modules/picomatch", "strip": 1},
+      {"url": "https://registry.npmjs.org/queue-microtask/-/queue-microtask-1.2.3.tgz", "sha256": "ffaf0a20a201865e143aa27e57a83bf69a75547729a65cd3180bcba4f0f29ecd", "bytes": 3676, "pack": "tar", "into": "node_modules/queue-microtask", "strip": 1},
+      {"url": "https://registry.npmjs.org/reusify/-/reusify-1.1.0.tgz", "sha256": "2460004412100eea8e96b98f14d3dfb4e22a6628654e5431d14f974c6201ca18", "bytes": 4683, "pack": "tar", "into": "node_modules/reusify", "strip": 1},
+      {"url": "https://registry.npmjs.org/run-parallel/-/run-parallel-1.2.0.tgz", "sha256": "6ba231f5377e0b18ef7ab0c65ca895708e21f1abff5999b24629436b0ff77ac8", "bytes": 2813, "pack": "tar", "into": "node_modules/run-parallel", "strip": 1},
+      {"url": "https://registry.npmjs.org/semver/-/semver-7.8.6.tgz", "sha256": "c6584c324e8b1e5d0403c6c16ee2b25dd61567c13f0449a58820350c21cd71bf", "bytes": 33566, "pack": "tar", "into": "node_modules/semver", "strip": 1},
+      {"url": "https://registry.npmjs.org/to-regex-range/-/to-regex-range-5.0.1.tgz", "sha256": "a63a255ec20a935c3a3334a6645f9245db36e2319ddf1eb6bc0eab2bfe5b42d7", "bytes": 7479, "pack": "tar", "into": "node_modules/to-regex-range", "strip": 1},
+      {"url": "https://registry.npmjs.org/turndown/-/turndown-7.2.4.tgz", "sha256": "05f61bc3f0aeca5e5cd7f1b5492e26b9040bb00708cd41fb1b0f7b216e296fa0", "bytes": 18729, "pack": "tar", "into": "node_modules/turndown", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-jsonrpc/-/vscode-jsonrpc-9.0.2.tgz", "sha256": "146324fd6311a6b791f57d99906033778ea1d64cada1f5f71707df677e9f04dd", "bytes": 37461, "pack": "tar", "into": "node_modules/vscode-jsonrpc", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-languageserver/-/vscode-languageserver-10.1.1.tgz", "sha256": "df9ae342fa8ce417ad9484af94242a1bf33943ee8c668f9feaa4ad4460cf30be", "bytes": 34238, "pack": "tar", "into": "node_modules/vscode-languageserver", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-languageserver-protocol/-/vscode-languageserver-protocol-3.18.3.tgz", "sha256": "7ea23f403fcd2678d8c220b749d225e59c03a14cd9269ce947304b5179e1769f", "bytes": 64408, "pack": "tar", "into": "node_modules/vscode-languageserver-protocol", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-languageserver-textdocument/-/vscode-languageserver-textdocument-1.0.14.tgz", "sha256": "7d060cfb6ecada7632b8f408bc2ed3dcae16713a0c99ca396cbe4fedbd91092b", "bytes": 8425, "pack": "tar", "into": "node_modules/vscode-languageserver-textdocument", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-languageserver-types/-/vscode-languageserver-types-3.18.3.tgz", "sha256": "8f61029dba7382ef8edeb75022f085daba1e456602aec84899279dc01a26c1cf", "bytes": 79475, "pack": "tar", "into": "node_modules/vscode-languageserver-types", "strip": 1},
+      {"url": "https://registry.npmjs.org/web-tree-sitter/-/web-tree-sitter-0.27.0.tgz", "sha256": "266e839d9d7f89c84ba6ce089ffdec9599b0a668c010308f857baad0570a0d50", "bytes": 1161704, "pack": "tar", "into": "node_modules/web-tree-sitter", "strip": 1},
+      {"url": "https://registry.npmjs.org/zod/-/zod-3.25.76.tgz", "sha256": "9e1f1a05f0dd0c1dab64ee91ceb9bf55cd44d35368c70edda80a2fdc70a88377", "bytes": 583600, "pack": "tar", "into": "node_modules/zod", "strip": 1}
+    ]
+  }
+ },
+ {
+  "id": "yaml",
+  "name": "YAML Language Server",
+  "languages": ["yaml"],
+  "program": ["yaml-language-server", "--stdio"],
+  "own": ["node", "{home}/node_modules/yaml-language-server/bin/yaml-language-server", "--stdio"],
+  "settings": {"yaml": {"schemaStore": {"enable": true, "url": "https://www.schemastore.org/api/json/catalog.json"}, "keyOrdering": false}, "redhat": {"telemetry": {"enabled": false}}},
+  "note": "Once it is there, it reads what may stand in known files, such as docker-compose.yml, from www.schemastore.org.",
+  "install": {
+    "version": "2.0.0",
+    "from": "registry.npmjs.org",
+    "needs": ["node 22"],
+    "downloads": [
+      {"url": "https://registry.npmjs.org/@vscode/l10n/-/l10n-0.0.18.tgz", "sha256": "f1c2dc897488595f6bb42121869f525c6c6a5f7c8dca550754199c3251ed7c5c", "bytes": 4548, "pack": "tar", "into": "node_modules/@vscode/l10n", "strip": 1},
+      {"url": "https://registry.npmjs.org/ajv/-/ajv-8.20.0.tgz", "sha256": "b2f0b3a893bbb8cc5efb6814f08b1499e19e31d5dd73683f5893382f48f6e7b3", "bytes": 217611, "pack": "tar", "into": "node_modules/ajv", "strip": 1},
+      {"url": "https://registry.npmjs.org/ajv-draft-04/-/ajv-draft-04-1.0.0.tgz", "sha256": "b2328acf9b3a5b1b3a098789770c2dd34ed86b5913c904c056091ec10319c2e7", "bytes": 8735, "pack": "tar", "into": "node_modules/ajv-draft-04", "strip": 1},
+      {"url": "https://registry.npmjs.org/ajv-i18n/-/ajv-i18n-4.2.0.tgz", "sha256": "b84c90f14594a447bf59badc6a9b01e75049400186adec9c85b52e1709867239", "bytes": 25980, "pack": "tar", "into": "node_modules/ajv-i18n", "strip": 1},
+      {"url": "https://registry.npmjs.org/fast-deep-equal/-/fast-deep-equal-3.1.3.tgz", "sha256": "b019a0980f27638dc3f85836b0e478f188e00d7a6e5852c0819fa86f56e47b8f", "bytes": 3656, "pack": "tar", "into": "node_modules/fast-deep-equal", "strip": 1},
+      {"url": "https://registry.npmjs.org/fast-uri/-/fast-uri-3.1.9.tgz", "sha256": "4f5a67f7b61110aae7b3ad38e806627f5712f4c150bd38eb804a562e69a9ee5e", "bytes": 50086, "pack": "tar", "into": "node_modules/fast-uri", "strip": 1},
+      {"url": "https://registry.npmjs.org/json-schema-traverse/-/json-schema-traverse-1.0.0.tgz", "sha256": "023222622df29fc274bde5d3590e47aa1d4a8e3c1d6e2aba029948ed79799b21", "bytes": 6074, "pack": "tar", "into": "node_modules/json-schema-traverse", "strip": 1},
+      {"url": "https://registry.npmjs.org/jsonc-parser/-/jsonc-parser-3.3.1.tgz", "sha256": "4a0315b8671e7463bae7af7c142cdf19e9aa7ba39eb36dc2df383b8648e3cbc9", "bytes": 27354, "pack": "tar", "into": "node_modules/jsonc-parser", "strip": 1},
+      {"url": "https://registry.npmjs.org/picomatch/-/picomatch-4.0.7.tgz", "sha256": "697b463be3cdbd9ffc8f4194fd5019a69ddf95875fb703d78b2b115cc9e740a8", "bytes": 24326, "pack": "tar", "into": "node_modules/picomatch", "strip": 1},
+      {"url": "https://registry.npmjs.org/prettier/-/prettier-3.10.3.tgz", "sha256": "ffa3b7561988ecf005bf73684c2a04364470f11c8c12834224bc8915d797467c", "bytes": 3320483, "pack": "tar", "into": "node_modules/prettier", "strip": 1},
+      {"url": "https://registry.npmjs.org/request-light/-/request-light-0.5.8.tgz", "sha256": "4b6d4b48fa05056435b300a4a5f904bacbe0e6ddfa28bb44b729eb64f24375b9", "bytes": 10534, "pack": "tar", "into": "node_modules/request-light", "strip": 1},
+      {"url": "https://registry.npmjs.org/require-from-string/-/require-from-string-2.0.2.tgz", "sha256": "cb694a4965908f7775a0c757f00cf4e624d193cd71d77988fbcca0f597b88d82", "bytes": 1816, "pack": "tar", "into": "node_modules/require-from-string", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-jsonrpc/-/vscode-jsonrpc-9.0.3.tgz", "sha256": "282d3d574a565ab9bea0af6518eadac91221dfd0cd55cfd308662b816a7920a7", "bytes": 37477, "pack": "tar", "into": "node_modules/vscode-jsonrpc", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-languageserver/-/vscode-languageserver-10.1.2.tgz", "sha256": "991c66235ffb604630599a611bbd888768468f4707a6fb8691a977cf72bb286b", "bytes": 34520, "pack": "tar", "into": "node_modules/vscode-languageserver", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-languageserver-protocol/-/vscode-languageserver-protocol-3.18.4.tgz", "sha256": "76ff8f83f7f1bac53e351cd30740ff75610277b65b4043141d359660d88f0dcd", "bytes": 64345, "pack": "tar", "into": "node_modules/vscode-languageserver-protocol", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-languageserver-types/-/vscode-languageserver-types-3.18.4.tgz", "sha256": "83c119b73d1895194087e9376d0916161b5550c210e9e892b65a3e04a43ea68e", "bytes": 79419, "pack": "tar", "into": "node_modules/vscode-languageserver-protocol/node_modules/vscode-languageserver-types", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-languageserver-textdocument/-/vscode-languageserver-textdocument-1.0.16.tgz", "sha256": "3d00e3f62041ffb10b220a14b057116a9812ee41e04cc7eef12a78ca46302599", "bytes": 8576, "pack": "tar", "into": "node_modules/vscode-languageserver-textdocument", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-languageserver-types/-/vscode-languageserver-types-3.18.6.tgz", "sha256": "6060109abc144d5179a4fbac98344d53e4cf10e928d6059f703f6f3ae0f62ed8", "bytes": 79488, "pack": "tar", "into": "node_modules/vscode-languageserver-types", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-uri/-/vscode-uri-3.2.0.tgz", "sha256": "12fa4a47728ca404c3a679e351eda6c54030c8ed3dd9bc6762ab0be1bf04014b", "bytes": 59281, "pack": "tar", "into": "node_modules/vscode-uri", "strip": 1},
+      {"url": "https://registry.npmjs.org/yaml/-/yaml-2.8.3.tgz", "sha256": "9539805d7447def2bed5c5b4acacc283362c5e80abc5d93472b2f35f0cbf85ad", "bytes": 111837, "pack": "tar", "into": "node_modules/yaml", "strip": 1},
+      {"url": "https://registry.npmjs.org/yaml-language-server/-/yaml-language-server-2.0.0.tgz", "sha256": "8dcd68cc8bcdde719def62e651de9744576d3227de2e4ab85961603c92a52423", "bytes": 230439, "pack": "tar", "into": "node_modules/yaml-language-server", "strip": 1}
+    ]
+  }
+ },
+ {
+  "id": "docker",
+  "name": "Dockerfile Language Server",
+  "languages": ["dockerfile"],
+  "program": ["docker-langserver", "--stdio"],
+  "own": ["node", "{home}/node_modules/dockerfile-language-server-nodejs/bin/docker-langserver", "--stdio"],
+  "install": {
+    "version": "0.15.0",
+    "from": "registry.npmjs.org",
+    "needs": ["node 18"],
+    "downloads": [
+      {"url": "https://registry.npmjs.org/dockerfile-ast/-/dockerfile-ast-0.7.1.tgz", "sha256": "86d5054eaeacc5917c0e693a6e18480041a09ee2176a9cc2257c119fbc178b29", "bytes": 39054, "pack": "tar", "into": "node_modules/dockerfile-ast", "strip": 1},
+      {"url": "https://registry.npmjs.org/dockerfile-language-server-nodejs/-/dockerfile-language-server-nodejs-0.15.0.tgz", "sha256": "32ee93b98f43d8d60273019b7ed12a263593ba3a2308442ca7449d49676f480d", "bytes": 20964, "pack": "tar", "into": "node_modules/dockerfile-language-server-nodejs", "strip": 1},
+      {"url": "https://registry.npmjs.org/dockerfile-language-service/-/dockerfile-language-service-0.16.1.tgz", "sha256": "64ad381981cb216d5fc9e1d37f3862541c2ff6a92daf6396e3f0e839a89d890f", "bytes": 51137, "pack": "tar", "into": "node_modules/dockerfile-language-service", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-languageserver-textdocument/-/vscode-languageserver-textdocument-1.0.8.tgz", "sha256": "07131cbc649a953b85d9b654b4301a2b1a9c450a23805666df8676c8a166a0d0", "bytes": 7429, "pack": "tar", "into": "node_modules/dockerfile-language-service/node_modules/vscode-languageserver-textdocument", "strip": 1},
+      {"url": "https://registry.npmjs.org/dockerfile-utils/-/dockerfile-utils-0.16.3.tgz", "sha256": "bde68b44c874c61b1adcdb5a29d7ab38153c58647e5a1a106ca5c6f839974593", "bytes": 31226, "pack": "tar", "into": "node_modules/dockerfile-utils", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-jsonrpc/-/vscode-jsonrpc-8.0.2.tgz", "sha256": "3a4dde1933438cf35131741ae1d246d3965606c5b121ee1c1c1df7f6f8e07203", "bytes": 33983, "pack": "tar", "into": "node_modules/vscode-jsonrpc", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-languageserver/-/vscode-languageserver-8.0.2.tgz", "sha256": "1fc73dd591cd7cb09b775935c70493f98b94218bcd55d58e9318ed7dbc5326a1", "bytes": 32091, "pack": "tar", "into": "node_modules/vscode-languageserver", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-languageserver-protocol/-/vscode-languageserver-protocol-3.17.2.tgz", "sha256": "bc7f157db8c1ac0de18ac38e0b67a588550e315f7541759fd28f9a9c468f32d3", "bytes": 58756, "pack": "tar", "into": "node_modules/vscode-languageserver-protocol", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-languageserver-types/-/vscode-languageserver-types-3.17.2.tgz", "sha256": "35b36dd9d84396a7e6e6dd2ea6058ba355e20f285b5aaf1c6a0ae1822cdbcfeb", "bytes": 70704, "pack": "tar", "into": "node_modules/vscode-languageserver-protocol/node_modules/vscode-languageserver-types", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-languageserver-textdocument/-/vscode-languageserver-textdocument-1.0.16.tgz", "sha256": "3d00e3f62041ffb10b220a14b057116a9812ee41e04cc7eef12a78ca46302599", "bytes": 8576, "pack": "tar", "into": "node_modules/vscode-languageserver-textdocument", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-languageserver-types/-/vscode-languageserver-types-3.17.3.tgz", "sha256": "e16078d54a14ff9f2793a5ab9915e0b442a6142321f0f2c78951f91618c529a5", "bytes": 69557, "pack": "tar", "into": "node_modules/vscode-languageserver-types", "strip": 1}
+    ]
+  }
+ },
+ {
+  "id": "vue",
+  "name": "Vue Language Server",
+  "languages": ["vue"],
+  "own": ["node", "{home}/node_modules/@vue/language-server/bin/vue-language-server.js", "--stdio"],
+  "roots": ["tsconfig.json", "jsconfig.json", "package.json"],
+  "options": {"typescript": {"tsdk": "{home}/node_modules/typescript/lib"}, "vue": {"hybridMode": false}},
+  "install": {
+    "version": "2.2.12",
+    "from": "registry.npmjs.org",
+    "needs": ["node 20"],
+    "downloads": [
+      {"url": "https://registry.npmjs.org/@babel/helper-string-parser/-/helper-string-parser-7.29.20.tgz", "sha256": "e3f9a907f126de04a29e329784d070b6a5bac748c7504c75f3111c5e4d80abd4", "bytes": 8585, "pack": "tar", "into": "node_modules/@babel/helper-string-parser", "strip": 1},
+      {"url": "https://registry.npmjs.org/@babel/helper-validator-identifier/-/helper-validator-identifier-7.29.20.tgz", "sha256": "b0719b2990bdd59c88990151cfc928b13d76e11fa9c7082541370a908d698c1e", "bytes": 14251, "pack": "tar", "into": "node_modules/@babel/helper-validator-identifier", "strip": 1},
+      {"url": "https://registry.npmjs.org/@babel/parser/-/parser-7.29.21.tgz", "sha256": "e9a8c4d2c17678b0e9b471601ac0ad37cbbed863d39fb804506823a2f2856971", "bytes": 461782, "pack": "tar", "into": "node_modules/@babel/parser", "strip": 1},
+      {"url": "https://registry.npmjs.org/@babel/types/-/types-7.29.20.tgz", "sha256": "0682b2d4972a93ed325d21f8f72cd05204d8393efce4d32a67be14c63b12b471", "bytes": 302347, "pack": "tar", "into": "node_modules/@babel/types", "strip": 1},
+      {"url": "https://registry.npmjs.org/@emmetio/abbreviation/-/abbreviation-2.3.3.tgz", "sha256": "04bf8598f3667f6391dd71e785d7d236406f9483266aad82d3078425aedd76b8", "bytes": 34643, "pack": "tar", "into": "node_modules/@emmetio/abbreviation", "strip": 1},
+      {"url": "https://registry.npmjs.org/@emmetio/css-abbreviation/-/css-abbreviation-2.1.8.tgz", "sha256": "ebdf10502278bc7455e64829670a21872f52c7fbdfcf8b4c5e3a3df55815223b", "bytes": 13545, "pack": "tar", "into": "node_modules/@emmetio/css-abbreviation", "strip": 1},
+      {"url": "https://registry.npmjs.org/@emmetio/css-parser/-/css-parser-0.4.1.tgz", "sha256": "b21847dfdfc56130afb521520a35f4abd3fd3d1b03eb9636fc79d8dcda74d5db", "bytes": 17742, "pack": "tar", "into": "node_modules/@emmetio/css-parser", "strip": 1},
+      {"url": "https://registry.npmjs.org/@emmetio/html-matcher/-/html-matcher-1.3.0.tgz", "sha256": "9071db2ef306a14b20d69e0e62d8d574734954c73588a29486063cadc8746a29", "bytes": 25264, "pack": "tar", "into": "node_modules/@emmetio/html-matcher", "strip": 1},
+      {"url": "https://registry.npmjs.org/@emmetio/scanner/-/scanner-1.0.4.tgz", "sha256": "1e9aab50b22abc1e8cca5fc535fcace154e0d8852fd68d05f6e0bbdf0899acc9", "bytes": 5702, "pack": "tar", "into": "node_modules/@emmetio/scanner", "strip": 1},
+      {"url": "https://registry.npmjs.org/@emmetio/stream-reader/-/stream-reader-2.2.0.tgz", "sha256": "9e1e5baaa16416c7ce291a01a2504be71fe4d2b286764697e0acc086d59d5cbc", "bytes": 2382, "pack": "tar", "into": "node_modules/@emmetio/stream-reader", "strip": 1},
+      {"url": "https://registry.npmjs.org/@emmetio/stream-reader-utils/-/stream-reader-utils-0.1.0.tgz", "sha256": "62a0bd85e1827dc6db4487ba11ee2fa796a322f59269fc169cfce5e58c92f310", "bytes": 2642, "pack": "tar", "into": "node_modules/@emmetio/stream-reader-utils", "strip": 1},
+      {"url": "https://registry.npmjs.org/@johnsoncodehk/pug-beautify/-/pug-beautify-0.2.2.tgz", "sha256": "60635aa22b9c1f879f4b1ca02698136a1dcc5111b5f7d500981716657d1748c5", "bytes": 3716, "pack": "tar", "into": "node_modules/@johnsoncodehk/pug-beautify", "strip": 1},
+      {"url": "https://registry.npmjs.org/@volar/language-core/-/language-core-2.4.15.tgz", "sha256": "042e8ab54f34d1a545bb59b3f33a93f3515ad0a18989675aac8021a3379f437e", "bytes": 7619, "pack": "tar", "into": "node_modules/@volar/language-core", "strip": 1},
+      {"url": "https://registry.npmjs.org/@volar/language-server/-/language-server-2.4.15.tgz", "sha256": "d33a1dec55a26f87899e796b8c8efe31909ee955b340b0b028fd41630478da81", "bytes": 24826, "pack": "tar", "into": "node_modules/@volar/language-server", "strip": 1},
+      {"url": "https://registry.npmjs.org/@volar/language-service/-/language-service-2.4.15.tgz", "sha256": "6f0ec3dcad55e0964ddd3784aa18cd849122ae2b97131b60446793de9f46bc18", "bytes": 32633, "pack": "tar", "into": "node_modules/@volar/language-service", "strip": 1},
+      {"url": "https://registry.npmjs.org/@volar/source-map/-/source-map-2.4.15.tgz", "sha256": "c211e4399650eeea44d83145c316a82320f96392c859a615e5ba61eba0e2f23d", "bytes": 4272, "pack": "tar", "into": "node_modules/@volar/source-map", "strip": 1},
+      {"url": "https://registry.npmjs.org/@volar/test-utils/-/test-utils-2.4.15.tgz", "sha256": "b47c7f9fe5325793854f3bfc649ef115d917b2a0d8b40e5a7c0fc0915eb30c04", "bytes": 5499, "pack": "tar", "into": "node_modules/@volar/test-utils", "strip": 1},
+      {"url": "https://registry.npmjs.org/@volar/typescript/-/typescript-2.4.15.tgz", "sha256": "5f76128fb0e727710c37b8dc0af93c0181f198fd9d6b5925b1b8ff7d415d241d", "bytes": 41813, "pack": "tar", "into": "node_modules/@volar/typescript", "strip": 1},
+      {"url": "https://registry.npmjs.org/@vscode/emmet-helper/-/emmet-helper-2.11.0.tgz", "sha256": "47903a07e1613481d66dff359ac89c9be3d0619391a04d5272789894294b7be2", "bytes": 48532, "pack": "tar", "into": "node_modules/@vscode/emmet-helper", "strip": 1},
+      {"url": "https://registry.npmjs.org/@vscode/l10n/-/l10n-0.0.18.tgz", "sha256": "f1c2dc897488595f6bb42121869f525c6c6a5f7c8dca550754199c3251ed7c5c", "bytes": 4548, "pack": "tar", "into": "node_modules/@vscode/l10n", "strip": 1},
+      {"url": "https://registry.npmjs.org/@vue/compiler-core/-/compiler-core-3.5.48.tgz", "sha256": "125fe1f444a817bfd76e3bcc21b11f2e3d869401dda5ba0ce310bd3d4cdc88de", "bytes": 145586, "pack": "tar", "into": "node_modules/@vue/compiler-core", "strip": 1},
+      {"url": "https://registry.npmjs.org/@vue/compiler-dom/-/compiler-dom-3.5.48.tgz", "sha256": "a04b86b03cb4ad430066f363f1b171d73270a795bd9fea794938a1ff612b140c", "bytes": 168532, "pack": "tar", "into": "node_modules/@vue/compiler-dom", "strip": 1},
+      {"url": "https://registry.npmjs.org/@vue/compiler-vue2/-/compiler-vue2-2.7.16.tgz", "sha256": "c8fb39669970b7799446466314ea472e3319ba4aa21e6eaaf3b9311a2ff46c1d", "bytes": 156506, "pack": "tar", "into": "node_modules/@vue/compiler-vue2", "strip": 1},
+      {"url": "https://registry.npmjs.org/@vue/language-core/-/language-core-2.2.12.tgz", "sha256": "ef2579fe5154c62da609bfb869380f13f73b37a58163cfb2ba36fa2ea490b745", "bytes": 72396, "pack": "tar", "into": "node_modules/@vue/language-core", "strip": 1},
+      {"url": "https://registry.npmjs.org/@vue/language-server/-/language-server-2.2.12.tgz", "sha256": "d12e972aee1fdcdd7fac69c9b50599af624e09e08a2995da0d9959f2b66f84e3", "bytes": 4855, "pack": "tar", "into": "node_modules/@vue/language-server", "strip": 1},
+      {"url": "https://registry.npmjs.org/@vue/language-service/-/language-service-2.2.12.tgz", "sha256": "4c595241a01ddee16158bbeaa27ac55f8385189d42dc0038be4ae53ea8ecc588", "bytes": 197130, "pack": "tar", "into": "node_modules/@vue/language-service", "strip": 1},
+      {"url": "https://registry.npmjs.org/@vue/shared/-/shared-3.5.48.tgz", "sha256": "5d4d85aa98d64d23c7336380959f06896b7ba1878cd1212deda38c251f206a80", "bytes": 16412, "pack": "tar", "into": "node_modules/@vue/shared", "strip": 1},
+      {"url": "https://registry.npmjs.org/@vue/typescript-plugin/-/typescript-plugin-2.2.12.tgz", "sha256": "2915d8ca53cf3869b5ee163174c213a5e09e4d8bfcd395e97a58e1f76b0d6cdc", "bytes": 13894, "pack": "tar", "into": "node_modules/@vue/typescript-plugin", "strip": 1},
+      {"url": "https://registry.npmjs.org/acorn/-/acorn-7.4.1.tgz", "sha256": "daf0504df11000adcb815b61f5172f0042ac17c33646706581ab5be3e1dc077b", "bytes": 261243, "pack": "tar", "into": "node_modules/acorn", "strip": 1},
+      {"url": "https://registry.npmjs.org/alien-signals/-/alien-signals-1.0.13.tgz", "sha256": "79cfb53be82473352d8d31fbe2349cec6246914bb6624575f37179c4a71b8fb4", "bytes": 7644, "pack": "tar", "into": "node_modules/alien-signals", "strip": 1},
+      {"url": "https://registry.npmjs.org/async-function/-/async-function-1.0.0.tgz", "sha256": "c196bf959c5478704aa39c11d2d87ce5e05d9cc6d20c3f04fccef74102cc6fdc", "bytes": 4380, "pack": "tar", "into": "node_modules/async-function", "strip": 1},
+      {"url": "https://registry.npmjs.org/async-generator-function/-/async-generator-function-1.0.0.tgz", "sha256": "bd973652f0df84d3d956b8c18a6ad3a88c2796b4e35aa86d0814ce88cf593a45", "bytes": 4504, "pack": "tar", "into": "node_modules/async-generator-function", "strip": 1},
+      {"url": "https://registry.npmjs.org/balanced-match/-/balanced-match-1.0.2.tgz", "sha256": "d854f7abdd0c7a8120cf381e0ad5f972cbd0255f5d987424bd672c8c4fcebcc1", "bytes": 2668, "pack": "tar", "into": "node_modules/balanced-match", "strip": 1},
+      {"url": "https://registry.npmjs.org/brace-expansion/-/brace-expansion-2.1.8.tgz", "sha256": "eb26e9fe6cb6d92d79fe866c567552d5a052749c5438f2eda737639605c7ab5a", "bytes": 10390, "pack": "tar", "into": "node_modules/brace-expansion", "strip": 1},
+      {"url": "https://registry.npmjs.org/call-bind-apply-helpers/-/call-bind-apply-helpers-1.0.2.tgz", "sha256": "073e9ff9dbabedf5c128020a677381e9f92c90188d118830b30a7656a7c37d2c", "bytes": 6067, "pack": "tar", "into": "node_modules/call-bind-apply-helpers", "strip": 1},
+      {"url": "https://registry.npmjs.org/call-bound/-/call-bound-1.0.4.tgz", "sha256": "32086f492fedf1b9b34811f2ee50ca2cca53da5c783f7cd5f939d3f1e86bbd32", "bytes": 6382, "pack": "tar", "into": "node_modules/call-bound", "strip": 1},
+      {"url": "https://registry.npmjs.org/character-parser/-/character-parser-2.2.0.tgz", "sha256": "8c8fdbb2c10df62cfaf4d135ca5fa610e44af4090299651be3ed3ef91e2cc87e", "bytes": 6582, "pack": "tar", "into": "node_modules/character-parser", "strip": 1},
+      {"url": "https://registry.npmjs.org/de-indent/-/de-indent-1.0.2.tgz", "sha256": "d347c00d8980c918099dae8def07ebc9f4659149570b1653c5e1af0b266cd57d", "bytes": 1065, "pack": "tar", "into": "node_modules/de-indent", "strip": 1},
+      {"url": "https://registry.npmjs.org/dunder-proto/-/dunder-proto-1.0.1.tgz", "sha256": "ed1342228c82c10df9921c59d684df516a0cd6ed25b61e5f9d6330895326cfdb", "bytes": 5049, "pack": "tar", "into": "node_modules/dunder-proto", "strip": 1},
+      {"url": "https://registry.npmjs.org/emmet/-/emmet-2.4.11.tgz", "sha256": "11867ac4d973092529c5e37e40d7a85b5f39de36e485885e73f5a88302780f20", "bytes": 200556, "pack": "tar", "into": "node_modules/emmet", "strip": 1},
+      {"url": "https://registry.npmjs.org/entities/-/entities-7.0.1.tgz", "sha256": "554b7e2a79fa9eda0439714011fa42d77c6829842faa91e022070015bfd483a0", "bytes": 113587, "pack": "tar", "into": "node_modules/entities", "strip": 1},
+      {"url": "https://registry.npmjs.org/es-define-property/-/es-define-property-1.0.1.tgz", "sha256": "5986b8b13121340a8b0d5c7d8f0f961aa80ef3a74515ca9cb7a78d86ed0385f7", "bytes": 4431, "pack": "tar", "into": "node_modules/es-define-property", "strip": 1},
+      {"url": "https://registry.npmjs.org/es-errors/-/es-errors-1.3.0.tgz", "sha256": "d14dd1c35b4bd3b8aca3219fd3627eb7f3eb49cf6b4c8a7ca58b91fd7a190993", "bytes": 5338, "pack": "tar", "into": "node_modules/es-errors", "strip": 1},
+      {"url": "https://registry.npmjs.org/es-object-atoms/-/es-object-atoms-1.1.2.tgz", "sha256": "f295c5df6751c65b4b9492b03c88fab5e13419de28a51ecdf17e693b4a421af0", "bytes": 4820, "pack": "tar", "into": "node_modules/es-object-atoms", "strip": 1},
+      {"url": "https://registry.npmjs.org/estree-walker/-/estree-walker-2.0.2.tgz", "sha256": "302931e539a9c5568d56634119290c4df9a7bde64a2f2dbc646d6013e3b03c58", "bytes": 8353, "pack": "tar", "into": "node_modules/estree-walker", "strip": 1},
+      {"url": "https://registry.npmjs.org/function-bind/-/function-bind-1.1.2.tgz", "sha256": "704402651b02a1454f17d445fc7dd716efc282d059407126d58ef30a47e807aa", "bytes": 9799, "pack": "tar", "into": "node_modules/function-bind", "strip": 1},
+      {"url": "https://registry.npmjs.org/generator-function/-/generator-function-2.0.1.tgz", "sha256": "817d539f17b5c53295c82f50380c4c79608a15d70f753d26496cdf1a194acb66", "bytes": 4441, "pack": "tar", "into": "node_modules/generator-function", "strip": 1},
+      {"url": "https://registry.npmjs.org/get-intrinsic/-/get-intrinsic-1.3.1.tgz", "sha256": "d39386313a24e73214aad6709450d292551f6763ff3c512db7f8aedf6c2755af", "bytes": 13886, "pack": "tar", "into": "node_modules/get-intrinsic", "strip": 1},
+      {"url": "https://registry.npmjs.org/get-proto/-/get-proto-1.0.1.tgz", "sha256": "eb2cc52afb1f1fd82c5fc2a58c2380f0f16fdcdb5631538f3c66887435d70681", "bytes": 4474, "pack": "tar", "into": "node_modules/get-proto", "strip": 1},
+      {"url": "https://registry.npmjs.org/gopd/-/gopd-1.2.0.tgz", "sha256": "d536d0de4dd285dc1468fbb7f39334a47ee0eec9c27f9b626a6e71466c9fda82", "bytes": 4584, "pack": "tar", "into": "node_modules/gopd", "strip": 1},
+      {"url": "https://registry.npmjs.org/has-symbols/-/has-symbols-1.1.0.tgz", "sha256": "4460c7532f28b8df2ddc9a1ec17816d43c24d4b9591dc6c5936b82f7f86ae7c5", "bytes": 8059, "pack": "tar", "into": "node_modules/has-symbols", "strip": 1},
+      {"url": "https://registry.npmjs.org/has-tostringtag/-/has-tostringtag-1.0.2.tgz", "sha256": "dc1c74e3f1179a6271f84747d72c89f258aa46ad3e6464fae0e41737a7f0ef7b", "bytes": 6465, "pack": "tar", "into": "node_modules/has-tostringtag", "strip": 1},
+      {"url": "https://registry.npmjs.org/hasown/-/hasown-2.0.4.tgz", "sha256": "e9d2b03f95573600e1c13124ce618e3142ed2c538d164595bedcd4408b8a4e4c", "bytes": 4608, "pack": "tar", "into": "node_modules/hasown", "strip": 1},
+      {"url": "https://registry.npmjs.org/he/-/he-1.2.0.tgz", "sha256": "777a7c030c1b6c0bbe8638136dcc5cedbb36b1082f821b06648de5d7d11c1b68", "bytes": 40278, "pack": "tar", "into": "node_modules/he", "strip": 1},
+      {"url": "https://registry.npmjs.org/is-expression/-/is-expression-4.0.0.tgz", "sha256": "6c821f160a11fb907a57a687e46fa72097bfd952c7e4dbe571b52431670e9848", "bytes": 2844, "pack": "tar", "into": "node_modules/is-expression", "strip": 1},
+      {"url": "https://registry.npmjs.org/is-regex/-/is-regex-1.2.1.tgz", "sha256": "a73e499153621af82d1f0f1ba77f21a01f95612b09d50d57253fc9e123a98b0d", "bytes": 12196, "pack": "tar", "into": "node_modules/is-regex", "strip": 1},
+      {"url": "https://registry.npmjs.org/jsonc-parser/-/jsonc-parser-2.3.1.tgz", "sha256": "b0a8126281d0bfca3a647661f6aacf9630d658adfc15b196fff58c81e3f1ab8c", "bytes": 30794, "pack": "tar", "into": "node_modules/jsonc-parser", "strip": 1},
+      {"url": "https://registry.npmjs.org/math-intrinsics/-/math-intrinsics-1.1.0.tgz", "sha256": "b8c2c35575493dc086df88cfc468a9e2651b6617336480ab3f00fcf853f443a7", "bytes": 6355, "pack": "tar", "into": "node_modules/math-intrinsics", "strip": 1},
+      {"url": "https://registry.npmjs.org/minimatch/-/minimatch-9.0.9.tgz", "sha256": "7d28c9a3ef17ce542093c78ec191481503e2711d29db1bd1522062303ab40478", "bytes": 101396, "pack": "tar", "into": "node_modules/minimatch", "strip": 1},
+      {"url": "https://registry.npmjs.org/muggle-string/-/muggle-string-0.4.1.tgz", "sha256": "626315ee7cc1981c08139999aba9afa694b67aa9d659822f8b53b9e358278067", "bytes": 7359, "pack": "tar", "into": "node_modules/muggle-string", "strip": 1},
+      {"url": "https://registry.npmjs.org/object-assign/-/object-assign-4.1.1.tgz", "sha256": "782d726a263ba7b26cced612af97b80035516df4b0cd788524e7b2cebc4e29ed", "bytes": 2675, "pack": "tar", "into": "node_modules/object-assign", "strip": 1},
+      {"url": "https://registry.npmjs.org/path-browserify/-/path-browserify-1.0.1.tgz", "sha256": "74ad6965c6f8cb61d17b1798d48095c3238eca5707b517640a12150f17b8f93d", "bytes": 12477, "pack": "tar", "into": "node_modules/path-browserify", "strip": 1},
+      {"url": "https://registry.npmjs.org/pug-error/-/pug-error-2.1.0.tgz", "sha256": "43d9448c1c3c0afb6db358255f816ab97cb778e93d633b120fd621f80d878c98", "bytes": 9060, "pack": "tar", "into": "node_modules/pug-error", "strip": 1},
+      {"url": "https://registry.npmjs.org/pug-lexer/-/pug-lexer-5.0.1.tgz", "sha256": "21012b133c17080002b6c6347206bff769f2d64c9a3a466150b4734b64b81809", "bytes": 13704, "pack": "tar", "into": "node_modules/pug-lexer", "strip": 1},
+      {"url": "https://registry.npmjs.org/pug-parser/-/pug-parser-6.0.0.tgz", "sha256": "d126ac2684da60b20a937c61029bcb0b0d5613755099dacdd616e26cfd1da9fc", "bytes": 7937, "pack": "tar", "into": "node_modules/pug-parser", "strip": 1},
+      {"url": "https://registry.npmjs.org/request-light/-/request-light-0.7.0.tgz", "sha256": "15d60d0da12c1e9eff0bc8f0f00417e760b672165fe9a77b64639de29285ace5", "bytes": 12422, "pack": "tar", "into": "node_modules/request-light", "strip": 1},
+      {"url": "https://registry.npmjs.org/semver/-/semver-7.8.6.tgz", "sha256": "c6584c324e8b1e5d0403c6c16ee2b25dd61567c13f0449a58820350c21cd71bf", "bytes": 33566, "pack": "tar", "into": "node_modules/semver", "strip": 1},
+      {"url": "https://registry.npmjs.org/source-map-js/-/source-map-js-1.3.0.tgz", "sha256": "93b42c8ee33df072842141fa9218dbf264646db91290fba0cec6b4401aeee08d", "bytes": 42223, "pack": "tar", "into": "node_modules/source-map-js", "strip": 1},
+      {"url": "https://registry.npmjs.org/token-stream/-/token-stream-1.0.0.tgz", "sha256": "98b67de3601abd82a7cdc1ae8650917bf49f1f94feda7d6266ac055d76e890cd", "bytes": 2310, "pack": "tar", "into": "node_modules/token-stream", "strip": 1},
+      {"url": "https://registry.npmjs.org/typescript/-/typescript-5.9.3.tgz", "sha256": "10e108c9cf7d5f2879053dff18515fb405abf2ccef63eaaf017d9c571687a1d3", "bytes": 4377468, "pack": "tar", "into": "node_modules/typescript", "strip": 1},
+      {"url": "https://registry.npmjs.org/typescript-auto-import-cache/-/typescript-auto-import-cache-0.3.6.tgz", "sha256": "4c4544e27c84b86f816145f192ccc66f5654c10c964c558fcecdefb067b6a17e", "bytes": 15672, "pack": "tar", "into": "node_modules/typescript-auto-import-cache", "strip": 1},
+      {"url": "https://registry.npmjs.org/volar-service-css/-/volar-service-css-0.0.64.tgz", "sha256": "fe53b077625253d53eefcf3b8a96e0eef7aaaead9cbd4903cb6f7a71a4cba6ea", "bytes": 5107, "pack": "tar", "into": "node_modules/volar-service-css", "strip": 1},
+      {"url": "https://registry.npmjs.org/volar-service-emmet/-/volar-service-emmet-0.0.64.tgz", "sha256": "73c578e00befcfd90cd8616989e5ae32d2e16f5864e549375d6adaf0683b6fdd", "bytes": 13730, "pack": "tar", "into": "node_modules/volar-service-emmet", "strip": 1},
+      {"url": "https://registry.npmjs.org/volar-service-html/-/volar-service-html-0.0.64.tgz", "sha256": "6f99207ac8ec2f2ab1d4bc671cb9430d8718c00514cd5ee37c6fa4dadde97107", "bytes": 5672, "pack": "tar", "into": "node_modules/volar-service-html", "strip": 1},
+      {"url": "https://registry.npmjs.org/volar-service-json/-/volar-service-json-0.0.64.tgz", "sha256": "c3536f887552e991404e898f41357d4e7af21a2e964030eebbd8e2b7120070c4", "bytes": 3968, "pack": "tar", "into": "node_modules/volar-service-json", "strip": 1},
+      {"url": "https://registry.npmjs.org/volar-service-pug/-/volar-service-pug-0.0.64.tgz", "sha256": "011e1dff997c820b3ad145250542a92cb73a883dea9614f0121309a7efe6664f", "bytes": 9118, "pack": "tar", "into": "node_modules/volar-service-pug", "strip": 1},
+      {"url": "https://registry.npmjs.org/volar-service-pug-beautify/-/volar-service-pug-beautify-0.0.64.tgz", "sha256": "46521f09c460c16f9711e2a100416408d84c002d8b04c8c0233e487e16b7f5b5", "bytes": 2206, "pack": "tar", "into": "node_modules/volar-service-pug-beautify", "strip": 1},
+      {"url": "https://registry.npmjs.org/volar-service-typescript/-/volar-service-typescript-0.0.64.tgz", "sha256": "e82151f00a92b1bec33681991a88d9bb78e18788854a042420374f242b5353c6", "bytes": 31435, "pack": "tar", "into": "node_modules/volar-service-typescript", "strip": 1},
+      {"url": "https://registry.npmjs.org/volar-service-typescript-twoslash-queries/-/volar-service-typescript-twoslash-queries-0.0.64.tgz", "sha256": "a5f3562215940c931801ce5bc34d823041f19ef6b73694b9d56aa12314e95bda", "bytes": 2164, "pack": "tar", "into": "node_modules/volar-service-typescript-twoslash-queries", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-css-languageservice/-/vscode-css-languageservice-6.3.10.tgz", "sha256": "75dfff4a7b2a9b8df08c17d5444a8224a3701e29fc30c2539db12a7a9ffc9448", "bytes": 451792, "pack": "tar", "into": "node_modules/vscode-css-languageservice", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-languageserver-types/-/vscode-languageserver-types-3.17.5.tgz", "sha256": "d673f9e7f8bbe51351be51c58f32d4dcfa97a670ebb86bc633368394c609cac0", "bytes": 71382, "pack": "tar", "into": "node_modules/vscode-css-languageservice/node_modules/vscode-languageserver-types", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-html-languageservice/-/vscode-html-languageservice-5.6.2.tgz", "sha256": "a519e4029da8cf4d7d4cf6d882307038635f203c505862a4ef68f18fa194322a", "bytes": 279402, "pack": "tar", "into": "node_modules/vscode-html-languageservice", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-json-languageservice/-/vscode-json-languageservice-5.7.2.tgz", "sha256": "18dc41edc48bdcab2da866a5b5f53956ee722b66fffe9d89740d04ba7f505459", "bytes": 84771, "pack": "tar", "into": "node_modules/vscode-json-languageservice", "strip": 1},
+      {"url": "https://registry.npmjs.org/jsonc-parser/-/jsonc-parser-3.3.1.tgz", "sha256": "4a0315b8671e7463bae7af7c142cdf19e9aa7ba39eb36dc2df383b8648e3cbc9", "bytes": 27354, "pack": "tar", "into": "node_modules/vscode-json-languageservice/node_modules/jsonc-parser", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-jsonrpc/-/vscode-jsonrpc-10.0.2.tgz", "sha256": "353a714a8db21f2e015a0cbbf3bd97a848650822845b8f71b447b38de2ea16a5", "bytes": 38193, "pack": "tar", "into": "node_modules/vscode-jsonrpc", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-languageserver/-/vscode-languageserver-9.0.1.tgz", "sha256": "6cd7f463ae7872e588a4dd5ed5149475fe32e53517509a81e715eb0540602412", "bytes": 32720, "pack": "tar", "into": "node_modules/vscode-languageserver", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-languageserver-protocol/-/vscode-languageserver-protocol-3.18.7.tgz", "sha256": "bea7ad2832c19817803aa1dee7fe5e5052f9c6d055289f3598a64e13db6fbbf1", "bytes": 64372, "pack": "tar", "into": "node_modules/vscode-languageserver-protocol", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-languageserver-textdocument/-/vscode-languageserver-textdocument-1.0.16.tgz", "sha256": "3d00e3f62041ffb10b220a14b057116a9812ee41e04cc7eef12a78ca46302599", "bytes": 8576, "pack": "tar", "into": "node_modules/vscode-languageserver-textdocument", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-languageserver-types/-/vscode-languageserver-types-3.18.6.tgz", "sha256": "6060109abc144d5179a4fbac98344d53e4cf10e928d6059f703f6f3ae0f62ed8", "bytes": 79488, "pack": "tar", "into": "node_modules/vscode-languageserver-types", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-jsonrpc/-/vscode-jsonrpc-8.2.0.tgz", "sha256": "3da44531c398f1545074cb728e359a822f35b9f8ac7171c847f42f0728b9c7cb", "bytes": 35427, "pack": "tar", "into": "node_modules/vscode-languageserver/node_modules/vscode-jsonrpc", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-languageserver-protocol/-/vscode-languageserver-protocol-3.17.5.tgz", "sha256": "7473eb2d2163f3f8bea09644f9d803789a195e596b65d3946c4157e583e3ccc8", "bytes": 59008, "pack": "tar", "into": "node_modules/vscode-languageserver/node_modules/vscode-languageserver-protocol", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-languageserver-types/-/vscode-languageserver-types-3.17.5.tgz", "sha256": "d673f9e7f8bbe51351be51c58f32d4dcfa97a670ebb86bc633368394c609cac0", "bytes": 71382, "pack": "tar", "into": "node_modules/vscode-languageserver/node_modules/vscode-languageserver-types", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-nls/-/vscode-nls-5.2.0.tgz", "sha256": "441f95396ae52a4eff2f69770219a522ed13dc0ba69deb982ac9456eda9ca779", "bytes": 20283, "pack": "tar", "into": "node_modules/vscode-nls", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-uri/-/vscode-uri-3.2.0.tgz", "sha256": "12fa4a47728ca404c3a679e351eda6c54030c8ed3dd9bc6762ab0be1bf04014b", "bytes": 59281, "pack": "tar", "into": "node_modules/vscode-uri", "strip": 1}
+    ]
+  }
+ },
+ {
+  "id": "svelte",
+  "name": "Svelte Language Server",
+  "languages": ["svelte"],
+  "own": ["node", "{home}/node_modules/svelte-language-server/bin/server.js", "--stdio"],
+  "roots": ["svelte.config.js", "svelte.config.ts", "tsconfig.json", "jsconfig.json", "package.json"],
+  "options": {"isTrusted": false},
+  "install": {
+    "version": "0.19.3",
+    "from": "registry.npmjs.org",
+    "needs": ["node 20"],
+    "downloads": [
+      {"url": "https://registry.npmjs.org/@emmetio/abbreviation/-/abbreviation-2.3.3.tgz", "sha256": "04bf8598f3667f6391dd71e785d7d236406f9483266aad82d3078425aedd76b8", "bytes": 34643, "pack": "tar", "into": "node_modules/@emmetio/abbreviation", "strip": 1},
+      {"url": "https://registry.npmjs.org/@emmetio/css-abbreviation/-/css-abbreviation-2.1.8.tgz", "sha256": "ebdf10502278bc7455e64829670a21872f52c7fbdfcf8b4c5e3a3df55815223b", "bytes": 13545, "pack": "tar", "into": "node_modules/@emmetio/css-abbreviation", "strip": 1},
+      {"url": "https://registry.npmjs.org/@emmetio/scanner/-/scanner-1.0.4.tgz", "sha256": "1e9aab50b22abc1e8cca5fc535fcace154e0d8852fd68d05f6e0bbdf0899acc9", "bytes": 5702, "pack": "tar", "into": "node_modules/@emmetio/scanner", "strip": 1},
+      {"url": "https://registry.npmjs.org/@jridgewell/gen-mapping/-/gen-mapping-0.3.13.tgz", "sha256": "bc16f658c1f6d63e0c8738ab881d03f49f1955d8f853cdcb8f7d315cf62f0082", "bytes": 17972, "pack": "tar", "into": "node_modules/@jridgewell/gen-mapping", "strip": 1},
+      {"url": "https://registry.npmjs.org/@jridgewell/remapping/-/remapping-2.3.5.tgz", "sha256": "70b16782a39ad16672e47c33473559a25bff9640214df91cb9dd153005d71a02", "bytes": 14624, "pack": "tar", "into": "node_modules/@jridgewell/remapping", "strip": 1},
+      {"url": "https://registry.npmjs.org/@jridgewell/resolve-uri/-/resolve-uri-3.1.3.tgz", "sha256": "09e2fd7a6d33bac00b0f2d8a40701c941fcc25c968be108568650f6a06b8fb22", "bytes": 9689, "pack": "tar", "into": "node_modules/@jridgewell/resolve-uri", "strip": 1},
+      {"url": "https://registry.npmjs.org/@jridgewell/sourcemap-codec/-/sourcemap-codec-1.6.0.tgz", "sha256": "f30a35f6af8c347d01b8ff2f8662272f7d986cf21b916704d86c249a90b97e25", "bytes": 18401, "pack": "tar", "into": "node_modules/@jridgewell/sourcemap-codec", "strip": 1},
+      {"url": "https://registry.npmjs.org/@jridgewell/trace-mapping/-/trace-mapping-0.3.31.tgz", "sha256": "c64c71a119630d5abe8246889edf334b2ca9ddad094e20d623332956b1453ccf", "bytes": 30747, "pack": "tar", "into": "node_modules/@jridgewell/trace-mapping", "strip": 1},
+      {"url": "https://registry.npmjs.org/@sveltejs/acorn-typescript/-/acorn-typescript-1.0.13.tgz", "sha256": "46fee4ac973bd1b8ea7b520ef7e1f1af93eee80eed593adeaaee021ab33a8018", "bytes": 45155, "pack": "tar", "into": "node_modules/@sveltejs/acorn-typescript", "strip": 1},
+      {"url": "https://registry.npmjs.org/@sveltejs/load-config/-/load-config-0.2.4.tgz", "sha256": "7a14aad806c561f58fe29fefa3c183294ad16e746e42bcc4f2b79b3c7cd6aa95", "bytes": 6987, "pack": "tar", "into": "node_modules/@sveltejs/load-config", "strip": 1},
+      {"url": "https://registry.npmjs.org/@types/estree/-/estree-1.0.11.tgz", "sha256": "7a36d18f2a13dec9bf6b2f51ddfdefc9f7e11478a9d651f08149277f74b76850", "bytes": 5988, "pack": "tar", "into": "node_modules/@types/estree", "strip": 1},
+      {"url": "https://registry.npmjs.org/@vscode/emmet-helper/-/emmet-helper-2.8.4.tgz", "sha256": "e6bca0a373217610c5f9e14be9e2d4f7ae8446d3263046e86458f6884e7aed25", "bytes": 47738, "pack": "tar", "into": "node_modules/@vscode/emmet-helper", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-uri/-/vscode-uri-2.1.2.tgz", "sha256": "35387265515bcd64fbd5b070081a5d97421b56eb0217a5565a8e0c3ae24abc76", "bytes": 11678, "pack": "tar", "into": "node_modules/@vscode/emmet-helper/node_modules/vscode-uri", "strip": 1},
+      {"url": "https://registry.npmjs.org/@vscode/l10n/-/l10n-0.0.18.tgz", "sha256": "f1c2dc897488595f6bb42121869f525c6c6a5f7c8dca550754199c3251ed7c5c", "bytes": 4548, "pack": "tar", "into": "node_modules/@vscode/l10n", "strip": 1},
+      {"url": "https://registry.npmjs.org/acorn/-/acorn-8.19.2.tgz", "sha256": "1ba033910f0e1ad8619193ab37c1319eaea004a103501f346585732f4bf1cba8", "bytes": 135632, "pack": "tar", "into": "node_modules/acorn", "strip": 1},
+      {"url": "https://registry.npmjs.org/aria-query/-/aria-query-5.3.1.tgz", "sha256": "ba773154f8e64c1fbd4692b4fb95b2516e43eb766eceb00f68bffa422621f111", "bytes": 25971, "pack": "tar", "into": "node_modules/aria-query", "strip": 1},
+      {"url": "https://registry.npmjs.org/axobject-query/-/axobject-query-4.1.0.tgz", "sha256": "040d97829212e5e9f48fb4069ca38d2d23b34d4e65b7c7cab2a55ae3546c8d02", "bytes": 19716, "pack": "tar", "into": "node_modules/axobject-query", "strip": 1},
+      {"url": "https://registry.npmjs.org/chokidar/-/chokidar-4.0.3.tgz", "sha256": "61a29da9d314c2cd33a7be7327014814c4620673e3d4be41b120aa8544868389", "bytes": 25133, "pack": "tar", "into": "node_modules/chokidar", "strip": 1},
+      {"url": "https://registry.npmjs.org/dedent-js/-/dedent-js-1.0.1.tgz", "sha256": "9327b727b36079843be7ddab1330ca9a5e5b3ed334ef7d199b5c4ab638aa9dd5", "bytes": 2908, "pack": "tar", "into": "node_modules/dedent-js", "strip": 1},
+      {"url": "https://registry.npmjs.org/defu/-/defu-6.1.7.tgz", "sha256": "c9a6777f6837633e4eba91ed78dbd0be2d27ab0d9c53948dac6b927c819fbcd3", "bytes": 4897, "pack": "tar", "into": "node_modules/defu", "strip": 1},
+      {"url": "https://registry.npmjs.org/devalue/-/devalue-6.0.4.tgz", "sha256": "38de089163cafc3d85dd3f9f33cb925bc1f7eaa20ee05d561074cd53770ffdb6", "bytes": 36674, "pack": "tar", "into": "node_modules/devalue", "strip": 1},
+      {"url": "https://registry.npmjs.org/emmet/-/emmet-2.4.11.tgz", "sha256": "11867ac4d973092529c5e37e40d7a85b5f39de36e485885e73f5a88302780f20", "bytes": 200556, "pack": "tar", "into": "node_modules/emmet", "strip": 1},
+      {"url": "https://registry.npmjs.org/esm-env/-/esm-env-1.2.2.tgz", "sha256": "426a193e24a734dc94bfe27c4d5595fcd91296562f23beaabc3650fc1446322e", "bytes": 2183, "pack": "tar", "into": "node_modules/esm-env", "strip": 1},
+      {"url": "https://registry.npmjs.org/esrap/-/esrap-2.4.2.tgz", "sha256": "af81c9d67e1b4b08e17c89d78043a768fc910fb7afb70c8df604d3615854611a", "bytes": 31006, "pack": "tar", "into": "node_modules/esrap", "strip": 1},
+      {"url": "https://registry.npmjs.org/estree-walker/-/estree-walker-2.0.2.tgz", "sha256": "302931e539a9c5568d56634119290c4df9a7bde64a2f2dbc646d6013e3b03c58", "bytes": 8353, "pack": "tar", "into": "node_modules/estree-walker", "strip": 1},
+      {"url": "https://registry.npmjs.org/fdir/-/fdir-6.5.0.tgz", "sha256": "241ddcd9f31e2a1fca405326017dbb8333ce174198e887f0f96387c29f0d365e", "bytes": 9742, "pack": "tar", "into": "node_modules/fdir", "strip": 1},
+      {"url": "https://registry.npmjs.org/globrex/-/globrex-0.1.2.tgz", "sha256": "cb8c2f6bc5d54fcd7a6a39f6efb964eba510768e61ca34e079062ca69ff56160", "bytes": 4872, "pack": "tar", "into": "node_modules/globrex", "strip": 1},
+      {"url": "https://registry.npmjs.org/is-reference/-/is-reference-3.0.3.tgz", "sha256": "ca4b7634e99eb3e05df043785e554fd6c0bd28197dd9722445c4193a660f33f0", "bytes": 1724, "pack": "tar", "into": "node_modules/is-reference", "strip": 1},
+      {"url": "https://registry.npmjs.org/jsonc-parser/-/jsonc-parser-2.3.1.tgz", "sha256": "b0a8126281d0bfca3a647661f6aacf9630d658adfc15b196fff58c81e3f1ab8c", "bytes": 30794, "pack": "tar", "into": "node_modules/jsonc-parser", "strip": 1},
+      {"url": "https://registry.npmjs.org/locate-character/-/locate-character-3.0.0.tgz", "sha256": "a7925696d7983216a5d4f0383fbcf87b63a9bb36bca205d40fc4ccba1db12585", "bytes": 2113, "pack": "tar", "into": "node_modules/locate-character", "strip": 1},
+      {"url": "https://registry.npmjs.org/magic-string/-/magic-string-0.30.21.tgz", "sha256": "fa49762567dca44e8ccf327f365d250e04c482bf7a4ed0ae7d03659b09ac656f", "bytes": 89981, "pack": "tar", "into": "node_modules/magic-string", "strip": 1},
+      {"url": "https://registry.npmjs.org/prettier/-/prettier-3.3.3.tgz", "sha256": "2f1ecb0ab57a588e0d4d40d3d45239e71ebd8f0190199d0d3f87fe2283639f46", "bytes": 1985011, "pack": "tar", "into": "node_modules/prettier", "strip": 1},
+      {"url": "https://registry.npmjs.org/prettier-plugin-svelte/-/prettier-plugin-svelte-3.5.2.tgz", "sha256": "bcda479679243902710d35e72b47598cb43f717b6cd5962dcef82ed1a18a8196", "bytes": 95754, "pack": "tar", "into": "node_modules/prettier-plugin-svelte", "strip": 1},
+      {"url": "https://registry.npmjs.org/prettier-plugin-svelte/-/prettier-plugin-svelte-4.2.0.tgz", "sha256": "9d6079eb4d587ddd30e1e31ec2e9d38214ac3445ed6352338a3598caa12b1eb1", "bytes": 102361, "pack": "tar", "into": "node_modules/prettier-plugin-svelte4", "strip": 1},
+      {"url": "https://registry.npmjs.org/readdirp/-/readdirp-4.1.2.tgz", "sha256": "766ea2ba6314aefe6b939c9bbe3999cc473286578aeb1c3805338c2dbd655f5a", "bytes": 8047, "pack": "tar", "into": "node_modules/readdirp", "strip": 1},
+      {"url": "https://registry.npmjs.org/scule/-/scule-1.3.0.tgz", "sha256": "900aa1856e902a53de587ba5e302e188b060ddc854691610045e3c2a8b01f8d7", "bytes": 4793, "pack": "tar", "into": "node_modules/scule", "strip": 1},
+      {"url": "https://registry.npmjs.org/semver/-/semver-7.8.6.tgz", "sha256": "c6584c324e8b1e5d0403c6c16ee2b25dd61567c13f0449a58820350c21cd71bf", "bytes": 33566, "pack": "tar", "into": "node_modules/semver", "strip": 1},
+      {"url": "https://registry.npmjs.org/svelte/-/svelte-5.63.0.tgz", "sha256": "c9a56d5b41bd831d2977de8d704f75277f922e6a6f0c326bfa816a6c685116ad", "bytes": 830191, "pack": "tar", "into": "node_modules/svelte", "strip": 1},
+      {"url": "https://registry.npmjs.org/svelte-language-server/-/svelte-language-server-0.19.3.tgz", "sha256": "77dc0323d1a5362a96e7ab1cdbf906b789dec6feb9a661f22a2ec41c7bd8835c", "bytes": 486592, "pack": "tar", "into": "node_modules/svelte-language-server", "strip": 1},
+      {"url": "https://registry.npmjs.org/svelte2tsx/-/svelte2tsx-0.7.68.tgz", "sha256": "b4626991eaf44e78e9081096e5ab6d0d863434228793e2fb1b64eb9fd2863a8f", "bytes": 343022, "pack": "tar", "into": "node_modules/svelte2tsx", "strip": 1},
+      {"url": "https://registry.npmjs.org/typescript/-/typescript-6.0.3.tgz", "sha256": "33cd0ee1beaa8c9e9d15a9da836c62ddea4c34a42d7c2d349dbc80d94165d22a", "bytes": 4515854, "pack": "tar", "into": "node_modules/typescript", "strip": 1},
+      {"url": "https://registry.npmjs.org/typescript-auto-import-cache/-/typescript-auto-import-cache-0.3.6.tgz", "sha256": "4c4544e27c84b86f816145f192ccc66f5654c10c964c558fcecdefb067b6a17e", "bytes": 15672, "pack": "tar", "into": "node_modules/typescript-auto-import-cache", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-css-languageservice/-/vscode-css-languageservice-6.3.10.tgz", "sha256": "75dfff4a7b2a9b8df08c17d5444a8224a3701e29fc30c2539db12a7a9ffc9448", "bytes": 451792, "pack": "tar", "into": "node_modules/vscode-css-languageservice", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-html-languageservice/-/vscode-html-languageservice-5.4.0.tgz", "sha256": "20d043ab542818ba75dfe81d93a02e8073177cc4354aa04de7ccca8cdfe408e0", "bytes": 277787, "pack": "tar", "into": "node_modules/vscode-html-languageservice", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-jsonrpc/-/vscode-jsonrpc-8.2.0.tgz", "sha256": "3da44531c398f1545074cb728e359a822f35b9f8ac7171c847f42f0728b9c7cb", "bytes": 35427, "pack": "tar", "into": "node_modules/vscode-jsonrpc", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-languageserver/-/vscode-languageserver-9.0.1.tgz", "sha256": "6cd7f463ae7872e588a4dd5ed5149475fe32e53517509a81e715eb0540602412", "bytes": 32720, "pack": "tar", "into": "node_modules/vscode-languageserver", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-languageserver-protocol/-/vscode-languageserver-protocol-3.17.5.tgz", "sha256": "7473eb2d2163f3f8bea09644f9d803789a195e596b65d3946c4157e583e3ccc8", "bytes": 59008, "pack": "tar", "into": "node_modules/vscode-languageserver-protocol", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-languageserver-textdocument/-/vscode-languageserver-textdocument-1.0.16.tgz", "sha256": "3d00e3f62041ffb10b220a14b057116a9812ee41e04cc7eef12a78ca46302599", "bytes": 8576, "pack": "tar", "into": "node_modules/vscode-languageserver-textdocument", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-languageserver-types/-/vscode-languageserver-types-3.17.5.tgz", "sha256": "d673f9e7f8bbe51351be51c58f32d4dcfa97a670ebb86bc633368394c609cac0", "bytes": 71382, "pack": "tar", "into": "node_modules/vscode-languageserver-types", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-nls/-/vscode-nls-5.2.0.tgz", "sha256": "441f95396ae52a4eff2f69770219a522ed13dc0ba69deb982ac9456eda9ca779", "bytes": 20283, "pack": "tar", "into": "node_modules/vscode-nls", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-uri/-/vscode-uri-3.1.0.tgz", "sha256": "c6ec752d7a4858237389b23fb4d5ac05c2f1f606071cd212a9b54730e43cfc54", "bytes": 59768, "pack": "tar", "into": "node_modules/vscode-uri", "strip": 1},
+      {"url": "https://registry.npmjs.org/zimmerframe/-/zimmerframe-1.1.5.tgz", "sha256": "48e1f7d15fa92c8a92f7680ac790486a749071af9e5cc1e9740f7e56c461c5e3", "bytes": 5223, "pack": "tar", "into": "node_modules/zimmerframe", "strip": 1}
+    ]
+  }
+ },
+ {
+  "id": "astro",
+  "name": "Astro Language Server",
+  "languages": ["astro"],
+  "own": ["node", "{home}/node_modules/@astrojs/language-server/bin/nodeServer.js", "--stdio"],
+  "roots": ["astro.config.mjs", "astro.config.ts", "tsconfig.json", "package.json"],
+  "runs": "its own copy of prettier, when it formats a file",
+  "options": {"typescript": {"tsdk": "{home}/node_modules/typescript/lib"}},
+  "install": {
+    "version": "2.17.5",
+    "from": "registry.npmjs.org",
+    "needs": ["node 20"],
+    "downloads": [
+      {"url": "https://registry.npmjs.org/@astrojs/astro2tsx/-/astro2tsx-0.1.6.tgz", "sha256": "d7be1c47ea87b7cebdfc5a0b7f2f3c3e42b1dd2b219d1df0dc58031ea8d88fdb", "bytes": 526154, "pack": "tar", "into": "node_modules/@astrojs/astro2tsx", "strip": 1},
+      {"url": "https://registry.npmjs.org/@astrojs/language-server/-/language-server-2.17.5.tgz", "sha256": "356f640dd4e35f4d965cf9f340a92a7bf1e0380e8404ceac06d73d0046b15b25", "bytes": 50924, "pack": "tar", "into": "node_modules/@astrojs/language-server", "strip": 1},
+      {"url": "https://registry.npmjs.org/@astrojs/yaml2ts/-/yaml2ts-0.2.4.tgz", "sha256": "73dbace18980fcbc1bc5f832af257b534d2fb9dcfb3b2a3d2d420c46c92058af", "bytes": 3781, "pack": "tar", "into": "node_modules/@astrojs/yaml2ts", "strip": 1},
+      {"url": "https://registry.npmjs.org/@emmetio/abbreviation/-/abbreviation-2.3.3.tgz", "sha256": "04bf8598f3667f6391dd71e785d7d236406f9483266aad82d3078425aedd76b8", "bytes": 34643, "pack": "tar", "into": "node_modules/@emmetio/abbreviation", "strip": 1},
+      {"url": "https://registry.npmjs.org/@emmetio/css-abbreviation/-/css-abbreviation-2.1.8.tgz", "sha256": "ebdf10502278bc7455e64829670a21872f52c7fbdfcf8b4c5e3a3df55815223b", "bytes": 13545, "pack": "tar", "into": "node_modules/@emmetio/css-abbreviation", "strip": 1},
+      {"url": "https://registry.npmjs.org/@emmetio/css-parser/-/css-parser-0.4.1.tgz", "sha256": "b21847dfdfc56130afb521520a35f4abd3fd3d1b03eb9636fc79d8dcda74d5db", "bytes": 17742, "pack": "tar", "into": "node_modules/@emmetio/css-parser", "strip": 1},
+      {"url": "https://registry.npmjs.org/@emmetio/html-matcher/-/html-matcher-1.3.0.tgz", "sha256": "9071db2ef306a14b20d69e0e62d8d574734954c73588a29486063cadc8746a29", "bytes": 25264, "pack": "tar", "into": "node_modules/@emmetio/html-matcher", "strip": 1},
+      {"url": "https://registry.npmjs.org/@emmetio/scanner/-/scanner-1.0.4.tgz", "sha256": "1e9aab50b22abc1e8cca5fc535fcace154e0d8852fd68d05f6e0bbdf0899acc9", "bytes": 5702, "pack": "tar", "into": "node_modules/@emmetio/scanner", "strip": 1},
+      {"url": "https://registry.npmjs.org/@emmetio/stream-reader/-/stream-reader-2.2.0.tgz", "sha256": "9e1e5baaa16416c7ce291a01a2504be71fe4d2b286764697e0acc086d59d5cbc", "bytes": 2382, "pack": "tar", "into": "node_modules/@emmetio/stream-reader", "strip": 1},
+      {"url": "https://registry.npmjs.org/@emmetio/stream-reader-utils/-/stream-reader-utils-0.1.0.tgz", "sha256": "62a0bd85e1827dc6db4487ba11ee2fa796a322f59269fc169cfce5e58c92f310", "bytes": 2642, "pack": "tar", "into": "node_modules/@emmetio/stream-reader-utils", "strip": 1},
+      {"url": "https://registry.npmjs.org/@emnapi/core/-/core-2.0.0-beta.3.tgz", "sha256": "1ef535ce5e2e1c0d908a49dd1818de996055e70e2d8e80ca883a170c48a9da16", "bytes": 114172, "pack": "tar", "into": "node_modules/@emnapi/core", "strip": 1},
+      {"url": "https://registry.npmjs.org/@emnapi/runtime/-/runtime-2.0.0-beta.3.tgz", "sha256": "afe5853c135fb6f27ec0398561377e63a58edfb31b6d2444cdefd4b6d669d4db", "bytes": 62386, "pack": "tar", "into": "node_modules/@emnapi/runtime", "strip": 1},
+      {"url": "https://registry.npmjs.org/@emnapi/wasi-threads/-/wasi-threads-2.2.0.tgz", "sha256": "f4c934b40a8a60763115a1da4e570fc8f2a549f9c0fac468c6a91169a154e110", "bytes": 12351, "pack": "tar", "into": "node_modules/@emnapi/wasi-threads", "strip": 1},
+      {"url": "https://registry.npmjs.org/@napi-rs/wasm-runtime/-/wasm-runtime-1.2.7.tgz", "sha256": "4910adfce6763d0badf5b0c6b841db9051afbb7550198dee7c6b979b4abe90fd", "bytes": 160034, "pack": "tar", "into": "node_modules/@napi-rs/wasm-runtime", "strip": 1},
+      {"url": "https://registry.npmjs.org/@tybys/wasm-util/-/wasm-util-0.10.5.tgz", "sha256": "2fde32883fdd2533f5c594b6bd861456ba1f351170878b10df5158d849c95499", "bytes": 140980, "pack": "tar", "into": "node_modules/@tybys/wasm-util", "strip": 1},
+      {"url": "https://registry.npmjs.org/@volar/kit/-/kit-2.4.36.tgz", "sha256": "09c1f0354f457ae1cec9870a48d00e8554be38ede7fd2dc61955c833da77a320", "bytes": 7204, "pack": "tar", "into": "node_modules/@volar/kit", "strip": 1},
+      {"url": "https://registry.npmjs.org/@volar/language-core/-/language-core-2.4.36.tgz", "sha256": "7ec4b4cd437ab8c8d737a0b8ac016014d68c2063808fe9cd9d459e9181c20b2e", "bytes": 7783, "pack": "tar", "into": "node_modules/@volar/language-core", "strip": 1},
+      {"url": "https://registry.npmjs.org/@volar/language-server/-/language-server-2.4.36.tgz", "sha256": "557c51b7bd8ff974436354834664fcfeef10ee8a1e23740fa2768dc5d53312af", "bytes": 26016, "pack": "tar", "into": "node_modules/@volar/language-server", "strip": 1},
+      {"url": "https://registry.npmjs.org/@volar/language-service/-/language-service-2.4.36.tgz", "sha256": "c1acfe14f48cab2a82dcdf66a7608eb33b9f5eb2373fc84c8862b2929b00373a", "bytes": 33779, "pack": "tar", "into": "node_modules/@volar/language-service", "strip": 1},
+      {"url": "https://registry.npmjs.org/@volar/source-map/-/source-map-2.4.36.tgz", "sha256": "5dcc22d531200703b54a660ee74d8c5e34d3463dd540bbebed8dc1c0a60773f9", "bytes": 4333, "pack": "tar", "into": "node_modules/@volar/source-map", "strip": 1},
+      {"url": "https://registry.npmjs.org/@volar/typescript/-/typescript-2.4.36.tgz", "sha256": "c4da7425ed18080e6bdaf358dddb3fa96f212eedcbcea7728b35be687f9a0521", "bytes": 55887, "pack": "tar", "into": "node_modules/@volar/typescript", "strip": 1},
+      {"url": "https://registry.npmjs.org/@vscode/emmet-helper/-/emmet-helper-2.11.0.tgz", "sha256": "47903a07e1613481d66dff359ac89c9be3d0619391a04d5272789894294b7be2", "bytes": 48532, "pack": "tar", "into": "node_modules/@vscode/emmet-helper", "strip": 1},
+      {"url": "https://registry.npmjs.org/@vscode/l10n/-/l10n-0.0.18.tgz", "sha256": "f1c2dc897488595f6bb42121869f525c6c6a5f7c8dca550754199c3251ed7c5c", "bytes": 4548, "pack": "tar", "into": "node_modules/@vscode/l10n", "strip": 1},
+      {"url": "https://registry.npmjs.org/ajv/-/ajv-8.20.0.tgz", "sha256": "b2f0b3a893bbb8cc5efb6814f08b1499e19e31d5dd73683f5893382f48f6e7b3", "bytes": 217611, "pack": "tar", "into": "node_modules/ajv", "strip": 1},
+      {"url": "https://registry.npmjs.org/ajv-draft-04/-/ajv-draft-04-1.0.0.tgz", "sha256": "b2328acf9b3a5b1b3a098789770c2dd34ed86b5913c904c056091ec10319c2e7", "bytes": 8735, "pack": "tar", "into": "node_modules/ajv-draft-04", "strip": 1},
+      {"url": "https://registry.npmjs.org/ajv-i18n/-/ajv-i18n-4.2.0.tgz", "sha256": "b84c90f14594a447bf59badc6a9b01e75049400186adec9c85b52e1709867239", "bytes": 25980, "pack": "tar", "into": "node_modules/ajv-i18n", "strip": 1},
+      {"url": "https://registry.npmjs.org/emmet/-/emmet-2.4.11.tgz", "sha256": "11867ac4d973092529c5e37e40d7a85b5f39de36e485885e73f5a88302780f20", "bytes": 200556, "pack": "tar", "into": "node_modules/emmet", "strip": 1},
+      {"url": "https://registry.npmjs.org/fast-deep-equal/-/fast-deep-equal-3.1.3.tgz", "sha256": "b019a0980f27638dc3f85836b0e478f188e00d7a6e5852c0819fa86f56e47b8f", "bytes": 3656, "pack": "tar", "into": "node_modules/fast-deep-equal", "strip": 1},
+      {"url": "https://registry.npmjs.org/fast-uri/-/fast-uri-3.1.9.tgz", "sha256": "4f5a67f7b61110aae7b3ad38e806627f5712f4c150bd38eb804a562e69a9ee5e", "bytes": 50086, "pack": "tar", "into": "node_modules/fast-uri", "strip": 1},
+      {"url": "https://registry.npmjs.org/fdir/-/fdir-6.5.0.tgz", "sha256": "241ddcd9f31e2a1fca405326017dbb8333ce174198e887f0f96387c29f0d365e", "bytes": 9742, "pack": "tar", "into": "node_modules/fdir", "strip": 1},
+      {"url": "https://registry.npmjs.org/json-schema-traverse/-/json-schema-traverse-1.0.0.tgz", "sha256": "023222622df29fc274bde5d3590e47aa1d4a8e3c1d6e2aba029948ed79799b21", "bytes": 6074, "pack": "tar", "into": "node_modules/json-schema-traverse", "strip": 1},
+      {"url": "https://registry.npmjs.org/jsonc-parser/-/jsonc-parser-2.3.1.tgz", "sha256": "b0a8126281d0bfca3a647661f6aacf9630d658adfc15b196fff58c81e3f1ab8c", "bytes": 30794, "pack": "tar", "into": "node_modules/jsonc-parser", "strip": 1},
+      {"url": "https://registry.npmjs.org/muggle-string/-/muggle-string-1.0.6.tgz", "sha256": "95d1c33daab379a463b06a7291bea4700619e0edec5745e105e247e8473985c7", "bytes": 23992, "pack": "tar", "into": "node_modules/muggle-string", "strip": 1},
+      {"url": "https://registry.npmjs.org/path-browserify/-/path-browserify-1.0.1.tgz", "sha256": "74ad6965c6f8cb61d17b1798d48095c3238eca5707b517640a12150f17b8f93d", "bytes": 12477, "pack": "tar", "into": "node_modules/path-browserify", "strip": 1},
+      {"url": "https://registry.npmjs.org/picomatch/-/picomatch-4.0.7.tgz", "sha256": "697b463be3cdbd9ffc8f4194fd5019a69ddf95875fb703d78b2b115cc9e740a8", "bytes": 24326, "pack": "tar", "into": "node_modules/picomatch", "strip": 1},
+      {"url": "https://registry.npmjs.org/prettier/-/prettier-3.10.3.tgz", "sha256": "ffa3b7561988ecf005bf73684c2a04364470f11c8c12834224bc8915d797467c", "bytes": 3320483, "pack": "tar", "into": "node_modules/prettier", "strip": 1},
+      {"url": "https://registry.npmjs.org/request-light/-/request-light-0.7.0.tgz", "sha256": "15d60d0da12c1e9eff0bc8f0f00417e760b672165fe9a77b64639de29285ace5", "bytes": 12422, "pack": "tar", "into": "node_modules/request-light", "strip": 1},
+      {"url": "https://registry.npmjs.org/require-from-string/-/require-from-string-2.0.2.tgz", "sha256": "cb694a4965908f7775a0c757f00cf4e624d193cd71d77988fbcca0f597b88d82", "bytes": 1816, "pack": "tar", "into": "node_modules/require-from-string", "strip": 1},
+      {"url": "https://registry.npmjs.org/semver/-/semver-7.8.6.tgz", "sha256": "c6584c324e8b1e5d0403c6c16ee2b25dd61567c13f0449a58820350c21cd71bf", "bytes": 33566, "pack": "tar", "into": "node_modules/semver", "strip": 1},
+      {"url": "https://registry.npmjs.org/tinyglobby/-/tinyglobby-0.2.17.tgz", "sha256": "afb4afae9175f8b873ac13e1d21cea0997a0bcb40c3598613a834490058cb562", "bytes": 7873, "pack": "tar", "into": "node_modules/tinyglobby", "strip": 1},
+      {"url": "https://registry.npmjs.org/tslib/-/tslib-2.9.1.tgz", "sha256": "8092ae46b512c361b086443cc1b6ae94bfe2587b75034663e4b89d24ba40670a", "bytes": 19229, "pack": "tar", "into": "node_modules/tslib", "strip": 1},
+      {"url": "https://registry.npmjs.org/typesafe-path/-/typesafe-path-0.2.2.tgz", "sha256": "9d1f8c10cfc35ce186599e5b91606dc2c4787948592c086ef486fa0609283488", "bytes": 2090, "pack": "tar", "into": "node_modules/typesafe-path", "strip": 1},
+      {"url": "https://registry.npmjs.org/typescript/-/typescript-5.9.3.tgz", "sha256": "10e108c9cf7d5f2879053dff18515fb405abf2ccef63eaaf017d9c571687a1d3", "bytes": 4377468, "pack": "tar", "into": "node_modules/typescript", "strip": 1},
+      {"url": "https://registry.npmjs.org/typescript-auto-import-cache/-/typescript-auto-import-cache-0.3.6.tgz", "sha256": "4c4544e27c84b86f816145f192ccc66f5654c10c964c558fcecdefb067b6a17e", "bytes": 15672, "pack": "tar", "into": "node_modules/typescript-auto-import-cache", "strip": 1},
+      {"url": "https://registry.npmjs.org/volar-service-css/-/volar-service-css-0.0.72.tgz", "sha256": "521f02493d70945be653a6c542b18ae5b7978d107af8f40a212cde277cd460ef", "bytes": 5181, "pack": "tar", "into": "node_modules/volar-service-css", "strip": 1},
+      {"url": "https://registry.npmjs.org/volar-service-emmet/-/volar-service-emmet-0.0.72.tgz", "sha256": "27952fa14e0273a4b734930cca9be4dd08e8975a808af64bde2f365fb65ff3d8", "bytes": 13766, "pack": "tar", "into": "node_modules/volar-service-emmet", "strip": 1},
+      {"url": "https://registry.npmjs.org/volar-service-html/-/volar-service-html-0.0.72.tgz", "sha256": "19ec02cf49b74a69ae01723873f44c007c06f8fb1f8b964f5be8de58c0fa3242", "bytes": 5666, "pack": "tar", "into": "node_modules/volar-service-html", "strip": 1},
+      {"url": "https://registry.npmjs.org/volar-service-prettier/-/volar-service-prettier-0.0.72.tgz", "sha256": "fd3bd4612a6d0749081307295dac047b0531cdd0541fbc3c1c80e0db6ac2dbe8", "bytes": 3140, "pack": "tar", "into": "node_modules/volar-service-prettier", "strip": 1},
+      {"url": "https://registry.npmjs.org/volar-service-typescript/-/volar-service-typescript-0.0.72.tgz", "sha256": "8a04b9fdba0fa611c0e3cbc14de66397a37d4bd1d96a4088616fbd87c3359456", "bytes": 34598, "pack": "tar", "into": "node_modules/volar-service-typescript", "strip": 1},
+      {"url": "https://registry.npmjs.org/volar-service-typescript-twoslash-queries/-/volar-service-typescript-twoslash-queries-0.0.72.tgz", "sha256": "edf3c302ed26473af61a6794743c1d03186cafba6314ff9e1b6ee0e4ca6e7bb2", "bytes": 2237, "pack": "tar", "into": "node_modules/volar-service-typescript-twoslash-queries", "strip": 1},
+      {"url": "https://registry.npmjs.org/volar-service-yaml/-/volar-service-yaml-0.0.72.tgz", "sha256": "2befb9d4b88212b86d4a497628f08d53af5da99bef47850a7cf603409980ef33", "bytes": 3243, "pack": "tar", "into": "node_modules/volar-service-yaml", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-css-languageservice/-/vscode-css-languageservice-6.3.10.tgz", "sha256": "75dfff4a7b2a9b8df08c17d5444a8224a3701e29fc30c2539db12a7a9ffc9448", "bytes": 451792, "pack": "tar", "into": "node_modules/vscode-css-languageservice", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-languageserver-types/-/vscode-languageserver-types-3.17.5.tgz", "sha256": "d673f9e7f8bbe51351be51c58f32d4dcfa97a670ebb86bc633368394c609cac0", "bytes": 71382, "pack": "tar", "into": "node_modules/vscode-css-languageservice/node_modules/vscode-languageserver-types", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-html-languageservice/-/vscode-html-languageservice-5.6.2.tgz", "sha256": "a519e4029da8cf4d7d4cf6d882307038635f203c505862a4ef68f18fa194322a", "bytes": 279402, "pack": "tar", "into": "node_modules/vscode-html-languageservice", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-jsonrpc/-/vscode-jsonrpc-10.0.2.tgz", "sha256": "353a714a8db21f2e015a0cbbf3bd97a848650822845b8f71b447b38de2ea16a5", "bytes": 38193, "pack": "tar", "into": "node_modules/vscode-jsonrpc", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-languageserver/-/vscode-languageserver-9.0.1.tgz", "sha256": "6cd7f463ae7872e588a4dd5ed5149475fe32e53517509a81e715eb0540602412", "bytes": 32720, "pack": "tar", "into": "node_modules/vscode-languageserver", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-languageserver-protocol/-/vscode-languageserver-protocol-3.18.7.tgz", "sha256": "bea7ad2832c19817803aa1dee7fe5e5052f9c6d055289f3598a64e13db6fbbf1", "bytes": 64372, "pack": "tar", "into": "node_modules/vscode-languageserver-protocol", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-languageserver-textdocument/-/vscode-languageserver-textdocument-1.0.16.tgz", "sha256": "3d00e3f62041ffb10b220a14b057116a9812ee41e04cc7eef12a78ca46302599", "bytes": 8576, "pack": "tar", "into": "node_modules/vscode-languageserver-textdocument", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-languageserver-types/-/vscode-languageserver-types-3.18.6.tgz", "sha256": "6060109abc144d5179a4fbac98344d53e4cf10e928d6059f703f6f3ae0f62ed8", "bytes": 79488, "pack": "tar", "into": "node_modules/vscode-languageserver-types", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-jsonrpc/-/vscode-jsonrpc-8.2.0.tgz", "sha256": "3da44531c398f1545074cb728e359a822f35b9f8ac7171c847f42f0728b9c7cb", "bytes": 35427, "pack": "tar", "into": "node_modules/vscode-languageserver/node_modules/vscode-jsonrpc", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-languageserver-protocol/-/vscode-languageserver-protocol-3.17.5.tgz", "sha256": "7473eb2d2163f3f8bea09644f9d803789a195e596b65d3946c4157e583e3ccc8", "bytes": 59008, "pack": "tar", "into": "node_modules/vscode-languageserver/node_modules/vscode-languageserver-protocol", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-languageserver-types/-/vscode-languageserver-types-3.17.5.tgz", "sha256": "d673f9e7f8bbe51351be51c58f32d4dcfa97a670ebb86bc633368394c609cac0", "bytes": 71382, "pack": "tar", "into": "node_modules/vscode-languageserver/node_modules/vscode-languageserver-types", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-nls/-/vscode-nls-5.2.0.tgz", "sha256": "441f95396ae52a4eff2f69770219a522ed13dc0ba69deb982ac9456eda9ca779", "bytes": 20283, "pack": "tar", "into": "node_modules/vscode-nls", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-uri/-/vscode-uri-3.2.0.tgz", "sha256": "12fa4a47728ca404c3a679e351eda6c54030c8ed3dd9bc6762ab0be1bf04014b", "bytes": 59281, "pack": "tar", "into": "node_modules/vscode-uri", "strip": 1},
+      {"url": "https://registry.npmjs.org/yaml/-/yaml-2.9.1.tgz", "sha256": "4ef6c54cf559b8a207b7b518378230805a1c84af239b14960e8c67c7d59de5d3", "bytes": 112114, "pack": "tar", "into": "node_modules/yaml", "strip": 1},
+      {"url": "https://registry.npmjs.org/yaml-language-server/-/yaml-language-server-1.24.0.tgz", "sha256": "11a321032012131f2ccdf7952dc347ce05291c66931a5de2f449b2dfc81f24b2", "bytes": 646765, "pack": "tar", "into": "node_modules/yaml-language-server", "strip": 1},
+      {"url": "https://registry.npmjs.org/jsonc-parser/-/jsonc-parser-3.3.1.tgz", "sha256": "4a0315b8671e7463bae7af7c142cdf19e9aa7ba39eb36dc2df383b8648e3cbc9", "bytes": 27354, "pack": "tar", "into": "node_modules/yaml-language-server/node_modules/jsonc-parser", "strip": 1},
+      {"url": "https://registry.npmjs.org/request-light/-/request-light-0.5.8.tgz", "sha256": "4b6d4b48fa05056435b300a4a5f904bacbe0e6ddfa28bb44b729eb64f24375b9", "bytes": 10534, "pack": "tar", "into": "node_modules/yaml-language-server/node_modules/request-light", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-languageserver-types/-/vscode-languageserver-types-3.17.5.tgz", "sha256": "d673f9e7f8bbe51351be51c58f32d4dcfa97a670ebb86bc633368394c609cac0", "bytes": 71382, "pack": "tar", "into": "node_modules/yaml-language-server/node_modules/vscode-languageserver-types", "strip": 1},
+      {"url": "https://registry.npmjs.org/yaml/-/yaml-2.8.3.tgz", "sha256": "9539805d7447def2bed5c5b4acacc283362c5e80abc5d93472b2f35f0cbf85ad", "bytes": 111837, "pack": "tar", "into": "node_modules/yaml-language-server/node_modules/yaml", "strip": 1}
+    ]
+  }
+ },
+ {
+  "id": "prisma",
+  "name": "Prisma Language Server",
+  "languages": ["prisma"],
+  "program": ["prisma-language-server", "--stdio"],
+  "own": ["node", "{home}/node_modules/@prisma/language-server/dist/bin.js", "--stdio"],
+  "roots": ["prisma.config.ts", "package.json"],
+  "runs": "prisma.config.ts",
+  "settings": {"prisma": {"enableDiagnostics": true}},
+  "install": {
+    "version": "31.13.0",
+    "from": "registry.npmjs.org",
+    "needs": ["node 20"],
+    "downloads": [
+      {"url": "https://registry.npmjs.org/@prisma/config/-/config-7.9.0-dev.4.tgz", "sha256": "e06075f2a16907377a449b7956352b40baff0ea4f75de07b6ce4d176120002ce", "bytes": 11927, "pack": "tar", "into": "node_modules/@prisma/config", "strip": 1},
+      {"url": "https://registry.npmjs.org/@prisma/language-server/-/language-server-31.13.0.tgz", "sha256": "4fa2253631a39393ca78c67341df64cc2dc5788b2ba72b301a069bf98df9d53e", "bytes": 113082, "pack": "tar", "into": "node_modules/@prisma/language-server", "strip": 1},
+      {"url": "https://registry.npmjs.org/@prisma/prisma-schema-wasm/-/prisma-schema-wasm-7.8.0-6.3c6e192761c0362d496ed980de936e2f3cebcd3a.tgz", "sha256": "02cac3a22af64dc155378c5ded1d3b9b4fcb6e31dd0ed10b4523fdd44b004e8f", "bytes": 992409, "pack": "tar", "into": "node_modules/@prisma/prisma-schema-wasm", "strip": 1},
+      {"url": "https://registry.npmjs.org/@prisma/schema-files-loader/-/schema-files-loader-7.9.0-dev.4.tgz", "sha256": "67038281eb90e41e19264a3ea7fb96b131cb2abc6e5a784a601976eaf30f1331", "bytes": 7951, "pack": "tar", "into": "node_modules/@prisma/schema-files-loader", "strip": 1},
+      {"url": "https://registry.npmjs.org/@standard-schema/spec/-/spec-1.1.0.tgz", "sha256": "a7cb7268be280ab518d450f8c3b07c86f23417225c0ab53691ed59b3067cceaf", "bytes": 4178, "pack": "tar", "into": "node_modules/@standard-schema/spec", "strip": 1},
+      {"url": "https://registry.npmjs.org/@types/js-levenshtein/-/js-levenshtein-1.1.3.tgz", "sha256": "f75d65177a3083c23ddf18d0c09184f5e48f185d9f0ffd763063c26e3bab291c", "bytes": 1591, "pack": "tar", "into": "node_modules/@types/js-levenshtein", "strip": 1},
+      {"url": "https://registry.npmjs.org/c12/-/c12-3.3.4.tgz", "sha256": "4d02988193e2487ed7327a9642cc6c4a8793b0b9621c87198014f2b04cd48127", "bytes": 12603, "pack": "tar", "into": "node_modules/c12", "strip": 1},
+      {"url": "https://registry.npmjs.org/chokidar/-/chokidar-5.0.0.tgz", "sha256": "45d07ea7d57ee482c733ab3c547cc49edc1423bc231507e41ff99d2711f7f5e3", "bytes": 23399, "pack": "tar", "into": "node_modules/chokidar", "strip": 1},
+      {"url": "https://registry.npmjs.org/confbox/-/confbox-0.2.4.tgz", "sha256": "6ea8c09484b07ebc936c93e3718f56af6dafe3463553e5c44dc4d0730940e33e", "bytes": 40812, "pack": "tar", "into": "node_modules/confbox", "strip": 1},
+      {"url": "https://registry.npmjs.org/deepmerge-ts/-/deepmerge-ts-7.1.5.tgz", "sha256": "7ed508b85306a97351a0c5202836180917624e984183202cdc2aa87b7c416a59", "bytes": 26464, "pack": "tar", "into": "node_modules/deepmerge-ts", "strip": 1},
+      {"url": "https://registry.npmjs.org/defu/-/defu-6.1.7.tgz", "sha256": "c9a6777f6837633e4eba91ed78dbd0be2d27ab0d9c53948dac6b927c819fbcd3", "bytes": 4897, "pack": "tar", "into": "node_modules/defu", "strip": 1},
+      {"url": "https://registry.npmjs.org/destr/-/destr-2.0.5.tgz", "sha256": "74e712f47d901d65965728643865cd47c85a59908f48de042deb96823bd20a64", "bytes": 3807, "pack": "tar", "into": "node_modules/destr", "strip": 1},
+      {"url": "https://registry.npmjs.org/dotenv/-/dotenv-17.4.2.tgz", "sha256": "8648852be8209110b34dca75dcc3ed12ce7fae9fcc8edd1ef9e180e708af1398", "bytes": 28377, "pack": "tar", "into": "node_modules/dotenv", "strip": 1},
+      {"url": "https://registry.npmjs.org/effect/-/effect-3.20.0.tgz", "sha256": "bd18c560dfcc67a4499b2dcd20f123632cd13bfc1edb22e9f894346000bad4ab", "bytes": 4200669, "pack": "tar", "into": "node_modules/effect", "strip": 1},
+      {"url": "https://registry.npmjs.org/empathic/-/empathic-2.0.0.tgz", "sha256": "52857732e37bf2a49ab9bb36cab34d68a692a3c31df7fcc7a17ab29b96915459", "bytes": 5192, "pack": "tar", "into": "node_modules/empathic", "strip": 1},
+      {"url": "https://registry.npmjs.org/exsolve/-/exsolve-1.3.1.tgz", "sha256": "929235f50740a7fa24b566c480bc256cd53eb3c8b66193dc97477b23bebc9a9e", "bytes": 17711, "pack": "tar", "into": "node_modules/exsolve", "strip": 1},
+      {"url": "https://registry.npmjs.org/fast-check/-/fast-check-3.23.2.tgz", "sha256": "e0dc9a854e04856bd9962fc64001a21d609d44a3ef0f3b1b224de5f488334646", "bytes": 281432, "pack": "tar", "into": "node_modules/fast-check", "strip": 1},
+      {"url": "https://registry.npmjs.org/fs-extra/-/fs-extra-11.3.0.tgz", "sha256": "62de5599cfa33510338fae5cbe52f6ad047b6b40c0e7b70dc10c929e8b775f70", "bytes": 15474, "pack": "tar", "into": "node_modules/fs-extra", "strip": 1},
+      {"url": "https://registry.npmjs.org/giget/-/giget-3.3.2.tgz", "sha256": "bce10af75293adb790472dd4ad2489eae105ecb513ccaa84666c2822f8f6729a", "bytes": 46633, "pack": "tar", "into": "node_modules/giget", "strip": 1},
+      {"url": "https://registry.npmjs.org/graceful-fs/-/graceful-fs-4.2.12.tgz", "sha256": "4ce49e6df444e0e984000530452b68dae551d7f9aefe832dc6fbfbf583b0cc6a", "bytes": 9935, "pack": "tar", "into": "node_modules/graceful-fs", "strip": 1},
+      {"url": "https://registry.npmjs.org/jiti/-/jiti-2.7.0.tgz", "sha256": "8dd0d365fb49c0e7cc42d6a00df6fb2da9056fc24492094346fc34ecdbcf28ca", "bytes": 427320, "pack": "tar", "into": "node_modules/jiti", "strip": 1},
+      {"url": "https://registry.npmjs.org/js-levenshtein/-/js-levenshtein-1.1.6.tgz", "sha256": "71870db27c270863cec3cd851212021c9c83ab7d4988db582b60e2bb35d603b5", "bytes": 2450, "pack": "tar", "into": "node_modules/js-levenshtein", "strip": 1},
+      {"url": "https://registry.npmjs.org/jsonfile/-/jsonfile-6.2.1.tgz", "sha256": "6c1ae1dbfc6c518b10858d2e37c31d31e1fb39eaf32d77c10f1d84c573540d36", "bytes": 3519, "pack": "tar", "into": "node_modules/jsonfile", "strip": 1},
+      {"url": "https://registry.npmjs.org/klona/-/klona-2.0.6.tgz", "sha256": "d88f1971bbe433d6601c014927a7c4fba4c24a806a60bb5eef0e0f44497d4c6b", "bytes": 6000, "pack": "tar", "into": "node_modules/klona", "strip": 1},
+      {"url": "https://registry.npmjs.org/ohash/-/ohash-2.0.12.tgz", "sha256": "05875f32a0a3e6d1d3b8562961c1e0f7b2c74d8697f29a1c4d33075d52070787", "bytes": 8973, "pack": "tar", "into": "node_modules/ohash", "strip": 1},
+      {"url": "https://registry.npmjs.org/pathe/-/pathe-2.0.3.tgz", "sha256": "6e3b73bc5dbb7f8a108ff5d8459b07da04062e822c662339416525510696df36", "bytes": 10514, "pack": "tar", "into": "node_modules/pathe", "strip": 1},
+      {"url": "https://registry.npmjs.org/perfect-debounce/-/perfect-debounce-2.1.0.tgz", "sha256": "2728cf47733e777bcb5c45c643832e8c7aa5185cb61403ea14cbeaa71673d156", "bytes": 3779, "pack": "tar", "into": "node_modules/perfect-debounce", "strip": 1},
+      {"url": "https://registry.npmjs.org/pkg-types/-/pkg-types-2.4.0.tgz", "sha256": "578a40800f3c034cffde9051d7dc5e72658cd8c01201cce42e11f2c356957183", "bytes": 14642, "pack": "tar", "into": "node_modules/pkg-types", "strip": 1},
+      {"url": "https://registry.npmjs.org/confbox/-/confbox-0.3.2.tgz", "sha256": "79012fbb9607720366a5c25aeb5817c77e54caf92145e45c1ec5875fb00913ee", "bytes": 44423, "pack": "tar", "into": "node_modules/pkg-types/node_modules/confbox", "strip": 1},
+      {"url": "https://registry.npmjs.org/pure-rand/-/pure-rand-6.1.0.tgz", "sha256": "cb9e5ff9b8f365590b793b63a29941913414285a143ba2ac8313f963f7f06fd7", "bytes": 18677, "pack": "tar", "into": "node_modules/pure-rand", "strip": 1},
+      {"url": "https://registry.npmjs.org/rc9/-/rc9-3.1.0.tgz", "sha256": "f7977dcbc94b94befaaf2cf4f9ca761ca8b78c6479f4feabdf5fbb7743bf39d3", "bytes": 6516, "pack": "tar", "into": "node_modules/rc9", "strip": 1},
+      {"url": "https://registry.npmjs.org/readdirp/-/readdirp-5.1.1.tgz", "sha256": "935a688197715ea14c184e4a56542d6abe99a75b2c6d805d24a4cdf36514d5a5", "bytes": 9058, "pack": "tar", "into": "node_modules/readdirp", "strip": 1},
+      {"url": "https://registry.npmjs.org/universalify/-/universalify-2.0.1.tgz", "sha256": "7d07313bb61836a12f0ba5485e67673334a3ee955e7aefb3c4b3fc5a1b7b7865", "bytes": 2068, "pack": "tar", "into": "node_modules/universalify", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-jsonrpc/-/vscode-jsonrpc-8.1.0.tgz", "sha256": "5d6e1be59cc6b67f41a379889256df0843aab52dfb0b9b2d96a432eebedad06c", "bytes": 35368, "pack": "tar", "into": "node_modules/vscode-jsonrpc", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-languageserver/-/vscode-languageserver-8.1.0.tgz", "sha256": "67d1807e4085bbd7460a8855789c0dfd0d97750088e4589ab5424f6ab022b124", "bytes": 31405, "pack": "tar", "into": "node_modules/vscode-languageserver", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-languageserver-protocol/-/vscode-languageserver-protocol-3.17.3.tgz", "sha256": "8ef0a6e54874f7bcbdba869afb41f21dee43f0f6924080762df10dfa79e4e8f7", "bytes": 58234, "pack": "tar", "into": "node_modules/vscode-languageserver-protocol", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-languageserver-textdocument/-/vscode-languageserver-textdocument-1.0.11.tgz", "sha256": "b1923f0ca4233c016febcb2b7728541d25eac4353a8fb21d18aa23ec9d70858c", "bytes": 7640, "pack": "tar", "into": "node_modules/vscode-languageserver-textdocument", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-languageserver-types/-/vscode-languageserver-types-3.17.3.tgz", "sha256": "e16078d54a14ff9f2793a5ab9915e0b442a6142321f0f2c78951f91618c529a5", "bytes": 69557, "pack": "tar", "into": "node_modules/vscode-languageserver-types", "strip": 1},
+      {"url": "https://registry.npmjs.org/vscode-uri/-/vscode-uri-3.2.0.tgz", "sha256": "12fa4a47728ca404c3a679e351eda6c54030c8ed3dd9bc6762ab0be1bf04014b", "bytes": 59281, "pack": "tar", "into": "node_modules/vscode-uri", "strip": 1}
+    ]
+  }
+ },
+ {
+  "id": "lua",
+  "name": "Lua Language Server",
+  "languages": ["lua"],
+  "program": ["lua-language-server"],
+  "own": ["{home}/bin/lua-language-server"],
+  "roots": [".luarc.json", ".luarc.jsonc"],
+  "settings": {"Lua": {"workspace": {"checkThirdParty": false}}},
+  "install": {
+    "version": "3.19.4",
+    "from": "github.com",
+    "downloads": [
+      {"url": "https://github.com/LuaLS/lua-language-server/releases/download/3.19.4/lua-language-server-3.19.4-linux-x64.tar.gz", "sha256": "a43117ea088ff99c5b312e57c2d491d5fe4d31c9014550778d95aee1e356a558", "bytes": 3721552, "pack": "tar"}
+    ]
+  }
+ },
+ {
+  "id": "zls",
+  "name": "zls",
+  "languages": ["zig"],
+  "program": ["zls"],
+  "own": ["{home}/zls"],
+  "roots": ["build.zig"],
+  "runs": "build.zig, as zig build does",
+  "install": {
+    "version": "0.17.1",
+    "from": "github.com",
+    "needs": ["zig"],
+    "downloads": [
+      {"url": "https://github.com/zigtools/zls/releases/download/0.17.1/zls-x86_64-linux.tar.xz", "sha256": "ea33f60cf1dc01bffd8c3894ebbef1979268b4e3377851fa1beb5366d369c183", "bytes": 4079264, "pack": "tar"}
+    ]
+  }
+ },
+ {
+  "id": "csharp",
+  "name": "csharp-ls",
+  "languages": ["csharp"],
+  "program": ["csharp-ls"],
+  "own": ["dotnet", "{home}/tools/net11.0/any/CSharpLanguageServer.dll"],
+  "roots": ["*.sln", "*.slnx", "*.csproj"],
+  "runs": "the project files (.csproj), as dotnet build does",
+  "install": {
+    "version": "0.30.0",
+    "from": "nuget.org",
+    "needs": ["dotnet 11"],
+    "downloads": [
+      {"url": "https://api.nuget.org/v3-flatcontainer/csharp-ls/0.30.0/csharp-ls.0.30.0.nupkg", "sha256": "51ef23b9134d2c046bbc0cad7f2e11a2e0256fdbd85d3c146759ba9a25754f12", "bytes": 22339748, "pack": "zip"}
+    ]
+  }
+ },
+ {
+  "id": "java",
+  "name": "Eclipse JDT Language Server",
+  "languages": ["java"],
+  "program": ["jdtls"],
+  "own": ["java", "-Declipse.application=org.eclipse.jdt.ls.core.id1", "-Dosgi.bundles.defaultStartLevel=4", "-Declipse.product=org.eclipse.jdt.ls.core.product", "-Dosgi.checkConfiguration=true", "-Dosgi.sharedConfiguration.area={home}/config_linux", "-Dosgi.sharedConfiguration.area.readOnly=true", "-Dosgi.configuration.cascaded=true", "-Xmx2G", "--add-modules=ALL-SYSTEM", "--add-opens", "java.base/java.util=ALL-UNNAMED", "--add-opens", "java.base/java.lang=ALL-UNNAMED", "-jar", "{home}/plugins/org.eclipse.equinox.launcher_1.8.0.v20260804-1928.jar", "-configuration", "{cache}/configuration", "-data", "{cache}/data"],
+  "roots": ["settings.gradle", "settings.gradle.kts", "build.gradle", "build.gradle.kts", "pom.xml", ".project"],
+  "runs": "its build files, as Gradle or Maven do",
+  "install": {
+    "version": "1.64.0",
+    "from": "download.eclipse.org",
+    "needs": ["java 21"],
+    "downloads": [
+      {"url": "https://download.eclipse.org/jdtls/milestones/1.64.0/jdt-language-server-1.64.0-202612071418.tar.gz", "sha256": "3621cbc4649c676873676bfde8bcf07bf3ed08da19e04bd98ab8aff5debdf6fd", "bytes": 50600952, "pack": "tar"}
+    ]
+  }
+ },
+ {
+  "id": "marksman",
+  "name": "Marksman",
+  "languages": ["markdown"],
+  "program": ["marksman", "server"],
+  "own": ["{home}/marksman", "server"],
+  "roots": [".marksman.toml"],
+  "install": {
+    "version": "2026-12-18",
+    "from": "github.com",
+    "downloads": [
+      {"url": "https://github.com/artempyanykh/marksman/releases/download/2026-12-18/marksman-linux-x64", "sha256": "17fefa47545f798cea8b92fe28a4a1e12c9bde016035c0f040a9cca363ca2f84", "bytes": 22889635, "pack": "none", "into": "marksman"}
+    ]
+  }
+ },
+ {
+  "id": "tombi",
+  "name": "Tombi",
+  "languages": ["toml"],
+  "program": ["tombi", "lsp"],
+  "own": ["{home}/tombi", "lsp"],
+  "roots": ["tombi.toml", "Cargo.toml", "pyproject.toml"],
+  "note": "Once it is there, it reads what may stand in known files, such as Cargo.toml, from www.schemastore.org.",
+  "install": {
+    "version": "1.12.3",
+    "from": "github.com",
+    "downloads": [
+      {"url": "https://github.com/tombi-toml/tombi/releases/download/v1.12.3/tombi-cli-1.12.3-x86_64-unknown-linux-musl.tar.gz", "sha256": "19a25116c0fd414c612a323c6dfe86dd74c2e860e1a9bd8d161466cb12a21dcd", "bytes": 9543688, "pack": "tar", "strip": 1}
+    ]
+  }
+ },
+ {
+  "id": "terraform",
+  "name": "terraform-ls",
+  "languages": ["terraform", "terraform-vars"],
+  "program": ["terraform-ls", "serve"],
+  "own": ["{home}/terraform-ls", "serve"],
+  "roots": [".terraform.lock.hcl"],
+  "runs": "the providers in .terraform, as terraform plan does",
+  "install": {
+    "version": "0.39.1",
+    "from": "releases.hashicorp.com",
+    "downloads": [
+      {"url": "https://releases.hashicorp.com/terraform-ls/0.39.1/terraform-ls_0.39.1_linux_amd64.zip", "sha256": "fe2a158e4a1a8ec8047dae9e06c439b468412aa579929ba28b2e1258cedef9c0", "bytes": 34430497, "pack": "zip"}
+    ]
+  }
+ },
+ {
+  "id": "texlab",
+  "name": "TexLab",
+  "languages": ["latex", "bibtex"],
+  "program": ["texlab"],
+  "own": ["{home}/texlab"],
+  "roots": [".texlabroot", ".latexmkrc"],
+  "install": {
+    "version": "5.26.0",
+    "from": "github.com",
+    "downloads": [
+      {"url": "https://github.com/latex-lsp/texlab/releases/download/v5.26.0/texlab-x86_64-linux.tar.gz", "sha256": "8697bd5e479d4584b14b7eed5c320c80ec4e1d91ebefbb6801e6bf38e9971300", "bytes": 10439323, "pack": "tar"}
+    ]
+  }
+ },
+ {
+  "id": "xml",
+  "name": "LemMinX",
+  "languages": ["xml"],
+  "program": ["lemminx"],
+  "own": ["{home}/lemminx-linux-x86_64"],
+  "settings": {"xml": {"downloadExternalResources": {"enabled": false}, "validation": {"noGrammar": "ignore"}}},
+  "options": {"settings": {"xml": {"downloadExternalResources": {"enabled": false}, "validation": {"noGrammar": "ignore"}}}},
+  "install": {
+    "version": "0.31.0",
+    "from": "github.com",
+    "downloads": [
+      {"url": "https://github.com/redhat-developer/vscode-xml/releases/download/0.31.0/lemminx-linux-x86_64.zip", "sha256": "66407ce55ccf6f333d4a52572e60b26de48aecbc165cf7c97ce111dc4d95d926", "bytes": 19814824, "pack": "zip"}
+    ]
+  }
+ },
+ {
+  "id": "cmake",
+  "name": "neocmakelsp",
+  "languages": ["cmake"],
+  "program": ["neocmakelsp", "stdio"],
+  "own": ["{home}/neocmakelsp", "stdio"],
+  "roots": ["CMakePresets.json", "CMakeLists.txt"],
+  "install": {
+    "version": "0.12.0",
+    "from": "github.com",
+    "needs": ["cmake"],
+    "downloads": [
+      {"url": "https://github.com/neocmakelsp/neocmakelsp/releases/download/v0.12.0/neocmakelsp-x86_64-unknown-linux-gnu.tar.gz", "sha256": "fae7bf87e114b0748fef5aa8c464b8413a2022925a2a61821bae5e2a9a7fdda2", "bytes": 3629476, "pack": "tar"}
+    ]
+  }
+ },
+ {
+  "id": "buf",
+  "name": "Buf",
+  "languages": ["proto"],
+  "program": ["buf", "lsp", "serve"],
+  "own": ["{home}/bin/buf", "lsp", "serve"],
+  "roots": ["buf.work.yaml", "buf.yaml"],
+  "install": {
+    "version": "1.76.0",
+    "from": "github.com",
+    "downloads": [
+      {"url": "https://github.com/bufbuild/buf/releases/download/v1.76.0/buf-Linux-x86_64.tar.gz", "sha256": "438d5cb18211b3109897eeb2b5665c4e34a649613cbec305f3088417a4e07f1d", "bytes": 34361277, "pack": "tar", "strip": 1}
+    ]
+  }
+ },
+ {
+  "id": "php",
+  "name": "Phpactor",
+  "languages": ["php"],
+  "program": ["phpactor", "language-server"],
+  "roots": ["composer.json", ".phpactor.json"],
+  "elsewhere": "phpactor.readthedocs.io says how to get Phpactor."
+ },
+ {
+  "id": "dart",
+  "name": "Dart",
+  "languages": ["dart"],
+  "program": ["dart", "language-server", "--protocol=lsp"],
+  "roots": ["pubspec.yaml"],
+  "elsewhere": "It comes with Dart and Flutter."
+ },
+ {
+  "id": "swift",
+  "name": "SourceKit-LSP",
+  "languages": ["swift"],
+  "program": ["sourcekit-lsp"],
+  "roots": ["Package.swift"],
+  "runs": "Package.swift, as swift build does",
+  "elsewhere": "It comes with Swift (swift.org)."
+ },
+ {
+  "id": "ruby",
+  "name": "Ruby LSP",
+  "languages": ["ruby"],
+  "program": ["ruby-lsp"],
+  "roots": ["Gemfile"],
+  "runs": "the Gemfile, as bundle install does",
+  "elsewhere": "Get it with: gem install ruby-lsp"
+ },
+ {
+  "id": "haskell",
+  "name": "Haskell Language Server",
+  "languages": ["haskell"],
+  "program": ["haskell-language-server-wrapper", "--lsp"],
+  "roots": ["hie.yaml", "cabal.project", "stack.yaml", "*.cabal"],
+  "runs": "its build files and Template Haskell, as cabal build does",
+  "elsewhere": "Get it with: ghcup install hls"
+ },
+ {
+  "id": "kotlin",
+  "name": "Kotlin LSP",
+  "languages": ["kotlin"],
+  "program": ["kotlin-lsp", "--stdio"],
+  "roots": ["settings.gradle.kts", "settings.gradle", "build.gradle.kts", "pom.xml"],
+  "runs": "its build files, as Gradle does",
+  "elsewhere": "github.com/Kotlin/kotlin-lsp says how to get it."
+ },
+ {
+  "id": "ocaml",
+  "name": "OCaml-LSP",
+  "languages": ["ocaml", "ocaml.interface"],
+  "program": ["ocamllsp"],
+  "roots": ["dune-project", "dune-workspace"],
+  "runs": "its preprocessors, as dune build does",
+  "elsewhere": "Get it with: opam install ocaml-lsp-server"
+ },
+ {
+  "id": "elixir",
+  "name": "ElixirLS",
+  "languages": ["elixir"],
+  "program": ["elixir-ls"],
+  "roots": ["mix.exs"],
+  "runs": "mix.exs and its macros, as mix compile does",
+  "elsewhere": "github.com/elixir-lsp/elixir-ls says how to get it."
+ },
+ {
+  "id": "gleam",
+  "name": "Gleam",
+  "languages": ["gleam"],
+  "program": ["gleam", "lsp"],
+  "roots": ["gleam.toml"],
+  "elsewhere": "It comes with Gleam (gleam.run)."
+ },
+ {
+  "id": "scala",
+  "name": "Metals",
+  "languages": ["scala"],
+  "program": ["metals"],
+  "roots": ["build.sbt", "build.mill", "build.sc"],
+  "runs": "its build files, as sbt does",
+  "elsewhere": "Get it with: cs install metals"
+ },
+ {
+  "id": "nix",
+  "name": "nixd",
+  "languages": ["nix"],
+  "program": ["nixd"],
+  "roots": ["flake.nix"],
+  "elsewhere": "github.com/nix-community/nixd says how to get it."
+ },
+ {
+  "id": "clojure",
+  "name": "clojure-lsp",
+  "languages": ["clojure"],
+  "program": ["clojure-lsp"],
+  "roots": ["deps.edn", "project.clj"],
+  "runs": "its build files, as clojure does",
+  "elsewhere": "clojure-lsp.io says how to get it."
+ },
+ {
+  "id": "r",
+  "name": "R languageserver",
+  "languages": ["r"],
+  "program": ["R", "--no-init-file", "--no-echo", "-e", "languageserver::run()"],
+  "roots": ["DESCRIPTION", ".Rproj"],
+  "elsewhere": "Get it in R with: install.packages('languageserver')"
+ },
+ {
+  "id": "nim",
+  "name": "nimlangserver",
+  "languages": ["nim"],
+  "program": ["nimlangserver"],
+  "roots": ["*.nimble"],
+  "runs": "its macros, as nim check does",
+  "elsewhere": "Get it with: nimble install nimlangserver"
+ },
+ {
+  "id": "odin",
+  "name": "ols",
+  "languages": ["odin"],
+  "program": ["ols"],
+  "roots": ["ols.json"],
+  "elsewhere": "github.com/DanielGavin/ols says how to get it."
+ },
+ {
+  "id": "erlang",
+  "name": "Erlang Language Platform",
+  "languages": ["erlang"],
+  "program": ["elp", "server"],
+  "roots": ["rebar.config"],
+  "runs": "its build files, as rebar3 does",
+  "elsewhere": "whatsapp.github.io/erlang-language-platform says how to get it."
+ },
+ {
+  "id": "fortran",
+  "name": "fortls",
+  "languages": ["fortran"],
+  "program": ["fortls"],
+  "roots": [".fortls", ".fortlsrc"],
+  "elsewhere": "Get it with: pipx install fortls"
+ }
+]}

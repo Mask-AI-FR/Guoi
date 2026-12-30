@@ -1,0 +1,53 @@
+# Languages
+
+`languages/languages.json` lists every language Guoi knows. Most of them have a tree-sitter parser: a small library that is loaded when the first file of that language is opened. It gives colours, folds, functions and brackets. Without a parser a language still has simple colours (comments, texts, numbers, its keywords and, where the list says so, functions, types and decorators) and folds by indentation; for that, two or three lines in the list are enough. The same simple colours fill the gaps where a parser does not understand something, like a dialect of SQL or a macro in C, so every language has its `keywords` in the list.
+
+## Add a language in five steps
+
+1. **List it** in `languages/languages.json`. The top of that file explains each word. Take the `id` that language servers use.
+2. **Choose a parser** in `cmake/ParserVersions.cmake`: an exact commit on GitHub or an exact version on crates.io, with the fingerprint of the download (`curl -L <address> | sha256sum`). It needs a finished `src/parser.c` (format 13 to 15) and a licence. Name it with `"parser"` in `languages.json`.
+3. **Build.** The parser and its own questions about colours land in `resources/parsers/<parser>` of the build folder. Only new or changed parsers are compiled.
+4. **Add a sample** of 10 to 20 lines to `tests/syntax/samples/code.txt` or `data.txt` (or `rare.txt`, for a language without a parser), with everything that is usual in that language. `guoi_syntax_tests` then says whether the parser stumbles, whether all questions are understood, and whether folds and functions fit.
+5. **Look at it** in Guoi, dark and light, and correct what is wrong in `languages/queries/<parser>.scm`.
+
+## What `languages/queries/<parser>.scm` can say
+
+Only what the parser's own files get wrong or leave out. A later question wins over an earlier one, and ours win over the parser's. A first line `; inherits: c, cpp` takes over the files of other parsers.
+
+| Name | Meaning |
+| --- | --- |
+| `@keyword`, `@type`, `@string`, ... | a colour; all names are in `src/syntax/kinds.cpp` |
+| `@none` | no colour, for something that has one by mistake |
+| `@symbol.function` around it, `@name` for its name | a part of the file: `function`, `method`, `type`, `module`, `heading`, or `other` (listed, but without a bar) |
+| `@symbol.end` | the body, where the grammar puts it next to the function instead of inside |
+| `@symbol.inside` | its functions belong to the file too: the script of a page |
+| `@injection.content` with `@injection.language` or `(#set! injection.language "css")` | a part in another language. It starts without colours; Markdown and LaTeX only add to those that are there |
+| `(#set! injection.combined)` | all pieces of one text with code in the middle, like `"a ${b} c"` |
+| `(#set! injection.page)` | all pieces of the file are one page, like the HTML around PHP |
+
+Restraint looks better than a rainbow: plain names stay plain, brackets stay quiet, keys of data files have no colour.
+
+## Templates
+
+Pages and settings are often templates: `{{ name }}`, `{% if open %}`, `<%= price %>`, `${{ github.ref }}`. With `"slots": true` in the list, the parser of a language sees the file without these slots, so a Kubernetes chart is still YAML and a server page still HTML. The words inside a slot have the colours of the entry `template`. A file whose name says nothing more (`letter.tmpl`) has colours only there; `nginx.conf.j2` or `page.tsx.hbs` opens like the file it becomes.
+
+## Borrowed parsers
+
+A close relative may use the same parser: CSS uses the one of SCSS, Scheme the one of Lisp, OpenCL the one of C, Cuda, Metal and Arduino the one of C++, and Config (`.conf`, `.desktop`, `.service`, `.gitconfig`) the one of properties files, because it forgives the many ways people write such files.
+
+## Without a parser on purpose
+
+Fortran, F#, Crystal, Nim, Verilog and SystemVerilog: each parser is 6 to 18 MB of machine code, more than these languages are used. SQL (13 MB), Swift (8 MB) and Zsh (6 MB) stay because many people need them. Racket, indented Sass, BibTeX, Windows batch files, Git's own small files and everything below "Simple colours are enough for these" in the list, from Ada and COBOL to Visual Basic, are well served by the simple colours.
+
+## Smart help and snippets
+
+`languages/servers.json` says which language server helps with a language and how Guoi gets it. `src/lsp/recipe.hpp` explains the fields. To add one, or to take a newer version:
+
+1. Write exact addresses, each with its size in bytes and its fingerprint (`curl -L <address> | sha256sum`). Never "latest", and never the install script of a package. A server without a download of its own gets one sentence in `elsewhere` that says who can bring it.
+2. When the server runs parts of a project by itself, such as `build.rs`, name them in `runs`. Guoi then asks before it starts. When it writes into the project or loads more later, one sentence in `note` says so before it is installed.
+3. Red is for what is surely wrong. What only a type checker doubts becomes a warning in `settings`, if the server can do that (see `pyright`: as it comes, it finds 302 errors in the 266 files of a service that works).
+4. In `settings`, `{home}` stands for the folder of the installed server and `"{python packages}"` for the packages in the `.venv` of the project.
+5. Add a sample with a mistake and an unfinished word to `tests/lsp/real_servers_test.cpp`, then install and ask the real server (this uses the internet):
+   `GUOI_SERVERS=<id> XDG_DATA_HOME=<an empty folder> guoi_lsp_tests --no-skip -tc="the servers*"`
+
+`languages/snippets.json` holds the snippets. Its first lines explain it.

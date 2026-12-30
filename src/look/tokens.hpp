@@ -1,0 +1,68 @@
+// Every colour and size of the app, once. Views read these and never write a
+// colour of their own.
+#pragma once
+
+#include "syntax/syntax.hpp"
+
+#include <bamboo/ui/color.hpp>
+
+#include <string_view>
+
+namespace guoi::look {
+
+using bamboo::Color;
+
+enum class Shade { dark, light };
+enum class Accent { green, blue };
+
+struct Tokens {
+    Color frame;  // around the code: title bar, side bar, status bar
+    Color slab;   // behind the code
+    Color raise;  // chosen rows, small buttons
+    Color pick;   // the chosen line in a list on a raised surface
+    Color line;   // thin lines between areas
+    Color edge;   // borders of the window and of things that float
+    Color text;
+    Color soft;   // less important text
+    Color faint;  // hints, line numbers
+    Color band;   // the line the caret is on
+    Color stem;   // the bar beside the line numbers
+    Color here;   // the accent on lines and the caret
+    Color mark;   // the accent for words: typed letters in a list, small numbers
+    Color solid;  // the accent as a background: the main button
+    Color on_solid;
+    Color select; // selected text
+    Color found;  // search matches
+    Color found_now; // the match you are at
+    Color same;   // other places of the selected word, very quiet
+    Color pair;   // behind two brackets that belong together
+    Color added, added_word, added_sign;
+    Color removed, removed_word, removed_sign;
+    Color error, warning, info;
+    Color shadow;
+    Color danger; // behind the words of a button that deletes something
+    Color dim;    // over the window while a question is open
+};
+
+[[nodiscard]] const Tokens& tokens();
+[[nodiscard]] Shade shade();
+[[nodiscard]] Accent accent();
+// Also hands the colours to bamboui's own parts.
+void choose(Shade shade, Accent accent);
+
+[[nodiscard]] Color code_colour(syntax::Kind kind);
+
+// Font family names, loaded by load_fonts().
+inline constexpr std::string_view kTextFont = "Inter";
+inline constexpr std::string_view kCodeFont = "Obel Mono";
+void load_fonts();
+
+inline constexpr float kTitleBar = 46;
+inline constexpr float kStatusBar = 29;
+inline constexpr float kTabBar = 40;
+inline constexpr float kRow = 26;
+inline constexpr float kRowRoom = 9; // between the edge of a row and its words
+inline constexpr float kTextSize = 13;
+inline constexpr float kSmallText = 12;
+
+} // namespace guoi::look

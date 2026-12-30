@@ -1,0 +1,149 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Guoi builder <builder@guoi.invalid>
+Date: Wed, 30 Dec 2026 19:52:32 +0100
+Subject: [PATCH] Letters typed right after a shortcut arrive in the field it
+ opens, not
+
+Letters typed right after a shortcut arrive in the field it opens, not in the text that had the keyboard before: keys wait while focus_edit(), edit_text() or request_focus() are on their way, and after hold_typing(ui) (new in window_extras.hpp) until the next build; seen on a busy computer, where several keys come in one go
+
+diff --git a/include/bamboo/core/window_extras.hpp b/include/bamboo/core/window_extras.hpp
+index d80397f..be5652b 100644
+--- a/include/bamboo/core/window_extras.hpp
++++ b/include/bamboo/core/window_extras.hpp
+@@ -30,6 +30,15 @@ void before_window_ends(std::function<void()> task);
+ /** For hosts without a desktop window, such as a test, that pass presses on. */
+ void count_pointer_press();
+ 
++/** Keys and letters wait until the window was built again, and arrive then, in
++    their order. For whoever opens a field, a list or a page that asks for the
++    keyboard only when it is built: people type on without looking, and those
++    letters belong in there and not into the text that had the keyboard before.
++    Not needed after focus_edit(), edit_text() and request_focus(): what comes
++    after these waits by itself. The letter of the key that is being handled
++    right now is not held back. */
++void hold_typing(Ui& ui);
++
+ /** Reads and unpacks a picture on another thread and calls `ready` on the window
+     thread, with false when the file is no picture or a damaged one. After that
+     Element::image_path(path) shows it at once; without this call the first
+diff --git a/src/core/app.cpp b/src/core/app.cpp
+index 68c37dc..a49d4d4 100644
+--- a/src/core/app.cpp
++++ b/src/core/app.cpp
+@@ -275,6 +275,22 @@ struct AppState final : Ui {
+     NodeId m_focused_surface = kInvalidNode;
+     std::string m_focused_surface_key{};
+     std::string m_surface_focus_request{};
++    // What was typed while the keyboard was on its way to another place: a
++    // letter, or a key (letter 0). See hold_typing().
++    struct WaitingKey {
++        unsigned int letter = 0;
++        int key = 0;
++        int scancode = 0;
++        int action = 0;
++        int mods = 0;
++    };
++    std::vector<WaitingKey> m_waiting_keys{};
++    bool m_typing_held = false;
++    bool m_waiting_keys_arrive = false;
++    [[nodiscard]] bool typing_waits() const {
++        return m_typing_held || !m_waiting_keys.empty() || !m_focus_request.empty() ||
++               !m_surface_focus_request.empty();
++    }
+     // Application-level key hooks registered through Ui. They run in id order
+     // (registration order) before every other keyboard consumer.
+     std::map<GlobalKeyHandlerId, GlobalKeyHandler> m_global_key_handlers{};
+@@ -1868,6 +1884,26 @@ void apply_focus_request(AppState& state) {
+     state.m_edit_request.reset();
+ }
+ 
++// The window was built, so whoever asked for the keyboard has it: what was
++// typed meanwhile arrives now. One of these keys may send the keyboard on
++// again; those behind it then wait for the next build.
++void hand_out_waiting_keys(GLFWwindow* window, AppState& state) {
++    state.m_typing_held = false;
++    if (state.m_waiting_keys.empty()) return;
++    const std::vector<AppState::WaitingKey> keys = std::exchange(state.m_waiting_keys, {});
++    // GLFW tells its callbacks only in exchange for others.
++    const GLFWkeyfun press = glfwSetKeyCallback(window, nullptr);
++    const GLFWcharfun type = glfwSetCharCallback(window, nullptr);
++    glfwSetKeyCallback(window, press);
++    glfwSetCharCallback(window, type);
++    state.m_waiting_keys_arrive = true;
++    for (const AppState::WaitingKey& one : keys) {
++        if (one.letter != 0) type(window, one.letter);
++        else press(window, one.key, one.scancode, one.action, one.mods);
++    }
++    state.m_waiting_keys_arrive = false;
++}
++
+ void focus_editable(AppState& state, NodeId id, float x, float y) {
+     clear_surface_focus(state);
+     Node& node = state.frame.node(id);
+@@ -5238,13 +5274,21 @@ int App::run(const WindowOptions& options, const Theme& theme,
+         // a character for them (Ctrl+0 arriving as '0'), which would leak
+         // digits/punctuation into fields and surfaces. AltGr is a different
+         // physical key and stays unaffected.
+-        if (glfwGetKey(w, GLFW_KEY_LEFT_CONTROL) == GLFW_PRESS ||
+-            glfwGetKey(w, GLFW_KEY_RIGHT_CONTROL) == GLFW_PRESS ||
+-            glfwGetKey(w, GLFW_KEY_LEFT_SUPER) == GLFW_PRESS ||
+-            glfwGetKey(w, GLFW_KEY_RIGHT_SUPER) == GLFW_PRESS) {
++        auto* st = state_of(w);
++        // A letter that waited was asked this when it was typed.
++        if (!st->m_waiting_keys_arrive &&
++            (glfwGetKey(w, GLFW_KEY_LEFT_CONTROL) == GLFW_PRESS ||
++             glfwGetKey(w, GLFW_KEY_RIGHT_CONTROL) == GLFW_PRESS ||
++             glfwGetKey(w, GLFW_KEY_LEFT_SUPER) == GLFW_PRESS ||
++             glfwGetKey(w, GLFW_KEY_RIGHT_SUPER) == GLFW_PRESS)) {
++            return;
++        }
++        // Only behind a key that waits: the letter of the key that opened the
++        // new place itself (Space on a button) is not meant for it.
++        if (!st->m_waiting_keys.empty()) {
++            st->m_waiting_keys.push_back({.letter = codepoint});
+             return;
+         }
+-        auto* st = state_of(w);
+         // A captured global shortcut swallows the text it would have produced
+         // until the next key event starts a new text phase.
+         if (st->m_suppress_char) return;
+@@ -5282,6 +5326,17 @@ int App::run(const WindowOptions& options, const Theme& theme,
+     glfwSetKeyCallback(window, [](GLFWwindow* w, int key, int scancode, int action, int mods) {
+         if (action != GLFW_PRESS && action != GLFW_REPEAT) return;
+         auto* st = state_of(w);
++        if (st->typing_waits()) {
++            // A build has to come, or they would wait for ever; none comes
++            // while the view scrolls after the pointer.
++            st->m_dirty = true;
++            if (st->m_autoscroll_active) stop_autoscroll(*st);
++            // A key held down would run on after it was let go.
++            if (action == GLFW_PRESS || st->m_waiting_keys.empty()) {
++                st->m_waiting_keys.push_back({0, key, scancode, action, mods});
++            }
++            return;
++        }
+         const char32_t label = key_label(key, scancode);
+         key = key_by_label(key, label);
+         // Every key press starts a new text phase; a capture handler below can
+@@ -6302,6 +6357,7 @@ int App::run(const WindowOptions& options, const Theme& theme,
+             // Moving the highlight rebuilds the chrome, so it needs another
+             // pass rather than just another paint.
+             if (inspector_moved) state.m_dirty = true;
++            hand_out_waiting_keys(window, state);
+ 
+             if (first_frame) {
+                 glfwShowWindow(window);
+@@ -6665,6 +6721,13 @@ void before_window_ends(std::function<void()> task) { g_window_ending = std::mov
+ int pointer_presses() { return g_pointer_presses; }
+ void count_pointer_press() { ++g_pointer_presses; }
+ 
++void hold_typing(Ui& ui) {
++    auto* state = dynamic_cast<AppState*>(&ui);
++    if (!state) return;
++    state->m_typing_held = true;
++    state->m_dirty = true;
++}
++
+ void set_window_title(Ui& ui, const std::string& title) {
+     if (GLFWwindow* window = window_of(ui)) glfwSetWindowTitle(window, title.c_str());
+ }

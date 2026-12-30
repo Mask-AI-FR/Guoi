@@ -1,0 +1,84 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Guoi builder <builder@guoi.invalid>
+Date: Wed, 30 Dec 2026 15:55:36 +0100
+Subject: [PATCH] Tell the app about closing, dropped files and focus
+
+The app can keep its window open to ask about unsaved work.
+
+diff --git a/include/bamboo/core/app.hpp b/include/bamboo/core/app.hpp
+index 782e344..98a2628 100644
+--- a/include/bamboo/core/app.hpp
++++ b/include/bamboo/core/app.hpp
+@@ -30,6 +30,7 @@
+ #include <map>
+ #include <string>
+ #include <string_view>
++#include <vector>
+ 
+ namespace bamboo {
+ 
+@@ -63,6 +64,13 @@ struct WindowOptions {
+     // Empty app_id falls back to the identity embedded by
+     // bamboo_app_metadata(<target> EMBED_RUNTIME_IDENTITY), if any.
+     desktop::AppIdentity app{};
++    // Asked when the user or the desktop closes the window. Returning false
++    // keeps it open. Runs on the window thread.
++    std::function<bool()> on_close_request{};
++    // Files or folders dropped on the window from another program.
++    std::function<void(const std::vector<std::string>& paths)> on_files_dropped{};
++    // The window gained (true) or lost (false) the keyboard.
++    std::function<void(bool focused)> on_focus_change{};
+ };
+ 
+ // Per-frame context handed to the root view and to every component.
+diff --git a/src/core/app.cpp b/src/core/app.cpp
+index a9505c3..58ca8f9 100644
+--- a/src/core/app.cpp
++++ b/src/core/app.cpp
+@@ -446,6 +446,8 @@ struct AppState final : Ui {
+         std::function<void()> callback{};
+     };
+     std::vector<ScheduledCallback> m_scheduled;
++    std::function<void(const std::vector<std::string>&)> m_on_files_dropped{};
++    std::function<void(bool)> m_on_focus_change{};
+     uint64_t m_next_scheduled = 1;
+ 
+     uint64_t schedule_after(float seconds, std::function<void()> callback) override {
+@@ -5032,9 +5034,18 @@ int App::run(const WindowOptions& options, const Theme& theme,
+     });
+     // Losing focus ends an autoscroll session and blurs the IME client; the
+     // pointer is no longer over the window and the page must not keep moving.
++    state.m_on_files_dropped = options.on_files_dropped;
++    state.m_on_focus_change = options.on_focus_change;
++    glfwSetDropCallback(window, [](GLFWwindow* w, int count, const char** paths) {
++        auto* st = state_of(w);
++        if (!st->m_on_files_dropped || count <= 0) return;
++        st->m_on_files_dropped(std::vector<std::string>(paths, paths + count));
++        st->m_dirty = true;
++    });
+     glfwSetWindowFocusCallback(window, [](GLFWwindow* w, int focused) {
+         auto* st = state_of(w);
+         st->m_window_focused = focused != GLFW_FALSE;
++        if (st->m_on_focus_change) st->m_on_focus_change(st->m_window_focused);
+         if (!st->m_window_focused) {
+             if (st->m_autoscroll_active) stop_autoscroll(*st);
+         }
+@@ -5463,9 +5474,17 @@ int App::run(const WindowOptions& options, const Theme& theme,
+     }
+ 
+     detail::set_post_waker([] { glfwPostEmptyEvent(); });
++    // The app may keep the window open, for example to ask about unsaved work.
++    const auto may_close = [&]() {
++        if (!glfwWindowShouldClose(window)) return false;
++        if (!options.on_close_request || options.on_close_request()) return true;
++        glfwSetWindowShouldClose(window, GLFW_FALSE);
++        state.m_dirty = true;
++        return false;
++    };
+     bool gpu_ready = false;
+     bool was_iconified = false;
+-    while (!glfwWindowShouldClose(window)) {
++    while (!may_close()) {
+ #if defined(__linux__)
+         state.pump_xi_events();
+ #endif

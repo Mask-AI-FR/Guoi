@@ -1,0 +1,89 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Guoi builder <builder@guoi.invalid>
+Date: Wed, 30 Dec 2026 15:55:37 +0100
+Subject: [PATCH] Shortcuts follow what is printed on the key
+
+GLFW names keys by their place on a US keyboard, so Ctrl+Z was Ctrl+W on a French one.
+
+diff --git a/include/bamboo/core/keyboard.hpp b/include/bamboo/core/keyboard.hpp
+index 1f238fb..75b7bdc 100644
+--- a/include/bamboo/core/keyboard.hpp
++++ b/include/bamboo/core/keyboard.hpp
+@@ -53,13 +53,19 @@ enum class KeyAction : int {
+ };
+ 
+ struct GlobalKeyEvent {
+-    /** GLFW_KEY_* value. */
++    /**
++     * GLFW_KEY_* value of the letter or sign printed on the key in the user's
++     * keyboard layout, so Ctrl+Z is the key that says Z on every keyboard. The
++     * number row and keys without a Latin letter keep their US value.
++     */
+     int key = 0;
+     int scancode = 0;
+     /** GLFW-compatible action: KeyAction::Press or KeyAction::Repeat. */
+     int action = int(KeyAction::Press);
+     /** Bitmask of KeyMod values (GLFW_MOD_* numbering). */
+     int mods = 0;
++    /** The character the key gives without modifiers, 0 when it gives none. */
++    char32_t label = 0;
+ 
+     [[nodiscard]] bool pressed() const { return action == int(KeyAction::Press); }
+     [[nodiscard]] bool repeat() const { return action == int(KeyAction::Repeat); }
+diff --git a/src/core/app.cpp b/src/core/app.cpp
+index 58ca8f9..2fb25fc 100644
+--- a/src/core/app.cpp
++++ b/src/core/app.cpp
+@@ -3935,6 +3935,35 @@ void apply_module_appearance(AppState& state) {
+ 
+ } // namespace
+ 
++// The character a key gives without modifiers in the user's layout. The number
++// pad is left out: its keys have their own codes on every keyboard.
++static char32_t key_label(int key, int scancode) {
++    if (key != GLFW_KEY_UNKNOWN && (key <= GLFW_KEY_SPACE || key > GLFW_KEY_WORLD_2)) return 0;
++    const char* name = glfwGetKeyName(key, scancode);
++    if (!name || !*name) return 0;
++    const auto byte = [name](int i) { return static_cast<unsigned char>(name[i]); };
++    if (byte(0) < 0x80) return name[1] == 0 ? char32_t(byte(0)) : 0;
++    if ((byte(0) & 0xE0) == 0xC0 && name[1] != 0 && name[2] == 0) {
++        return (char32_t(byte(0) & 0x1F) << 6) | (byte(1) & 0x3F);
++    }
++    return 0;
++}
++
++// GLFW names keys by their place on a US keyboard. A French keyboard has Z
++// where the US one has W, so shortcuts would hit the wrong letter.
++static int key_by_label(int key, char32_t label) {
++    if (label >= U'a' && label <= U'z') return GLFW_KEY_A + int(label - U'a');
++    if (label >= U'A' && label <= U'Z') return GLFW_KEY_A + int(label - U'A');
++    // Ctrl+1 to Ctrl+9 stay on the number row, whatever is printed there.
++    if (key >= GLFW_KEY_0 && key <= GLFW_KEY_9) return key;
++    switch (label) {
++    case U'\'': case U',': case U'-': case U'.': case U'/': case U';':
++    case U'=': case U'[': case U'\\': case U']': case U'`':
++        return int(label);
++    default: return key;
++    }
++}
++
+ int App::run(const WindowOptions& options, std::function<Element(Ui&)> build) {
+     return run(options, Theme::current(), std::move(build));
+ }
+@@ -5102,6 +5131,8 @@ int App::run(const WindowOptions& options, const Theme& theme,
+     glfwSetKeyCallback(window, [](GLFWwindow* w, int key, int scancode, int action, int mods) {
+         if (action != GLFW_PRESS && action != GLFW_REPEAT) return;
+         auto* st = state_of(w);
++        const char32_t label = key_label(key, scancode);
++        key = key_by_label(key, label);
+         // Every key press starts a new text phase; a capture handler below can
+         // suppress the character events it would produce.
+         st->m_suppress_char = false;
+@@ -5166,6 +5197,7 @@ int App::run(const WindowOptions& options, const Theme& theme,
+             event.scancode = scancode;
+             event.action = action;
+             event.mods = mods;
++            event.label = label;
+             for (const auto& [id, handler] : st->m_global_key_handlers) {
+                 if (!handler) continue;
+                 const KeyResult result = handler(event);

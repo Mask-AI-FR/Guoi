@@ -1,0 +1,370 @@
+=====fish greet.fish
+#!/usr/bin/env fish
+# Says hello to everybody.
+function greet --argument-names name
+    if test -z "$name"
+        set name 'you'
+    end
+    echo "Hello $name"
+    return 0
+end
+=====template letter.tmpl
+{{/* A letter to everybody who bought something. */}}
+Dear {{ .Name }},
+
+{{ if gt (len .Items) 0 -}}
+you bought {{ len .Items }} things:
+{{ range $item := .Items }}
+- {{ $item.Name | upper }} for {{ printf "%.2f" $item.Price }} euros
+{{- end }}
+{{ else }}
+nothing this time.
+{{ end }}
+{% include 'footer.txt' %}
+=====nushell orders.nu
+# The orders of a day
+export def total [file: path] {
+  let orders = (open $file)
+  if ($orders | is-empty) { return 0 }
+  $orders | where price > 10 | get price | reduce { |it, sum| $it + $sum }
+}
+print $"Total: (total 'orders.csv')"
+=====awk total.awk
+# Adds up the third column.
+BEGIN { FS = "," }
+NR > 1 && $3 != "" {
+    total += $3
+    if ($3 > 100) print "big order:", $1
+}
+END { printf "%.2f\n", total }
+=====tcl shop.tcl
+# The price of an order
+proc total {items} {
+    set sum 0
+    foreach item $items {
+        incr sum [dict get $item price]
+    }
+    return $sum
+}
+puts "Total: [total [list {price 3} {price 4}]]"
+=====vb Order.vb
+Imports System.Linq
+
+' One line of an order.
+Public Class Order
+    Private ReadOnly prices As New List(Of Integer)
+
+    Public Function Total(count As Integer) As Integer
+        If count = 0 Then Return 0
+        return prices.Sum() * count
+    End Function
+
+    Public Property Name As String = "Bread"
+End Class
+=====ada order.adb
+with Ada.Text_IO; use Ada.Text_IO;
+
+--  Prints the price of an order.
+procedure Order is
+   Total : Integer := 0;
+begin
+   for I in 1 .. 3 loop
+      Total := Total + I * 2;
+   end loop;
+   Put_Line ("Total:" & Integer'Image (Total));
+END Order;
+=====vhdl counter.vhd
+library ieee;
+use ieee.std_logic_1164.all;
+
+-- Counts up to a limit.
+entity counter is
+  port (clock : in std_logic; full : out std_logic);
+end entity;
+
+ARCHITECTURE simple OF counter IS
+  signal count : integer range 0 to 15 := 0;
+begin
+  full <= '1' when count = 15 else '0';
+end architecture;
+=====d order.d
+module order;
+
+import std.stdio;
+
+/// One line of an order.
+struct Item {
+    string name;
+    int price; // in cents
+}
+
+int total(const Item[] items) {
+    int sum = 0;
+    foreach (item; items) sum += item.price;
+    return sum;
+}
+
+unittest {
+    assert(total([Item("Bread", 3)]) == 3);
+}
+=====vala Order.vala
+using Gee;
+
+/* One line of an order. */
+public class Order : Object {
+    public string name { get; set; default = "Bread"; }
+    private int price = 3;
+
+    public signal void sold (int count);
+
+    public int total (int count) {
+        if (count == 0) return 0;
+        return this.price * count;
+    }
+}
+=====qml Shop.qml
+import QtQuick 2.15
+
+// One thing to buy
+Rectangle {
+    id: root
+    property int count: 0
+    required property string name
+    signal bought(int count)
+    width: 200; color: "white"
+
+    MouseArea {
+        anchors.fill: parent
+        onClicked: {
+            root.count += 1
+            if (root.count > 3) root.bought(root.count)
+        }
+    }
+}
+=====coffeescript cart.coffee
+###
+The cart of the shop
+###
+class Cart extends Store
+  constructor: (@items = []) -> super()
+
+  # Adds one item.
+  add: (item) ->
+    return unless item?
+    @items.push item
+    console.log "#{@items.length} things"
+
+total = (item.price for item in items when item.price > 0)
+=====haxe Order.hx
+package shop;
+
+/** One line of an order. **/
+class Order {
+    public var name:String = "Bread";
+    final price:Int = 3;
+
+    public function new() {}
+
+    public function total(count:Int):Int {
+        if (count == 0) return 0; // nothing sold
+        return price * count;
+    }
+}
+=====purescript Order.purs
+module Order where
+
+import Prelude
+
+-- One line of an order
+type Item = { name :: String, price :: Int }
+
+total :: Array Item -> Int
+total items = case items of
+  [] -> 0
+  _ -> if long then 1 else 2
+  where
+  long = true
+
+label :: String
+label = "Bread"
+=====rescript Order.res
+// One line of an order
+type item = {name: string, price: int}
+
+let total = items => {
+  let sum = ref(0)
+  for i in 0 to Array.length(items) - 1 {
+    sum := sum.contents + items[i].price
+  }
+  sum.contents
+}
+
+let label = switch total([]) {
+| 0 => "Nothing"
+| _ => `Something`
+}
+=====lean Order.lean
+/- What the shop sells -/
+structure Item where
+  name : String
+  price : Nat
+
+-- The price of an order
+def total (items : List Item) : Nat :=
+  items.foldl (fun sum item => sum + item.price) 0
+
+theorem nothing : total [] = 0 := by
+  rfl
+
+example : total [{ name := "Bread", price := 3 }] = 3 := rfl
+=====prolog shop.pro
+% What the shop sells
+:- module(shop, [cheap/1]).
+:- use_module(library(lists)).
+
+price(bread, 3).
+price('apple pie', 12).
+
+/* Everything under ten */
+cheap(Item) :- price(Item, Cost), Cost < 10.
+
+total(Sum) :- findall(C, price(_, C), All), sum_list(All, Sum), format("~w~n", [Sum]).
+=====thrift shop.thrift
+namespace py shop
+
+/* One line of an order. */
+struct Item {
+  1: required string name,
+  2: optional i32 price = 3, // in cents
+}
+
+exception NotFound { 1: string what }
+
+service Shop {
+  list<Item> items(1: i64 order) throws (1: NotFound missing),
+}
+=====bicep main.bicep
+// Where the shop runs
+param location string = resourceGroup().location
+param count int = 2
+
+resource store 'Microsoft.Storage/storageAccounts@2023-01-01' = {
+  name: 'bakery${count}'
+  location: location
+  sku: { name: 'Standard_LRS' }
+  properties: { supportsHttpsTrafficOnly: true }
+}
+
+output id string = store.id
+=====jsonnet shop.jsonnet
+// Two shops of the same kind
+local shop(name, open=true) = {
+  name: name,
+  open: open,
+  prices: { bread: 3, cake: if open then 12 else 0 },
+};
+
+{
+  north: shop('North'),
+  south: shop("South", open=false) { prices+: { bread: 4 } },
+}
+=====kdl config.kdl
+// Keys and windows
+input {
+    keyboard {
+        xkb { layout "fr"; }
+        repeat-delay 300
+    }
+    touchpad natural-scroll=true
+}
+/* Not used yet */
+layout { gaps 16; center-focused-column "never"; }
+animations slowdown=1.5 off=#false
+=====meson meson.build
+project('bakery', 'cpp', version: '1.2', default_options: ['cpp_std=c++20'])
+
+# What the program needs
+tree = dependency('tree-sitter', required: false)
+if tree.found()
+  message('with colours')
+else
+  subdir('plain')
+endif
+executable('bakery', ['main.cpp'], dependencies: tree, install: true)
+=====typst paper.typ
+// What the shop earns
+#set page(width: 210mm, margin: 2cm)
+#let price(count) = count * 3
+#show heading: it => text(fill: blue, it)
+
+= Bread
+We sell bread and cake for #price(4) euros.
+
+#figure(image("shop.png", width: 80%), caption: none)
+=====mermaid order.mmd
+%% From the order to the oven
+flowchart LR
+    A[Order] -->|"3 breads"| B(Oven)
+    subgraph Shop
+        B --> C{Done}
+    end
+    style A stroke-width:2px
+=====dot shop.dot
+// Who asks whom
+digraph shop {
+  graph [rankdir=LR];
+  node [shape=box, fontsize=11];
+  "web page" -> server [label="asks"];
+  subgraph inside { server -> store; }
+}
+=====d2 shop.d2
+# Who asks whom
+direction: right
+web: Web page {
+  shape: person
+}
+server: "The server" {
+  store: Orders { shape: cylinder }
+}
+web -> server.store: 'asks' { style.stroke-width: 2 }
+=====cucumber order.feature
+# What a guest can do
+Feature: Order bread
+  Background:
+    Given the shop is open
+
+  @quick
+  Scenario Outline: Buy some
+    When I buy <count> of "Bread"
+    Then I pay <price> euros
+    Examples:
+      | count | price |
+      | 2     | 6     |
+=====http orders.http
+### All orders
+GET https://example.org/orders?limit=20 HTTP/1.1
+Accept: application/json
+
+### A new one
+POST https://example.org/orders
+Content-Type: application/json
+
+{ "name": "Bread", "count": 2 }
+=====po fr.po
+# The words of the shop
+#: src/shop.c:12
+msgctxt "menu"
+msgid "Bread"
+msgstr "Pain"
+
+#, c-format
+msgid "One loaf"
+msgid_plural "%d loaves"
+msgstr[0] "Un pain"
+msgstr[1] "%d pains"
+=====pip-requirements requirements.txt
+# What the shop needs
+-r base.txt
+flask==3.0.2
+sqlalchemy[asyncio]>=2.0.25,<3  # the store
+uvicorn ; python_version >= "3.10"

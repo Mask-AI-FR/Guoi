@@ -1,0 +1,44 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Guoi builder <builder@guoi.invalid>
+Date: Wed, 30 Dec 2026 15:55:37 +0100
+Subject: [PATCH] Tell how many columns a character takes in grid text
+
+A caret or a selection drawn over grid text has to count like the text itself.
+
+diff --git a/include/bamboo/components/text/TextApi.hpp b/include/bamboo/components/text/TextApi.hpp
+index faa587a..4f36d91 100644
+--- a/include/bamboo/components/text/TextApi.hpp
++++ b/include/bamboo/components/text/TextApi.hpp
+@@ -83,4 +83,9 @@ bool load_google_fonts(std::string_view css_url);
+ void set_text_scale(float scale);
+ float text_scale();
+ 
++// Columns a character takes in text drawn with Element::cell_grid: 0 for a mark
++// that joins the character before it, 2 for a wide one, 1 for the rest. An app
++// that places a caret or a selection over grid text needs the same numbers.
++[[nodiscard]] int cell_columns(char32_t codepoint);
++
+ } // namespace bamboo::txt::api
+diff --git a/src/text/text_layout.cpp b/src/text/text_layout.cpp
+index 02f032c..c999cc1 100644
+--- a/src/text/text_layout.cpp
++++ b/src/text/text_layout.cpp
+@@ -15,6 +15,7 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ #include "text_internal.hpp"
++#include <bamboo/components/text/TextApi.hpp>
+ 
+ #include <bamboo/ui/element.hpp>
+ 
+@@ -477,6 +478,10 @@ int cell_columns(UChar32 cp) {
+ 
+ } // namespace
+ 
++int api::cell_columns(char32_t codepoint) {
++    return bamboo::txt::cell_columns(static_cast<UChar32>(codepoint));
++}
++
+ Layout layout_cells_uncached(FontId id, const TextProps& props, std::string_view utf8) {
+     Layout out;
+     if (id == kInvalidFont) return out;

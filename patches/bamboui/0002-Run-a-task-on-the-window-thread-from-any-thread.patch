@@ -1,0 +1,181 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Guoi builder <builder@guoi.invalid>
+Date: Wed, 30 Dec 2026 15:55:36 +0100
+Subject: [PATCH] Run a task on the window thread from any thread
+
+bamboo::post() wakes an idle window, so helper threads can hand over their results without polling.
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 0ad3b06..7de6030 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -361,6 +361,7 @@ set(BAMBOO_CORE_SOURCES
+     src/core/inspector.cpp
+     src/core/log.cpp
+     src/core/open_url.cpp
++    src/core/post.cpp
+     src/core/shortcuts.cpp
+     src/core/scroll.cpp
+     src/core/state.cpp
+diff --git a/include/bamboo/core/post.hpp b/include/bamboo/core/post.hpp
+new file mode 100644
+index 0000000..e512536
+--- /dev/null
++++ b/include/bamboo/core/post.hpp
+@@ -0,0 +1,34 @@
++// Copyright 2026 BamboUI Contributors
++//
++// Licensed under the Apache License, Version 2.0 (the "License");
++// you may not use this file except in compliance with the License.
++// You may obtain a copy of the License at
++//
++//     http://www.apache.org/licenses/LICENSE-2.0
++//
++// Unless required by applicable law or agreed to in writing, software
++// distributed under the License is distributed on an "AS IS" BASIS,
++// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++// See the License for the specific language governing permissions and
++// limitations under the License.
++//
++// SPDX-License-Identifier: Apache-2.0
++
++#pragma once
++#include <functional>
++
++namespace bamboo {
++
++// Runs `task` on the window thread before its next frame and wakes an idle
++// window. Safe to call from any thread, also before the window exists. A task
++// that changes what is shown calls Ui::request_repaint() itself.
++void post(std::function<void()> task);
++
++namespace detail {
++// Runs everything posted so far. The window loop and the offscreen host call it.
++void run_posted();
++// Called after every post(); the window loop installs one that ends its wait.
++void set_post_waker(void (*waker)());
++} // namespace detail
++
++} // namespace bamboo
+diff --git a/src/core/app.cpp b/src/core/app.cpp
+index 61056cc..a9505c3 100644
+--- a/src/core/app.cpp
++++ b/src/core/app.cpp
+@@ -25,6 +25,7 @@
+ #include <bamboo/core/bench.hpp>
+ #include <bamboo/core/dragdrop.hpp>
+ #include <bamboo/core/log.hpp>
++#include <bamboo/core/post.hpp>
+ #include <bamboo/core/shortcuts.hpp>
+ #include <bamboo/components/shader_surface/ShaderSurfaceLibrary.hpp>
+ #include <bamboo/effects/PostEffectLibrary.hpp>
+@@ -5461,6 +5462,7 @@ int App::run(const WindowOptions& options, const Theme& theme,
+         }
+     }
+ 
++    detail::set_post_waker([] { glfwPostEmptyEvent(); });
+     bool gpu_ready = false;
+     bool was_iconified = false;
+     while (!glfwWindowShouldClose(window)) {
+@@ -5468,6 +5470,7 @@ int App::run(const WindowOptions& options, const Theme& theme,
+         state.pump_xi_events();
+ #endif
+         glfwPollEvents();
++        detail::run_posted();
+         // Drain backend worker events (commit/preedit/candidates), keep the
+         // active client/focus in sync and refresh surrounding/cursor context.
+         if (state.m_ime.poll()) {
+@@ -6360,6 +6363,7 @@ int App::run(const WindowOptions& options, const Theme& theme,
+         }
+     }
+ 
++    detail::set_post_waker(nullptr);
+     // Release everything that points into module code before it is unmapped.
+     state.m_ime.stop();
+     if (state.m_hot) {
+diff --git a/src/core/embedded.cpp b/src/core/embedded.cpp
+index 54ee1a9..adcb037 100644
+--- a/src/core/embedded.cpp
++++ b/src/core/embedded.cpp
+@@ -19,6 +19,7 @@
+ 
+ #include <bamboo/core/bench.hpp>
+ #include <bamboo/core/log.hpp>
++#include <bamboo/core/post.hpp>
+ #include <bamboo/ui/element.hpp>
+ #include <bamboo/ui/signal.hpp>
+ 
+@@ -491,6 +492,7 @@ std::vector<std::uint8_t> Embedded::render(int width, int height) {
+     EmbeddedState& s = impl.state;
+     if (!impl.offscreenMode || width <= 0 || height <= 0) return {};
+     if (!impl.offscreen.resize(width, height)) return {};
++    detail::run_posted();
+ 
+     s.m_logicalW = static_cast<float>(width);
+     s.m_logicalH = static_cast<float>(height);
+diff --git a/src/core/post.cpp b/src/core/post.cpp
+new file mode 100644
+index 0000000..6dd7cda
+--- /dev/null
++++ b/src/core/post.cpp
+@@ -0,0 +1,60 @@
++// Copyright 2026 BamboUI Contributors
++//
++// Licensed under the Apache License, Version 2.0 (the "License");
++// you may not use this file except in compliance with the License.
++// You may obtain a copy of the License at
++//
++//     http://www.apache.org/licenses/LICENSE-2.0
++//
++// Unless required by applicable law or agreed to in writing, software
++// distributed under the License is distributed on an "AS IS" BASIS,
++// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++// See the License for the specific language governing permissions and
++// limitations under the License.
++//
++// SPDX-License-Identifier: Apache-2.0
++
++#include <bamboo/core/post.hpp>
++
++#include <atomic>
++#include <mutex>
++#include <utility>
++#include <vector>
++
++namespace bamboo {
++namespace {
++std::mutex g_mutex;
++std::vector<std::function<void()>> g_tasks;
++std::atomic<void (*)()> g_waker{nullptr};
++} // namespace
++
++void post(std::function<void()> task) {
++    if (!task) return;
++    {
++        const std::lock_guard lock(g_mutex);
++        g_tasks.push_back(std::move(task));
++    }
++    if (void (*waker)() = g_waker.load()) waker();
++}
++
++namespace detail {
++void run_posted() {
++    std::vector<std::function<void()>> tasks;
++    {
++        const std::lock_guard lock(g_mutex);
++        tasks.swap(g_tasks);
++    }
++    // A task may post again: that one runs on the next turn, so a task that
++    // always posts itself can never freeze the window.
++    for (auto& task : tasks) task();
++    if (!tasks.empty()) {
++        const std::lock_guard lock(g_mutex);
++        if (!g_tasks.empty()) {
++            if (void (*waker)() = g_waker.load()) waker();
++        }
++    }
++}
++void set_post_waker(void (*waker)()) { g_waker.store(waker); }
++} // namespace detail
++
++} // namespace bamboo

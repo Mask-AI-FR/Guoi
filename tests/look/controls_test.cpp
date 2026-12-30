@@ -1,0 +1,183 @@
+#include "look/stage_page.hpp"
+
+#include "keys/keys.hpp"
+
+#include <doctest/doctest.h>
+
+#include <string>
+#include <vector>
+
+using namespace guoi;
+
+namespace {
+
+struct Page {
+    std::vector<std::string> pressed;
+    std::string search;
+    std::string message;
+    bool on = false;
+    int chosen = 0;
+    int entered = 0;
+    std::vector<int> looked;
+
+    look::Button named(std::string words) {
+        return {.words = words, .click = [this, words] { pressed.push_back(words); }};
+    }
+
+    look::Field search_field() {
+        look::Field out{.key = "search", .value = search, .hint = "Find", .change = [this](const std::string& text) { search = text; }};
+        out.enter = [this] { ++entered; };
+        out.clears = true;
+        out.look_at_key = [this](int key, int) {
+            if (key != keys::kDown) return false;
+            looked.push_back(key);
+            return true;
+        };
+        return out;
+    }
+
+    bamboo::Element build(bamboo::Ui& ui) {
+        bamboo::Element out = bamboo::div().flex_col().w(bamboo::px(320)).gap(8).items_start();
+        look::Button off = named("Off");
+        off.enabled = false;
+        out.child(look::button(ui, named("Run"))).child(look::button(ui, off));
+        out.child(look::icon_button(ui, "Terminal", "Show the terminal", [this] { pressed.push_back("terminal"); }));
+        out.child(look::check_box(ui, on, "Suggestions", [this](bool now) { on = now; }));
+        out.child(look::choice(ui, {"Dark", "Light", "Both"}, chosen, [this](int now) { chosen = now; }));
+        out.child(look::field(ui, search_field()).full_width());
+        out.child(look::field(ui, {.key = "message", .value = message, .many_lines = true, .height = 70,
+                                   .change = [this](const std::string& text) { message = text; }, .enter = [this] { ++entered; }}).full_width());
+        return out;
+    }
+};
+
+} // namespace
+
+TEST_CASE("Tab goes through all controls that can be used, in the order they are seen") {
+    Page page;
+    test::Stage stage(test::with_overlays([&](bamboo::Ui& ui) { return page.build(ui); }));
+    if (!stage.works()) return;
+    std::vector<std::string> way;
+    for (int i = 0; i < 7; ++i) {
+        stage.press(keys::kTab);
+        way.push_back(stage.keyboard());
+    }
+    CHECK(way == std::vector<std::string>{"look/button/Run", "look/icon/Show the terminal", "look/check/Suggestions", "look/choice/Dark",
+                                          "search", "message", "look/button/Run"});
+    stage.press(keys::kTab, keys::kShift);
+    CHECK(stage.keyboard() == "message");
+}
+
+TEST_CASE("Enter and Space press the control that has the keyboard") {
+    Page page;
+    test::Stage stage(test::with_overlays([&](bamboo::Ui& ui) { return page.build(ui); }));
+    if (!stage.works()) return;
+    stage.press(keys::kTab);
+    stage.press(keys::kEnter);
+    stage.press(' ');
+    CHECK(page.pressed == std::vector<std::string>{"Run", "Run"});
+    stage.press(keys::kTab);
+    stage.press(keys::kTab);
+    stage.press(' ');
+    CHECK(page.on);
+}
+
+TEST_CASE("arrows move inside a choice and stop at its ends") {
+    Page page;
+    test::Stage stage(test::with_overlays([&](bamboo::Ui& ui) { return page.build(ui); }));
+    if (!stage.works()) return;
+    for (int i = 0; i < 4; ++i) stage.press(keys::kTab);
+    REQUIRE(stage.keyboard() == "look/choice/Dark");
+    for (int i = 0; i < 5; ++i) stage.press(keys::kRight);
+    CHECK(page.chosen == 2);
+    stage.press(keys::kLeft);
+    CHECK(page.chosen == 1);
+    stage.press(keys::kHome);
+    CHECK(page.chosen == 0);
+    stage.click("Light");
+    CHECK(page.chosen == 1);
+}
+
+TEST_CASE("a click on a button leaves the keyboard in the text") {
+    Page page;
+    test::Stage stage(test::with_overlays([&](bamboo::Ui& ui) { return page.build(ui); }));
+    if (!stage.works()) return;
+    stage.click("Find");
+    CHECK(stage.keyboard() == "search");
+    stage.type("pri");
+    stage.click("Run");
+    CHECK(page.pressed.size() == 1);
+    CHECK(stage.keyboard() == "search");
+    stage.type("ce");
+    CHECK(page.search == "price");
+}
+
+TEST_CASE("a button that is off cannot be pressed") {
+    Page page;
+    test::Stage stage(test::with_overlays([&](bamboo::Ui& ui) { return page.build(ui); }));
+    if (!stage.works()) return;
+    REQUIRE(stage.click("Off"));
+    CHECK(page.pressed.empty());
+}
+
+TEST_CASE("Escape empties a search field first and leaves it only then") {
+    Page page;
+    test::Stage stage(test::with_overlays([&](bamboo::Ui& ui) { return page.build(ui); }));
+    if (!stage.works()) return;
+    stage.click("Find");
+    stage.type("price");
+    stage.press(keys::kEscape);
+    CHECK(page.search.empty());
+    CHECK(stage.keyboard() == "search");
+    stage.press(keys::kEscape);
+    CHECK(stage.keyboard().empty());
+}
+
+TEST_CASE("a field hands keys over to the one who asked for them") {
+    Page page;
+    test::Stage stage(test::with_overlays([&](bamboo::Ui& ui) { return page.build(ui); }));
+    if (!stage.works()) return;
+    stage.click("Find");
+    stage.press(keys::kDown);
+    CHECK(page.looked == std::vector<int>{keys::kDown});
+    stage.press(keys::kEnter);
+    CHECK(page.entered == 1);
+}
+
+TEST_CASE("in a field with many lines Enter is a new line and Ctrl+Enter is the end") {
+    Page page;
+    test::Stage stage(test::with_overlays([&](bamboo::Ui& ui) { return page.build(ui); }));
+    if (!stage.works()) return;
+    stage.press(keys::kTab, keys::kShift);
+    REQUIRE(stage.keyboard() == "message");
+    stage.type("one");
+    stage.press(keys::kEnter);
+    stage.type("two");
+    CHECK(page.message == "one\ntwo");
+    CHECK(page.entered == 0);
+    stage.press(keys::kEnter, keys::kCtrl);
+    CHECK(page.entered == 1);
+}
+
+TEST_CASE("the hint shows only while the field is empty") {
+    Page page;
+    test::Stage stage(test::with_overlays([&](bamboo::Ui& ui) { return page.build(ui); }));
+    if (!stage.works()) return;
+    CHECK(stage.shows("Find"));
+    stage.click("Find");
+    CHECK(stage.shows("Find"));
+    stage.type("a");
+    CHECK_FALSE(stage.shows("Find"));
+}
+
+TEST_CASE("a name is shown whole while there is room, and the folder gives way first") {
+    test::Stage stage(test::with_overlays([](bamboo::Ui& ui) {
+        bamboo::Element out = bamboo::div().flex_col().w(bamboo::px(200));
+        return out.child(look::row(ui, {.words = "prices.py", .place = "a/very/long/way/to/the/folder/of/this/file", .note = "12"}));
+    }));
+    if (!stage.works()) return;
+    const float natural = 58; // "prices.py" in 13 px is a little over 55 wide
+    CHECK(stage.place_of("prices.py").w < natural + 4);
+    CHECK(stage.place_of("prices.py").w > natural - 6);
+    CHECK(stage.place_of("12").x + stage.place_of("12").w <= 220);
+}

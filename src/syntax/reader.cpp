@@ -1,0 +1,231 @@
+#include "syntax/reader.hpp"
+
+#include "syntax/folds.hpp"
+#include "syntax/scanner.hpp"
+#include "syntax/symbols.hpp"
+#include "syntax/unread.hpp"
+
+#include <algorithm>
+#include <cstdlib>
+#include <iterator>
+#include <string_view>
+
+namespace guoi::syntax {
+
+namespace {
+
+// The tree of a file takes about ten times the memory of the file. Bigger ones
+// are data, not something people write, and get simple colours.
+constexpr std::size_t kLargestText = 16u << 20;
+// Slots are looked for in the whole file after every edit. A bigger file is
+// the result of a template, not one.
+constexpr std::size_t kLargestTemplate = 1u << 20;
+
+// Parsers take a zero byte for the end of the text. Some then never come back.
+bool holds_zero(const text::Text& text) {
+    for (std::size_t at = 0; at < text.size();) {
+        const std::string_view block = text.block_at(at);
+        if (block.find('\0') != std::string_view::npos) return true;
+        at += block.size();
+    }
+    return false;
+}
+
+// Between the tags of a page stand sentences, and "for" is no keyword there.
+bool holds_sentences(const Grammar& grammar, const Language& language) {
+    return grammar.is_prose || language.block_open == "<!--";
+}
+
+} // namespace
+
+void Reader::forget() {
+    m_tree = nullptr;
+    m_stopped = false;
+    m_slots.clear();
+    m_embedded.forget();
+    m_changed.clear();
+    m_changed.add({0, 1});
+    if (m_parser) ts_parser_reset(m_parser.get());
+}
+
+void Reader::follow(const std::vector<text::Change>& changes) {
+    for (const text::Change& change : changes) {
+        m_changed.move(change);
+        m_changed.add({change.start.line, change.new_end.line + 1});
+        if (!m_tree) continue;
+        const TSInputEdit edit = edit_of(change);
+        ts_tree_edit(m_tree.get(), &edit);
+        m_embedded.follow(edit);
+    }
+}
+
+bool Reader::read(const text::Text& text, const Pause& pause) {
+    if (!m_loaded) {
+        m_loaded = true;
+        if (!m_language.parser.empty()) m_grammar = grammar(m_language.parser);
+        if (m_grammar) m_parser = new_parser(m_grammar->language);
+    }
+    const text::Text before = std::exchange(m_text, text);
+    if (!m_stopped && m_language.slots) find_slots(before.size());
+    if (!m_grammar || text.size() > kLargestText || holds_zero(text)) {
+        m_tree = nullptr;
+        // Without a tree nobody can say how far a change reaches: a comment
+        // that opens here may go on to the end, and a slot that closes here
+        // began further up.
+        if (!m_changed.empty()) m_changed.add({m_language.slots ? 0 : m_changed.parts().front().first, text.line_count()});
+        return true;
+    }
+    Tree next = parse(m_parser.get(), text, m_tree.get(), pause);
+    m_stopped = !next;
+    if (!next) return false;
+    const Tree old = std::exchange(m_tree, std::move(next));
+    compare(old.get());
+    m_embedded.update(file(), m_changed);
+    return true;
+}
+
+void Reader::find_slots(std::size_t size_before) {
+    const std::vector<Slot> before = std::exchange(m_slots, {});
+    if (m_text.size() <= kLargestTemplate) m_slots = slots(m_text.str());
+    m_between = between(m_slots, m_text);
+    // Without ranges it sees everything again. They are in order, so none are refused.
+    if (m_parser) ts_parser_set_included_ranges(m_parser.get(), m_between.data(), static_cast<std::uint32_t>(m_between.size()));
+    compare_slots(before, size_before);
+}
+
+// The parser does not see slots, so it cannot tell that one of several lines
+// came or went. Those that end in front of the edits are the same as before.
+// Behind the edits, the distance to the end of the text tells.
+void Reader::compare_slots(const std::vector<Slot>& before, std::size_t size_before) {
+    if ((before.empty() && m_slots.empty()) || m_changed.empty()) return;
+    std::size_t from = m_text.line_start(m_changed.parts().front().first);
+    std::size_t to = m_text.line_end(std::min(m_changed.parts().back().last, m_text.line_count()) - 1);
+    const auto reach = [&](const std::vector<Slot>& slots) {
+        const auto first = std::ranges::upper_bound(slots, from, {}, &Slot::to);
+        if (first != slots.end()) from = std::min(from, first->from);
+    };
+    reach(before);
+    reach(m_slots);
+    const auto same = [&](const Slot& old, const Slot& now) {
+        return size_before - old.from == m_text.size() - now.from && size_before - old.to == m_text.size() - now.to;
+    };
+    auto old = before.rbegin();
+    auto now = m_slots.rbegin();
+    for (; old != before.rend() && now != m_slots.rend() && now->from >= to && same(*old, *now); ++old) ++now;
+    if (now != m_slots.rend()) to = std::max(to, now->to);
+    if (old != before.rend() && size_before - old->to <= m_text.size()) to = std::max(to, m_text.size() - (size_before - old->to));
+    m_changed.add({m_text.position(from).line, m_text.position(to).line + 1});
+}
+
+Layer Reader::file() const { return {*m_grammar, m_tree.get(), m_text, m_between.empty() ? nullptr : &m_between}; }
+
+void Reader::compare(const TSTree* old) {
+    if (!old) {
+        m_changed.add({0, m_text.line_count()});
+        return;
+    }
+    std::uint32_t count = 0;
+    TSRange* const ranges = ts_tree_get_changed_ranges(old, m_tree.get(), &count);
+    for (std::uint32_t i = 0; i < count; ++i) {
+        const int last = static_cast<int>(ranges[i].end_point.row);
+        m_changed.add({static_cast<int>(ranges[i].start_point.row), std::min(last + 1, m_text.line_count())});
+    }
+    std::free(ranges);
+}
+
+void Reader::give_up() {
+    m_grammar = nullptr;
+    m_parser = nullptr;
+    m_tree = nullptr;
+    m_embedded.forget();
+    m_changed.add({0, m_text.line_count()});
+}
+
+LineSet Reader::take_changed() { return std::exchange(m_changed, {}); }
+
+Tree Reader::tree() const { return Tree(m_tree ? ts_tree_copy(m_tree.get()) : nullptr); }
+
+Rows Reader::paint(Lines lines) {
+    lines = common(lines, {0, m_text.line_count()});
+    if (!m_tree) return guess(lines);
+    Rows out;
+    out.first = lines.first;
+    // Too long lines are left out, and split what is painted in one go.
+    int run = lines.first;
+    for (int line = lines.first; line <= lines.last; ++line) {
+        const bool stop = line == lines.last || m_text.line_end(line) - m_text.line_start(line) > kLongestLine;
+        if (!stop) continue;
+        paint_run({run, line}, out);
+        if (line < lines.last) out.spans.emplace_back();
+        run = line + 1;
+    }
+    return out;
+}
+
+Rows Reader::guess(Lines lines) const {
+    const bool only_slots = m_language.id == kSlotWords;
+    if (lines.empty() || (m_slots.empty() && !only_slots)) return scan(m_language, m_text, lines);
+    Painter painter(m_text, lines);
+    if (!only_slots) painter.add(scan(m_language, m_text, lines));
+    paint_slots(painter, m_slots, m_text, m_language);
+    return painter.rows();
+}
+
+void Reader::paint_run(Lines run, Rows& out) {
+    if (run.empty()) return;
+    Painter painter(m_text, run);
+    painter.add(*m_grammar, ts_tree_root_node(m_tree.get()));
+    fill_holes(painter, run);
+    m_embedded.paint(painter, file());
+    paint_slots(painter, m_slots, m_text, m_language);
+    std::ranges::move(painter.rows().spans, std::back_inserter(out.spans));
+}
+
+// A dialect the parser does not know and a line that is not finished yet keep
+// the colours of their texts, numbers and keywords.
+void Reader::fill_holes(Painter& painter, Lines run) const {
+    if (m_language.keywords.empty() || holds_sentences(*m_grammar, m_language)) return;
+    const std::vector<Unread> places = unread(ts_tree_root_node(m_tree.get()), painter.from(), painter.to());
+    if (!places.empty()) painter.add(scan(m_language, m_text, run), places);
+}
+
+std::optional<Outline> Reader::outline(const Pause& stop) {
+    Outline out;
+    // Without colours there is nothing to fold either: plain text stays as it is.
+    if (!m_tree && m_language.keywords.empty()) return out;
+    const Shape shape(m_text);
+    if (!m_tree) {
+        add_folds(shape, out.folds);
+        tidy(out.folds);
+        return out;
+    }
+    std::vector<FoundSymbol> symbols;
+    const auto look_at = [&](const Grammar& grammar, const TSTree* tree) {
+        return add_folds({tree, grammar.language, shape, stop}, out.folds) && add_symbols({grammar, tree, m_text, stop}, symbols);
+    };
+    const auto look_through = [&](const Layer& layer) {
+        if (!look_at(layer.grammar, layer.tree)) return false;
+        for (const TSNode part : parts_with_symbols({layer.grammar, layer.tree, m_text, stop})) {
+            const Embedded::Reading inner = m_embedded.read_at(layer, part);
+            if (inner.tree && !look_at(*inner.grammar, inner.tree.get())) return false;
+        }
+        return true;
+    };
+    if (!look_through(file())) return std::nullopt;
+    for (const Layer& page : m_embedded.pages(m_text)) {
+        if (!look_through(page)) return std::nullopt;
+    }
+    if (stop && stop()) return std::nullopt;
+    out.symbols = tidy(std::move(symbols));
+    std::ranges::move(stretch_headings(out.symbols, shape), std::back_inserter(out.folds));
+    tidy(out.folds);
+    return out;
+}
+
+std::vector<std::vector<Span>> colour(const Language& language, const text::Text& text) {
+    Reader reader(language);
+    if (!reader.read(text, after_work(kPatience))) reader.give_up();
+    return reader.paint({0, text.line_count()}).spans;
+}
+
+} // namespace guoi::syntax

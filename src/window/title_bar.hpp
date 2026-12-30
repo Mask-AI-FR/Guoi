@@ -1,0 +1,29 @@
+// The bar at the top: the folder, the search box, Run, and the three window
+// buttons. The rest of the bar moves the window.
+#pragma once
+
+#include "window/layout.hpp"
+
+#include <bamboo/core/app.hpp>
+
+#include <functional>
+#include <string>
+
+namespace guoi::window {
+
+struct TitleBar {
+    std::string folder; // its name; empty when none is open
+    TitleRoom room;
+    bool can_run = false;
+    bool running = false;
+    std::string find_keys;
+    std::string run_tip;
+    std::string choose_tip;
+    std::function<void(float x, float y)> folder_menu;
+    std::function<void()> find;
+    std::function<void()> run; // or stop, while it is running
+    std::function<void(float x, float y)> run_menu;
+};
+[[nodiscard]] bamboo::Element title_bar(bamboo::Ui& ui, const TitleBar& bar);
+
+} // namespace guoi::window

@@ -1,0 +1,124 @@
+// Lists: their lines, the area they scroll in, and what is there without them.
+#include "look/control.hpp"
+#include "look/widgets.hpp"
+
+#include "platform/tasks.hpp"
+
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+
+namespace guoi::look {
+
+using bamboo::div;
+using bamboo::px;
+
+namespace {
+
+// The words with what was typed in the accent colour.
+Element marked_words(const Row& row, Color colour) {
+    Element out = label(row.words, colour);
+    std::vector<bamboo::TextRun> runs;
+    std::size_t done = 0;
+    const auto add = [&](std::size_t end, Color paint) {
+        if (end > done) runs.push_back({.text = row.words.substr(done, end - done), .color = paint});
+        done = std::max(done, end);
+    };
+    for (const auto& [from, to] : row.marks) {
+        if (from < done || to > row.words.size()) continue;
+        add(from, colour);
+        add(to, tokens().mark);
+    }
+    if (runs.empty()) return out;
+    add(row.words.size(), colour);
+    return out.text_runs(std::move(runs));
+}
+
+} // namespace
+
+Element row(Ui& ui, const Row& row) {
+    const Tokens& t = tokens();
+    const Color chosen = row.raised ? t.pick : t.raise;
+    const Color behind = row.chosen ? chosen : bamboo::with_alpha(chosen, 0);
+    Element out = div().flex_row().items_center().gap(row.strong ? 6 : 8).h(px(kRow)).shrink(0).rounded(row.raised ? 6 : 7);
+    out.pl(row.indent - kFocusBorder).pr(kRowRoom - kFocusBorder).bg(behind).border(kFocusBorder, row.keyboard ? t.here : behind);
+    const Color words = row.chosen || row.strong || row.raised ? t.text : t.soft;
+    const Color weak = row.chosen || row.raised ? t.soft : t.faint; // faint is too weak on a raised surface
+    if (!row.icon.empty()) out.child(icon(row.icon, 15, row.chosen ? t.text : t.soft).shrink(0));
+    if (!row.file.empty()) out.child(file_icon(row.file).shrink(0));
+    out.child(marked_words(row, words));
+    // The place gives way first, all of it: a hair less than it needs, and the
+    // name itself would end in dots.
+    if (!row.place.empty()) out.child(label(row.place, weak, kSmallText).shrink(1e6f));
+    if (!row.note.empty()) out.child(bamboo::spacer()).child(label(row.note, weak, 11.5f).shrink(0));
+    if (row.click) out.on_click(row.click).press_keeps_focus();
+    if (row.double_click) out.on_double_click(row.double_click);
+    if (row.menu) {
+        out.on_right_click([&ui, menu = row.menu](float, float) {
+            const bamboo::PointerPosition at = ui.pointer_position();
+            menu(at.x, at.y);
+        });
+    }
+    if (!row.chosen && row.click) colour_when_hovered(out, bamboo::with_alpha(chosen, 0.55f));
+    return out;
+}
+
+Element scroll_area(std::string_view key) {
+    bamboo::ScrollOptions options;
+    options.enabled = true;
+    options.width = 6;
+    options.hover_width = 8;
+    // The bar lies over the rows: with a lane of its own the whole list would
+    // jump to the side when the first row too many arrives.
+    options.reserve_space = false;
+    options.reveal = bamboo::ScrollbarReveal::OnContainerHover;
+    return div().flex_col().grow().min_h(px(0)).min_w(px(0)).scroll_options(options).scroll_key(key);
+}
+
+Element empty_state(Ui&, std::string_view name, std::string_view words) {
+    const Tokens& t = tokens();
+    Element out = div().flex_col().grow().items_center().justify_center().gap(12).px(20).py(24);
+    out.child(icon(name, 28, t.faint).shrink(0));
+    Element sentence = label(words, t.soft).text_wrap(bamboo::TextWrap::Wrap).line_clamp(0).leading(1.45f);
+    out.child(sentence.text_align(bamboo::TextAlign::Center).max_w(px(260)));
+    return out;
+}
+
+Element empty_state(Ui& ui, std::string_view name, std::string_view words, const Button& extra) {
+    return empty_state(ui, name, words).child(button(ui, extra));
+}
+
+namespace {
+
+// Where the moving piece is now. One round in 1.4 s, by the clock: however
+// often the window is drawn, it never jumps.
+float part_of_round() {
+    using namespace std::chrono;
+    const auto now = duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
+    return static_cast<float>(now % 1400) / 1400.0f;
+}
+
+void draw_again_soon() {
+    static bool asked = false;
+    if (asked) return;
+    asked = true;
+    platform::after(0.05f, [] {
+        asked = false;
+        platform::repaint();
+    });
+}
+
+} // namespace
+
+Element progress_line(float part) {
+    const Tokens& t = tokens();
+    Element out = div().h(px(2)).full_width().shrink(0).rounded(1).bg(t.line).clip();
+    if (part >= 0) return out.child(div().absolute().left(0).top(0).h(px(2)).w(bamboo::pct(std::min(part, 1.0f) * 100)).bg(t.here));
+    // Only while it is on screen: the next build asks for the one after it.
+    draw_again_soon();
+    const float at = part_of_round();
+    Element before = div().w(bamboo::pct(at * 75)).h(px(2)).shrink(0);
+    return out.flex_row().child(std::move(before)).child(div().w(bamboo::pct(25)).h(px(2)).shrink(0).rounded(1).bg(t.here));
+}
+
+} // namespace guoi::look
