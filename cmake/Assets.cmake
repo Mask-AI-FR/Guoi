@@ -39,6 +39,8 @@ const std::string_view guoi::look::kLogo = R"svg(@logo_text@)svg";
 target_sources(guoi_look PRIVATE "${CMAKE_BINARY_DIR}/made/logo.cpp")
 
 # ── What a desktop needs to show and start Guoi ─────────────────────────────
+# It does not say that Guoi opens folders (inode/directory): on desktops without a
+# fixed file manager, niri or sway, every folder would then open in Guoi.
 file(CONFIGURE OUTPUT "${CMAKE_BINARY_DIR}/made/guoi.desktop" @ONLY CONTENT
 [==[[Desktop Entry]
 Type=Application
@@ -52,7 +54,7 @@ StartupNotify=true
 StartupWMClass=guoi
 Categories=Development;IDE;TextEditor;
 Keywords=code;editor;text;program;git;
-MimeType=inode/directory;text/plain;text/x-python;text/x-csrc;text/x-c++src;text/x-java;text/rust;text/css;text/html;text/markdown;application/json;application/javascript;application/x-shellscript;application/xml;application/x-yaml;application/toml;
+MimeType=text/plain;text/x-python;text/x-csrc;text/x-c++src;text/x-java;text/rust;text/css;text/html;text/markdown;application/json;application/javascript;application/x-shellscript;application/xml;application/x-yaml;application/toml;
 ]==])
 install(FILES "${CMAKE_BINARY_DIR}/made/guoi.desktop" DESTINATION share/applications)
 install(FILES "${logo_file}" DESTINATION share/icons/hicolor/scalable/apps RENAME guoi.svg)

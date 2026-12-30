@@ -1,7 +1,8 @@
 # Every push builds the whole app, runs every test and leaves the finished app
-# as a download: at the bottom of the run's page, for three days. At the same
-# time the tests run with two checkers: one finds wrong use of memory, one finds
-# two threads that touch the same thing at the same moment.
+# as downloads, an archive and packages for Debian and Arch: at the bottom of the
+# run's page, for three days. At the same time the tests run with two checkers:
+# one finds wrong use of memory, one finds two threads that touch the same thing
+# at the same moment.
 name: Build
 
 on:
@@ -124,16 +125,27 @@ jobs:
           UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
           TSAN_OPTIONS: halt_on_error=1:second_deadlock_stack=1
 
+      # Three times the same files: as an archive, for Debian and for Arch. The
+      # Arch tools run in Arch's official image, pinned to a fingerprint like the
+      # actions, and get no network there.
       - name: Pack the finished app
         if: matrix.kind == 'app'
+        env:
+          ARCH_TOOLS: archlinux/archlinux:base-devel@sha256:8963be9f37dbc65f8d97bdcf5e229d3341fb67ab314d269107ed43e26b6f7741
         run: |
           version=$(sed -n 's/^project(guoi VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
           folder="guoi-$version-linux-x64"
           cmake --install build --strip --prefix "$PWD/$folder"
           tar -czf "$folder.tar.gz" "$folder"
+          packaging/debian/pack.sh "$folder" "$version" .
+          docker run --rm --network none --volume "$PWD:/guoi" "$ARCH_TOOLS" \
+            /guoi/packaging/arch/pack.sh "/guoi/$folder" "$version" /guoi
           {
             echo "### Guoi $version"
-            echo "Finished app: $(du -h "$folder.tar.gz" | cut -f1), unpacked $(du -sh "$folder" | cut -f1)"
+            echo "Unpacked $(du -sh "$folder" | cut -f1), packed:"
+            echo '```'
+            du -h guoi*.tar.gz guoi*.deb guoi*.pkg.tar.zst
+            echo '```'
             echo '```'
             grep -aE '^Test command|test cases:' build/Testing/Temporary/LastTest.log | sed -E 's|^Test command.*guoi_(.*)_tests.*|\1|; s/\[doctest\] //'
             echo '```'
@@ -152,13 +164,46 @@ jobs:
           cat start.log
           grep -q 'Startup:' start.log
 
+      # Here on Ubuntu, then in a clean Debian and a clean Arch, both official.
+      # When an old image no longer finds its updates, take the fingerprint of
+      # today's from hub.docker.com/_/debian and /r/archlinux/archlinux.
+      - name: Install the packages
+        if: matrix.kind == 'app'
+        env:
+          DEBIAN: debian:13-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
+          ARCH_LINUX: archlinux/archlinux:base@sha256:1aed91f98fc1cbbf557306c4f796f3f034469456ba7e4fd72e6ed53f36be2073
+        run: |
+          sudo apt-get install --yes --no-install-recommends ./guoi_*_amd64.deb
+          docker run --rm --volume "$PWD:/guoi:ro" "$DEBIAN" /guoi/packaging/try.sh /guoi/guoi_*_amd64.deb
+          docker run --rm --volume "$PWD:/guoi:ro" "$ARCH_LINUX" /guoi/packaging/try.sh /guoi/guoi-*-x86_64.pkg.tar.zst
+
       # The archive keeps which files are programs; a plain zip would lose that.
-      - name: Leave it as a download
+      - name: Leave the archive as a download
         if: matrix.kind == 'app'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: guoi-linux-x64
           path: guoi-*-linux-x64.tar.gz
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+
+      - name: Leave the Debian package as a download
+        if: matrix.kind == 'app'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: guoi-debian
+          path: guoi_*_amd64.deb
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+
+      - name: Leave the Arch package as a download
+        if: matrix.kind == 'app'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: guoi-arch
+          path: guoi-*-x86_64.pkg.tar.zst
           if-no-files-found: error
           retention-days: 3
           compression-level: 0

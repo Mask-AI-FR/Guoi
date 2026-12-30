@@ -110,8 +110,14 @@ GitHub builds the app after every change, and gives it out only when all tests p
 
 1. Open the newest [green build](https://github.com/Mask-AI-FR/Guoi/actions/workflows/build.yml?query=branch%3Amain+is%3Asuccess).
    You need to be signed in to GitHub.
-2. Download `guoi-linux-x64` at the bottom of its page. It stays there for three days.
-3. Unpack it, and the archive inside, then start `bin/guoi`.
+2. At the bottom of its page, download the file for your Linux. It stays there for three days.
+3. Unzip it, open a terminal in that folder, and install:
+
+| Your Linux | Download | Install |
+| --- | --- | --- |
+| Arch | `guoi-arch` | `sudo pacman -U guoi-*.pkg.tar.zst` |
+| Debian 13, Ubuntu 24.04, or newer | `guoi-debian` | `sudo apt install ./guoi_*.deb` |
+| Any other | `guoi-linux-x64` | nothing to install: unpack the archive inside and start `bin/guoi` |
 
 The list is empty? Then the newest changes still have to pass. Come back later, or
 [build it yourself](#build-it-yourself).
@@ -156,7 +162,7 @@ ctest --test-dir build --output-on-failure
 cmake --install build --prefix ~/.local
 ```
 
-The first build takes a while: it also builds bamboui and more than 70 small language parsers. Everything it downloads has
+The first build takes a while: it also builds bamboui and more than 80 small language parsers. Everything it downloads has
 an exact version and a fingerprint, in `cmake/Versions.cmake` and `cmake/ParserVersions.cmake`.
 
 </details>

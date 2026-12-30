@@ -333,3 +333,15 @@ stopped (`MERGE_HEAD` and the like). Without it, every changed file is copied.
 * A server that runs parts of a project, such as build scripts, starts only
   after one yes for that folder (`runs`). One that loads more by itself later,
   or writes into the project, says so before it is installed (`note`).
+
+## Building and packing
+
+GitHub builds and tests every push (`.github/workflows/build.yml`). The finished
+app is then packed three times, and compiled only once: as an archive, for Debian
+(`packaging/debian/`) and for Arch (`packaging/arch/`). `packaging/try.sh`
+installs each package in a clean system and starts Guoi there. A version puts
+the same three files on the Releases page (`release.yml`).
+
+What Guoi needs from a system stands in `packaging/debian/control` and
+`packaging/arch/PKGBUILD`. Libraries that are opened while it runs, X11 and
+Vulkan, have to be written there by hand: `ldd` does not show them.

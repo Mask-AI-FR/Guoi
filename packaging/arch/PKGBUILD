@@ -1,0 +1,25 @@
+# Guoi for Arch Linux. Nothing is compiled here: it packs the finished app, so
+# the package holds exactly what was tested. pack.sh beside it does the work.
+pkgname=guoi
+pkgver=${GUOI_VERSION:?packaging/arch/pack.sh sets it}
+pkgrel=1
+pkgdesc="Light desktop code editor with suggestions, a terminal, search and Git"
+arch=(x86_64)
+url="https://github.com/Mask-AI-FR/Guoi"
+license=(MIT)
+# From libx11 on they are opened while Guoi runs, so `ldd` does not show them.
+depends=(glibc libgcc libstdc++ glib2 pcre2 hicolor-icon-theme
+    libx11 libxcursor libxext libxi libxinerama libxrandr libxrender
+    vulkan-icd-loader vulkan-driver)
+optdepends=("git: changes, commits and branches"
+    "curl: smart help for a language, on one click"
+    "unzip: smart help for some languages"
+    "xdg-utils: opens links in the browser")
+# The app is stripped already.
+options=(!strip !debug)
+
+package() {
+    install -d "$pkgdir/usr"
+    cp -a "${GUOI_APP:?packaging/arch/pack.sh sets it}/." "$pkgdir/usr/"
+    install -Dm644 -t "$pkgdir/usr/share/licenses/guoi" "$GUOI_APP/share/guoi/LICENSE" "$GUOI_APP/share/guoi/NOTICE"
+}

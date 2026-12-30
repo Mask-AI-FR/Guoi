@@ -1,0 +1,14 @@
+Package: guoi
+Version: @VERSION@
+Architecture: amd64
+Section: editors
+Priority: optional
+Installed-Size: @SIZE@
+Maintainer: Mask AI (https://github.com/Mask-AI-FR/Guoi/issues)
+Homepage: https://github.com/Mask-AI-FR/Guoi
+Depends: libc6 (>= 2.38), libgcc-s1, libstdc++6 (>= 14), libglib2.0-0t64, libpcre2-8-0, libx11-6, libx11-xcb1, libxcursor1, libxext6, libxi6, libxinerama1, libxrandr2, libxrender1, libvulkan1, mesa-vulkan-drivers | vulkan-icd
+Recommends: git, curl, unzip, xdg-utils
+Description: light desktop code editor
+ Guoi opens a folder and is ready to work: code in colours for more than 200
+ kinds of files, suggestions while typing, a real terminal, search in all files
+ and Git, in one quiet window.
