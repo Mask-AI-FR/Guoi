@@ -9,7 +9,7 @@ using File = test::OpenFile;
 
 TEST_CASE("without a parser, the way a name is written says what it is") {
     File haxe("haxe", "@:keep class Order {\n  static var MAX_COUNT = 3;\n  function add(item:T) shop.Store.open(new Item(item));\n}\n");
-    File fish("fish", "echo Hello $USER\n");
+    File bat("bat", "start Hello %USER%\n");
     platform::settle();
     CHECK(haxe.kind(0, "@:keep") == Kind::decorator);
     CHECK(haxe.kind(0, "Order") == Kind::type);
@@ -19,7 +19,7 @@ TEST_CASE("without a parser, the way a name is written says what it is") {
     CHECK(haxe.kind(2, "open") == Kind::function);
     CHECK(haxe.kind(2, "Item(") == Kind::type);
     CHECK(haxe.kind(2, "item)") == Kind::plain);
-    CHECK(fish.kind(0, "Hello") == Kind::plain); // in a shell it says nothing
+    CHECK(bat.kind(0, "Hello") == Kind::plain); // in a shell it says nothing
 }
 
 TEST_CASE("without a parser, a text can go over several lines") {
@@ -76,10 +76,53 @@ TEST_CASE("without a parser, the part of a thing is no type") {
     CHECK(fsharp.kind(2, "LIMIT") == Kind::constant);
 }
 
+TEST_CASE("without a parser, the name of a field is no type") {
+    File fsharp("fsharp", "type Order = { Price: int; Name: string }\n");
+    File mojo("mojo", "except Error:\n");
+    platform::settle();
+    CHECK(fsharp.kind(0, "Order") == Kind::type);
+    CHECK(fsharp.kind(0, "Price") == Kind::plain);
+    CHECK(fsharp.kind(0, "Name") == Kind::plain);
+    CHECK(mojo.kind(0, "Error") == Kind::type);
+}
+
+TEST_CASE("words for people have no colour until the next command begins") {
+    File bat("bat", "echo ERROR: the path is set in C:\\shop & exit /b 1\n");
+    File drawing("plantuml", "Anna -> Shop : start the note\nnote right\n");
+    File plan("d2", "till: the label of it is true\n");
+    File story("cucumber", "@fast @slow\nGiven a shop and \"bread\"\n");
+    platform::settle();
+    CHECK(bat.kind(0, "echo") == Kind::keyword);
+    CHECK(bat.kind(0, "set") == Kind::plain);
+    CHECK(bat.kind(0, "in ") == Kind::plain);
+    CHECK(bat.kind(0, "exit") == Kind::keyword);
+    CHECK(drawing.kind(0, "start") == Kind::plain);
+    CHECK(plan.kind(0, "label") == Kind::plain);
+    CHECK(plan.kind(0, "true") == Kind::constant);
+    CHECK(drawing.kind(1, "note") == Kind::keyword);
+    CHECK(story.kind(0, "@slow") == Kind::decorator);
+    CHECK(story.kind(1, "Given") == Kind::keyword);
+    CHECK(story.kind(1, "and") == Kind::plain);
+    CHECK(story.kind(1, "\"bread\"") == Kind::string);
+}
+
+TEST_CASE("a style sheet without a parser has the colours of one with it") {
+    File sheet("sass", ".shop.open > #cart\n  color: #336699\n  width: 10% + .5em\n");
+    platform::settle();
+    CHECK(sheet.kind(0, "shop") == Kind::attribute);
+    CHECK(sheet.kind(0, "open") == Kind::attribute);
+    CHECK(sheet.kind(0, "cart") == Kind::attribute);
+    CHECK(sheet.kind(1, "color") == Kind::plain);
+    CHECK(sheet.kind(1, "#336699") == Kind::number);
+    CHECK(sheet.kind(2, "%") == Kind::number);
+    CHECK(sheet.kind(2, ".5em") == Kind::number);
+}
+
 TEST_CASE("a sign in front makes a name out of a keyword") {
     File sparql("sparql", "SELECT ?order WHERE { ?order shop:price 3 }\n");
     File puppet("puppet", "define shop::order($require = false, $port = 1.5) { a.include }\n");
     File ada("ada", "for I in 1..9 loop\n");
+    File cypher("cypher", "MATCH (o:Order) RETURN o ORDER BY o\n");
     platform::settle();
     CHECK(sparql.kind(0, "SELECT") == Kind::keyword);
     CHECK(sparql.kind(0, "order") == Kind::plain);
@@ -88,9 +131,21 @@ TEST_CASE("a sign in front makes a name out of a keyword") {
     CHECK(puppet.kind(0, "false") == Kind::constant);
     CHECK(puppet.kind(0, "1.5") == Kind::number);
     CHECK(puppet.kind(0, "include") == Kind::plain);
+    CHECK(cypher.kind(0, "Order)") == Kind::plain);
+    CHECK(cypher.kind(0, "ORDER") == Kind::keyword);
     CHECK(ada.kind(0, "1.") == Kind::number);
     CHECK(ada.kind(0, "..") == Kind::plain);
     CHECK(ada.kind(0, "9") == Kind::number);
+}
+
+TEST_CASE("a keyword that gets a value is a name") {
+    File bat("bat", "set dir=C:\\shop\n");
+    File vala("vala", "make (default=3, is_open == default);\n");
+    platform::settle();
+    CHECK(bat.kind(0, "set") == Kind::keyword);
+    CHECK(bat.kind(0, "dir") == Kind::plain);
+    CHECK(vala.kind(0, "default=") == Kind::plain);
+    CHECK(vala.kind(0, "default)") == Kind::keyword);
 }
 
 TEST_CASE("a star is a comment only where a line begins") {

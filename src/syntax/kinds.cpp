@@ -24,6 +24,7 @@ constexpr auto kEntries = std::to_array<Entry>({
     {"charset", Paint{Kind::keyword}},
     {"class", Paint{Kind::type}},
     {"comment", Paint{Kind::comment}},
+    {"comment.whole", Paint{.kind = Kind::comment, .covers = true}},
     {"conceal", kNoColour},
     {"conditional", Paint{Kind::keyword}},
     {"constant", Paint{Kind::constant}},

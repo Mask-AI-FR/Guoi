@@ -69,6 +69,17 @@ std::string on_one_line(std::string_view name) {
     return out;
 }
 
+// Without the signs around it: executable('shop'), def "shop open".
+void take_off_quotes(Symbol& symbol) {
+    constexpr std::string_view kQuotes = "\"'`";
+    const std::string& name = symbol.name;
+    const bool has_quotes = name.size() > 2 && name.front() == name.back() && kQuotes.find(name.front()) != std::string_view::npos;
+    if (!has_quotes) return;
+    symbol.name = name.substr(1, name.size() - 2);
+    ++symbol.name_range.start.column;
+    --symbol.name_range.end.column;
+}
+
 template <class Visit>
 void each_match(const SymbolSource& from, Visit visit) {
     const Query& query = from.grammar.symbols();
@@ -126,6 +137,7 @@ bool add_symbols(const SymbolSource& from, std::vector<FoundSymbol>& found) {
         if (!end) end = whole;
         const text::Range place{position(ts_node_start_point(*name)), position(ts_node_end_point(*name))};
         Symbol symbol{on_one_line(words.of(*name)), kind, place, first_line_of(*whole), last_line_of(*end), 0};
+        take_off_quotes(symbol);
         found.push_back({std::move(symbol), ts_node_start_byte(*whole), ts_node_end_byte(*end)});
     });
     return !from.stop || !from.stop();

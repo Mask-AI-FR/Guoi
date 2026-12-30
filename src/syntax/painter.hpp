@@ -51,9 +51,11 @@ private:
         Kind kind = Kind::plain;
         bool is_ours = false;
         bool gives_way = false;
+        bool covers = false;
     };
     void collect(const Grammar& grammar, const TSQueryMatch& match, std::vector<Piece>& pieces) const;
     void paint(std::vector<Piece>& pieces, const std::vector<TSRange>* only);
+    void fill(const Piece& piece, const std::vector<TSRange>* only);
     [[nodiscard]] bool has_colour(std::size_t at) const { return !looks_plain(kind(at)); }
     [[nodiscard]] std::vector<Span> row(std::size_t from, std::size_t to) const;
 

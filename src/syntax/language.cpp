@@ -69,7 +69,12 @@ Language read_language(const json::Value& entry) {
     out.types = entry["types"].as_bool();
     out.decorators = entry["decorators"].as_bool();
     out.commands = entry["commands"].as_bool();
+    out.styles = entry["styles"].as_bool();
     out.keywords = words(entry["keywords"].as_string());
+    out.names = words(entry["names"].as_string());
+    out.own_types = words(entry["own_types"].as_string());
+    for (const auto* more : {&out.names, &out.own_types}) out.keywords.insert(out.keywords.end(), more->begin(), more->end());
+    out.sentences = words(entry["sentences"].as_string());
     out.defines = words(entry["defines"].as_string());
     return out;
 }

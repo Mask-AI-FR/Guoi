@@ -92,6 +92,48 @@ TEST_CASE("the parts of a config file reach to the next one") {
     CHECK(file.kind(9, "--new") == Kind::string);
 }
 
+TEST_CASE("a part that is switched off looks like a comment as a whole") {
+    File kdl("kdl", "input {\n    /-mouse \"fast\" { speed 3; }\n    touch true\n}\n");
+    File clojure("clojure", "(def limit 3)\n#_(println \"old\" 4)\n");
+    platform::settle();
+    for (const std::string_view word : {"mouse", "\"fast\"", "speed", "3"}) CHECK(kdl.kind(1, word) == Kind::comment);
+    CHECK(kdl.kind(2, "true") == Kind::constant);
+    CHECK(clojure.kind(0, "3") == Kind::number);
+    for (const std::string_view word : {"println", "\"old\"", "4"}) CHECK(clojure.kind(1, word) == Kind::comment);
+}
+
+TEST_CASE("Perl: each text behind << ends at its own word, and the manual in the file folds") {
+    File file("perl", "=head1 NAME\n\nOrders\n\n=cut\n\nmy $a = <<ONE;\nold\nONE\nmy $b = <<~TWO;\n    new\n    TWO\nmy $c = 3;\n");
+    platform::settle();
+    CHECK(file.kind(2, "Orders") == Kind::comment);
+    CHECK(file.kind(7, "old") == Kind::string);
+    CHECK(file.kind(10, "new") == Kind::string);
+    CHECK(file.kind(12, "my") == Kind::keyword);
+    CHECK(file.kind(12, "3") == Kind::number);
+    CHECK(file.folds() == "1-5");
+}
+
+TEST_CASE("a name in quotes is listed without them") {
+    File meson("meson", "project('bakery', 'cpp')\nexecutable('shop',\n  'main.cpp',\n)\n");
+    File nushell("nushell", "def \"shop open\" [name: string] {\n  print $name\n}\n");
+    platform::settle();
+    CHECK(meson.parts() == "other shop 2-4\n");
+    CHECK(nushell.parts() == "function shop open 1-3\n");
+    REQUIRE(nushell.colours.symbols().size() == 1);
+    CHECK(nushell.colours.symbols()[0].name_range.start.column == 5);
+    CHECK(nushell.colours.symbols()[0].name_range.end.column == 14);
+}
+
+TEST_CASE("a heading in Typst holds what is below it, and code in the text has the colours of code") {
+    File typst("typst", "= Shop\n#let price(n) = n * 2\n\n== Bread <bread>\nFor #price(4) euros.\n\n= Till\nClosed.\n");
+    platform::settle();
+    CHECK(typst.parts() == "heading Shop 1-6\n  function price 2-2\n  heading Bread 4-6\nheading Till 7-8\n");
+    CHECK(typst.kind(0, "Shop") == Kind::heading);
+    CHECK(typst.kind(1, "let") == Kind::keyword);
+    CHECK(typst.kind(4, "For") == Kind::plain);
+    CHECK(typst.kind(4, "price") == Kind::function);
+}
+
 TEST_CASE("signs that only separate are quiet in every language, but not inside of something with a colour") {
     struct Sign {
         std::string_view language;

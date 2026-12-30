@@ -188,7 +188,7 @@ void Reader::paint_run(Lines run, Rows& out) {
 void Reader::fill_holes(Painter& painter, Lines run) const {
     if (m_language.keywords.empty() || holds_sentences(*m_grammar, m_language)) return;
     const std::vector<Unread> places = unread(ts_tree_root_node(m_tree.get()), painter.from(), painter.to());
-    if (!places.empty()) painter.add(scan(m_language, m_text, run), places);
+    if (!places.empty()) painter.add(scan_alone(m_language, m_text, run), places);
 }
 
 std::optional<Outline> Reader::outline(const Pause& stop) {

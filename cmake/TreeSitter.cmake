@@ -8,6 +8,21 @@ target_include_directories(tree_sitter SYSTEM PUBLIC "${GUOI_TREE_SITTER_DIR}/li
     PRIVATE "${GUOI_TREE_SITTER_DIR}/lib/src")
 target_compile_options(tree_sitter PRIVATE -w -O2)
 target_compile_definitions(tree_sitter PRIVATE _POSIX_C_SOURCE=200112L _DEFAULT_SOURCE)
+if(GUOI_SANITIZE STREQUAL "threads")
+    # Trees that are alike share nodes, and a counter in each node tells who
+    # frees it. A checker that does not see this counter takes the end of a
+    # shared node for a mistake. It is all that tree-sitter calls "volatile";
+    # the checker only understands the newer word.
+    target_compile_options(tree_sitter PRIVATE -fsanitize=thread -fno-omit-frame-pointer -g1 -Dvolatile=_Atomic)
+    # Questions belong to one thread until they are ready, and getting them
+    # ready takes 35 times as long when it is watched: so that part is not.
+    file(GLOB parts "${GUOI_TREE_SITTER_DIR}/lib/src/*.c")
+    list(FILTER parts EXCLUDE REGEX "/lib\\.c$")
+    set_target_properties(tree_sitter PROPERTIES SOURCES "${parts}")
+    set_source_files_properties("${GUOI_TREE_SITTER_DIR}/lib/src/query.c" PROPERTIES COMPILE_OPTIONS -fno-sanitize=thread)
+elseif(GUOI_SANITIZE)
+    target_compile_options(tree_sitter PRIVATE -fsanitize=address -fno-omit-frame-pointer -g1)
+endif()
 target_link_libraries(tree_sitter PUBLIC ${CMAKE_DL_LIBS})
 
 find_package(PkgConfig REQUIRED)

@@ -5,7 +5,7 @@
 # guoi_parser(<library> <address> <commit or version> <SHA-256> [options])
 #   BIG                   needs a gigabyte to compile: fewer at once
 #   FOLDER <folder>       holds src/parser.c, when that is not at the top
-#   QUERIES <places>...   folders or files with its questions, when not queries/
+#   QUERIES <places>...   folders or files with its questions, when not queries/; "none": all are ours
 #   BASE <library>...     its colours build on those of these parsers
 #   SCANNER <url> <hash>  the second half of the parser, when the download forgot it
 #   LICENCE <url> <hash>  its licence, when the download holds none
@@ -35,6 +35,10 @@ guoi_parser(bash github:tree-sitter/tree-sitter-bash a06c2e4415e9bc0346c6b86d401
     879e8951ea2cc82455407e3eda0293319657ec53e83191e0fb5a67430d10d804)
 guoi_parser(zsh crate:tree-sitter-zsh 0.64.3
     a6754e5a3ccff5f019acbf5c5f6ed249ab1381ca73677751f7acdcd4dc101c7c BIG)
+guoi_parser(fish github:ram02z/tree-sitter-fish b7f1d682941e0c62dfcd6bf9ef481638351bab16
+    74f7888b79069882065c3c446a184cd845f804f122eec4db43c0d7ce36b12059)
+guoi_parser(nu github:nushell/tree-sitter-nu 99817023fe9be1c56d1723112b757a9aa6217f3c
+    90a3f8d4243b05cc4000c2a9a9aafc9708b8ee21b3431d122f84f1bf8ba426ed QUERIES queries/nu)
 
 # Apps, servers and scripts
 guoi_parser(java github:tree-sitter/tree-sitter-java e10607b45ff745f5f876bfa3e94fbcc6b44bdc11
@@ -58,9 +62,8 @@ guoi_parser(lua github:tree-sitter-grammars/tree-sitter-lua 2eb7203be0ef826d96b0
     0bfc5eaa49d590d50359bf61a51cd73d2916da5cc7d0ed69e76999442cc2083f)
 guoi_parser(luau github:tree-sitter-grammars/tree-sitter-luau 8c7009de9cec5db2327ec70317104c3048027d2e
     6735e4d31c3a8733c3213c7097d263f92f3056c98c12b1b86c560b093917cf53)
-guoi_parser(perl crate:tree-sitter-perl 1.1.2
-    e79d4ae71b42e595c24c354b59905ade8162bd400ebc53ab916ea8aec54da92d BIG LICENCE https://github.com/ganezdragon/tree-sitter-perl/raw/883ab51150f32583e4f6877a6bf16e9f83b8935f/LICENSE
-    02c343f074753716e9c54fe12e6a27d03a041b54be545af8ecb280a7bb0ee703)
+guoi_parser(perl crate:ts-parser-perl 2.1.4
+    84646e613a1fceede83453728d4ee3aa7339b816951e8f81a1ab4fa53a088197 QUERIES none)
 guoi_parser(r github:r-lib/tree-sitter-r 58a22794466c0fc15b0d3b40531db751593721e8
     642b13978f724c78f067e6b17edd8ffff223c48e8ea09776324e1f4e8e75ca1c)
 guoi_parser(julia github:tree-sitter/tree-sitter-julia e0f9dcd180fdcfcfa8d79a3531e11d99e79321d3
@@ -141,6 +144,8 @@ guoi_parser(asciidoc github:cathaysia/tree-sitter-asciidoc 64617307736c1c16b0753
     03d48e228bcedba9b983c69cae5a9e6ed1e7b703d6b193390da3b97be9f07fda FOLDER tree-sitter-asciidoc QUERIES tree-sitter-asciidoc/queries)
 guoi_parser(asciidoc_inline github:cathaysia/tree-sitter-asciidoc 64617307736c1c16b07537810b28ce6098a64066
     03d48e228bcedba9b983c69cae5a9e6ed1e7b703d6b193390da3b97be9f07fda FOLDER tree-sitter-asciidoc_inline QUERIES tree-sitter-asciidoc_inline/queries)
+guoi_parser(typst github:uben0/tree-sitter-typst 46cf4ded12ee974a70bf8457263b67ad7ee0379d
+    0674b2bb9ab920f7fa83ffb6a42a320df14b783fbc7cabd25d71503865e7cd4b QUERIES queries/typst)
 guoi_parser(latex crate:tree-sitter-latex 0.1.0
     d487325d598890a638805ee048d460ad6e60e5c6acf9ee68f361def902604368 BIG LICENCE https://github.com/latex-lsp/tree-sitter-latex/raw/1d8222213289185a99ca1098c4cd67742e4d71e6/LICENSE
     7174d0c27fa92745f89c7e64bdf3cdc94eacac77915cad97790d993cdc24a010
@@ -176,6 +181,10 @@ guoi_parser(cmake github:uyha/tree-sitter-cmake 5e38efc070e1c18c494b372cbca3472f
     71be98112021ca520c53f2bbcbfcb1ecdb3d81889a9499495e430b6a34c72e5e)
 guoi_parser(just github:casey/tree-sitter-just 5685543a6e64f66335e25518c9ae8ffa1dae3d01
     80796f469a8456e75e11f430bbfe1299caaea92bce9784b4b6b6f2165b8b9a36 QUERIES queries/just)
+guoi_parser(meson github:tree-sitter-grammars/tree-sitter-meson 6142ade1993c5ba4f4eaea28a58d08056177063c
+    49a13f722189819e8602a500343b027e58b5c10aca634a169bca60a040999e77)
+guoi_parser(kdl github:tree-sitter-grammars/tree-sitter-kdl d3943eaa8c4d200e1cd16b3b933f69f69f84bb82
+    8bad96cf99c4fa927cba33975ff6701fdeb9a72a3c950f4ce7b8244bd9559f69)
 guoi_parser(hcl github:tree-sitter-grammars/tree-sitter-hcl ab500d33245a48ddd76a95e75877c26711d31120
     ce816b8a12d2626151ece5c878724075dcf4aed7eb726a0ecaa6722d84ec4698 QUERIES queries/hcl)
 guoi_parser(terraform github:tree-sitter-grammars/tree-sitter-hcl ab500d33245a48ddd76a95e75877c26711d31120

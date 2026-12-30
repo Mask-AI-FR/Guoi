@@ -8,6 +8,7 @@
   (#any-of? @_def "defn" "defn-" "defmacro" "defmulti" "defmethod" "deftest"))
 ((list_lit . (sym_lit) @_def . (sym_lit) @type)
   (#any-of? @_def "defprotocol" "defrecord" "deftype"))
+(dis_expr) @comment.whole
 
 ; The parts of a file
 ((list_lit . (sym_lit) @_def . (sym_lit) @name) @symbol.function

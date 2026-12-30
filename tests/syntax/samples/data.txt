@@ -533,3 +533,36 @@ TIP: Ask for the https://example.org/list[list of prices].
 
 // a note to ourselves
 image::cake.png[Cake, 200]
+=====typst paper.typ
+// What the shop earns
+#set page(width: 210mm, margin: 2cm)
+#let price(count) = count * 3
+#show heading: it => text(fill: blue, it)
+
+= Bread
+We sell bread and cake for #price(4) euros.
+
+#figure(image("shop.png", width: 80%), caption: none)
+=====meson meson.build
+project('bakery', 'cpp', version: '1.2', default_options: ['cpp_std=c++20'])
+
+# What the program needs
+tree = dependency('tree-sitter', required: false)
+if tree.found()
+  message('with colours')
+else
+  subdir('plain')
+endif
+executable('bakery', ['main.cpp'], dependencies: tree, install: true)
+=====kdl config.kdl
+// Keys and windows
+input {
+    keyboard {
+        xkb { layout "fr"; }
+        repeat-delay 300
+    }
+    touchpad natural-scroll=true
+}
+/* Not used yet */
+layout { gaps 16; center-focused-column "never"; }
+animations slowdown=1.5 off=#false

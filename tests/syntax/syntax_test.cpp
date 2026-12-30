@@ -131,10 +131,10 @@ TEST_CASE("simple colours know big letters, words with a sign or a dash, and apo
     platform::settle();
     CHECK(batch.kind(0, "note") == Kind::comment);
     CHECK(batch.kind(1, "GOTO") == Kind::keyword);
-    File paper("typst", "#let price = 3\nLet us, let them\n");
+    File books("bibtex", "@article{shop,\n  title = {An article}\n");
     platform::settle();
-    CHECK(paper.kind(0, "#let") == Kind::keyword);
-    CHECK(paper.kind(1, "let") == Kind::plain);
+    CHECK(books.kind(0, "@article") == Kind::keyword);
+    CHECK(books.kind(1, "article") == Kind::plain);
     File counter("vhdl", "if clock'event and clock = '1' then\n");
     platform::settle();
     CHECK(counter.kind(0, "event") == Kind::plain);

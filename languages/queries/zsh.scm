@@ -11,3 +11,8 @@
 (command_name (arithmetic_expansion) @none)
 ((command (word) @constant) (#match? @constant "^-"))
 ["`" "``"] @punctuation
+
+; psql <<SQL ... SQL
+((heredoc_redirect (heredoc_body) @injection.content (heredoc_end) @injection.language)
+  (#not-any-of? @injection.language "QUERY" "TEXT" "TXT")
+  (#set! injection.include-children))

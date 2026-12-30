@@ -17,6 +17,8 @@ struct Paint {
     // Only where nothing around it has a colour: the point in "@app.route" is
     // as red as the rest, the one in "self.price" is as quiet as a comma.
     bool gives_way = false;
+    // Over everything inside: code behind "/-" or "#_" is a comment as a whole.
+    bool covers = false;
 };
 
 // Nothing for names that say something else than a colour.

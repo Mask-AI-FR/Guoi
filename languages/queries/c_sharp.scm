@@ -6,6 +6,7 @@
 ] @keyword
 
 ["this" "base"] @variable
+(shebang_directive) @comment
 
 ; A type with its namespace in front
 (_ type: (qualified_name name: (identifier) @type))

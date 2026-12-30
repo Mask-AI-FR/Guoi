@@ -1,4 +1,5 @@
-[(comment) (block_comment) (dis_expr)] @comment
+[(comment) (block_comment)] @comment
+(dis_expr) @comment.whole
 [(str_lit) (char_lit) (path_lit)] @string
 (format_specifier) @escape
 [(num_lit) (complex_num_lit)] @number

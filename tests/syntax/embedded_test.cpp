@@ -2,6 +2,9 @@
 
 #include <doctest/doctest.h>
 
+#include <array>
+#include <utility>
+
 using namespace guoi;
 using syntax::Kind;
 using File = test::OpenFile;
@@ -111,6 +114,23 @@ TEST_CASE("a text with code in the middle of it is read as one") {
     platform::settle();
     CHECK(page.kind(0, "/x") == Kind::string);
     CHECK(page.kind(0, "class") == Kind::attribute);
+}
+
+TEST_CASE("a text that names its language behind << has the colours of it, and any other stays a text") {
+    constexpr auto kTexts = std::to_array<std::pair<const char*, const char*>>({
+        {"ruby", "a = <<~SQL\n  SELECT name\nSQL\nb = <<TEXT\n  select this\nTEXT\n"},
+        {"perl", "my $a = <<~SQL;\n  SELECT name\n  SQL\nprint <<TEXT;\n  select this\nTEXT\n"},
+        {"php", "<?php $a = <<<SQL\n  SELECT name\n  SQL;\n$b = <<<TEXT\n  select this\n  TEXT;\n"},
+        {"shellscript", "psql <<SQL\n  SELECT name\nSQL\ncat <<TEXT\n  select this\nTEXT\n"},
+        {"zsh", "psql <<SQL\n  SELECT name\nSQL\ncat <<TEXT\n  select this\nTEXT\n"},
+    });
+    for (const auto& [language, words] : kTexts) {
+        CAPTURE(language);
+        File file(language, words);
+        platform::settle();
+        CHECK(file.kind(1, "SELECT") == Kind::keyword);
+        CHECK(file.kind(4, "select") == Kind::string);
+    }
 }
 
 TEST_CASE("prose keeps its colour and its signs, and only gains") {

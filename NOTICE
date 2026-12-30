@@ -39,5 +39,7 @@ Language parsers
   share/guoi/licences/tree-sitter-<name>.txt.
 
   clojure                                                        CC0-1.0
-  elixir, erlang, gleam, hcl, ini, just, query, terraform        Apache-2.0
+  fish                                                           Unlicense
+  asciidoc, elixir, erlang, gleam, hcl, ini, just, query,
+  terraform                                                      Apache-2.0
   all others                                                     MIT

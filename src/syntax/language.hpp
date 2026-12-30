@@ -34,8 +34,12 @@ struct Language {
     bool types = false;      // "Name" is a type and "NAME" a constant
     bool decorators = false; // "@name" is one
     bool commands = false;   // the first word of a line is what it sets: "listen 80;"
+    bool styles = false;     // ".shop" is a class and "#336699" a colour
     std::vector<std::string> keywords;
-    std::vector<std::string> defines; // keywords in front of the name of a function or a type: "proc"
+    std::vector<std::string> names;     // keywords that look like every other name: "color" in a style sheet
+    std::vector<std::string> own_types; // keywords that are types, beside "int" and the like: "error" in Go
+    std::vector<std::string> sentences; // keywords and signs with plain words behind them: "echo"
+    std::vector<std::string> defines;   // keywords in front of the name of a function or a type: "proc"
     std::string parser; // the parser library's name, empty for plain text
 };
 

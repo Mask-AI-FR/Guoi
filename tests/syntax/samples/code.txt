@@ -1039,3 +1039,21 @@ newest() {
 [[ $OSTYPE == linux* ]] && bindkey '^R' history-incremental-search-backward
 PROMPT="%n in ${(U)HOST} > "
 newest "$@"
+=====fish greet.fish
+#!/usr/bin/env fish
+# Says hello to everybody.
+function greet --argument-names name
+    if test -z "$name"
+        set name 'you'
+    end
+    echo "Hello $name"
+    return 0
+end
+=====nushell orders.nu
+# The orders of a day
+export def total [file: path] {
+  let orders = (open $file)
+  if ($orders | is-empty) { return 0 }
+  $orders | where price > 10 | get price | reduce { |it, sum| $it + $sum }
+}
+print $"Total: (total 'orders.csv')"

@@ -1,13 +1,3 @@
-=====fish greet.fish
-#!/usr/bin/env fish
-# Says hello to everybody.
-function greet --argument-names name
-    if test -z "$name"
-        set name 'you'
-    end
-    echo "Hello $name"
-    return 0
-end
 =====template letter.tmpl
 {{/* A letter to everybody who bought something. */}}
 Dear {{ .Name }},
@@ -21,14 +11,6 @@ you bought {{ len .Items }} things:
 nothing this time.
 {{ end }}
 {% include 'footer.txt' %}
-=====nushell orders.nu
-# The orders of a day
-export def total [file: path] {
-  let orders = (open $file)
-  if ($orders | is-empty) { return 0 }
-  $orders | where price > 10 | get price | reduce { |it, sum| $it + $sum }
-}
-print $"Total: (total 'orders.csv')"
 =====awk total.awk
 # Adds up the third column.
 BEGIN { FS = "," }
@@ -268,39 +250,6 @@ local shop(name, open=true) = {
   north: shop('North'),
   south: shop("South", open=false) { prices+: { bread: 4 } },
 }
-=====kdl config.kdl
-// Keys and windows
-input {
-    keyboard {
-        xkb { layout "fr"; }
-        repeat-delay 300
-    }
-    touchpad natural-scroll=true
-}
-/* Not used yet */
-layout { gaps 16; center-focused-column "never"; }
-animations slowdown=1.5 off=#false
-=====meson meson.build
-project('bakery', 'cpp', version: '1.2', default_options: ['cpp_std=c++20'])
-
-# What the program needs
-tree = dependency('tree-sitter', required: false)
-if tree.found()
-  message('with colours')
-else
-  subdir('plain')
-endif
-executable('bakery', ['main.cpp'], dependencies: tree, install: true)
-=====typst paper.typ
-// What the shop earns
-#set page(width: 210mm, margin: 2cm)
-#let price(count) = count * 3
-#show heading: it => text(fill: blue, it)
-
-= Bread
-We sell bread and cake for #price(4) euros.
-
-#figure(image("shop.png", width: 80%), caption: none)
 =====mermaid order.mmd
 %% From the order to the oven
 flowchart LR

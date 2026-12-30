@@ -30,6 +30,14 @@
 (attribute (qualified_name ["\\" (namespace_name (name) @decorator)] @decorator))
 (attribute (qualified_name (namespace_name "\\" @decorator)))
 
+; <<<SQL ... SQL
+([
+  (heredoc (heredoc_body) @injection.content (heredoc_end) @injection.language)
+  (nowdoc (nowdoc_body) @injection.content (heredoc_end) @injection.language)
+]
+  (#not-any-of? @injection.language "QUERY" "TEXT" "TXT")
+  (#set! injection.include-children))
+
 ; The page around the code: a tag can open before a piece of code and close
 ; behind it, so all of it is read as one.
 ((text) @injection.content

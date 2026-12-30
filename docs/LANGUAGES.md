@@ -1,6 +1,7 @@
 # Languages
 
-`languages/languages.json` lists every language Guoi knows, about two hundred. The ninety most used ones have a tree-sitter parser: a small library that is loaded when the first file of that language is opened. It gives colours, folds, functions and brackets. Without a parser a language still has simple colours (comments, texts, numbers, its keywords and, where the list says so, functions, types and decorators), folds by indentation and for blocks of comments, and a list of its functions and types when `defines` names the words in front of them; for that, two or three lines in the list are enough. The same simple colours fill the gaps where a parser does not understand something, like a dialect of SQL or a macro in C, so every language has its `keywords` in the list.
+`languages/languages.json` lists every language Guoi knows, about two hundred. Ninety-six of them have a tree-sitter parser: a small library that is loaded when the first file of that language is opened. It gives colours, folds, functions and brackets. Without a parser a language still has simple colours (comments, texts, numbers, its keywords and, where the list says so, functions, types and decorators), folds by indentation and for blocks of comments, and a list of its functions and types when `defines` names the words in front of them; for that, two or three lines in the list are enough. 
+The same simple colours fill the gaps where a parser does not understand something, like a dialect of SQL or a macro in C, and they are all there is for files of more than 16 MB. Every line somebody is writing is such a gap for a moment. So the entry of a language with a parser also says what its words are, and says the same as the parser, else colours come and go while typing: `calls`, `types` and `decorators` for what the way a name is written tells, `own_types` for words like "error" in Go, and `names` for words that are only offered while typing, like `print` in Python.
 
 ## Add a language in five steps
 
@@ -19,6 +20,7 @@ Only what the parser's own files get wrong or leave out. A later question wins o
 | `@keyword`, `@type`, `@string`, ... | a colour; all names are in `src/syntax/kinds.cpp` |
 | `@none` | no colour, for something that has one by mistake |
 | `@ignore` | the colour of what stands around it, like the colon in a title |
+| `@comment.whole` | a comment, whatever stands inside: a part that is switched off, like `/-node` in KDL |
 | `@symbol.function` around it, `@name` for its name | a part of the file: `function`, `method`, `type`, `module`, `heading`, or `other` (listed, but without a bar) |
 | `@symbol.end` | the body, where the grammar puts it next to the function instead of inside |
 | `@symbol.inside` | its functions belong to the file too: the script of a page |
@@ -42,7 +44,7 @@ A close relative may use the same parser: CSS uses the one of SCSS, Scheme the o
 
 ## Without a parser on purpose
 
-Fortran, F#, Crystal, Nim, Verilog and SystemVerilog: each parser is 6 to 18 MB of machine code, more than these languages are used. SQL (13 MB), Swift (8 MB) and Zsh (6 MB) stay because many people need them. Racket, indented Sass, BibTeX, Windows batch files, Git's own small files and everything below "Simple colours are enough for these" in the list, from Ada and COBOL to Visual Basic, are well served by the simple colours.
+Fortran, F#, Crystal, Nim, Verilog and SystemVerilog: each parser is 6 to 18 MB of machine code, more than these languages are used. SQL (13 MB), Swift (8 MB) and Zsh (6 MB) stay because many people need them. Windows batch files have no good parser. Racket, indented Sass, BibTeX, Git's own small files and everything below "Simple colours are enough for these" in the list, from Ada and COBOL to Visual Basic, are well served by the simple colours.
 
 ## Smart help and snippets
 

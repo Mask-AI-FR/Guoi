@@ -41,10 +41,12 @@ Way way_named(std::string_view name) {
     return {};
 }
 
-// A comment stays a comment, whatever is written in it.
+// A comment stays a comment, whatever is written in it. The "doc" of a
+// "heredoc" says nothing about that: there, "<<SQL" names a language.
 bool is_comment(TSNode node) {
     const std::string_view type = ts_node_type(node);
-    return type.find("comment") != std::string_view::npos || type.find("doc") != std::string_view::npos;
+    const auto has = [&](std::string_view part) { return type.find(part) != std::string_view::npos; };
+    return has("comment") || (has("doc") && !has("heredoc") && !has("nowdoc"));
 }
 
 TSRange range_of(TSNode node) {

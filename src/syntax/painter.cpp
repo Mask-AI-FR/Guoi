@@ -99,7 +99,7 @@ void Painter::collect(const Grammar& grammar, const TSQueryMatch& match, std::ve
         const Kind kind = paint->words_are_keywords && is_word(node) ? Kind::keyword : paint->kind;
         const std::uint32_t pattern = match.pattern_index;
         pieces.push_back({start, end, ts_node_descendant_count(node), rank_of(grammar.colours, pattern), kind,
-                          grammar.colours.is_ours(pattern), paint->gives_way});
+                          grammar.colours.is_ours(pattern), paint->gives_way, paint->covers});
     }
 }
 
@@ -119,19 +119,19 @@ void Painter::paint(std::vector<Piece>& pieces, const std::vector<TSRange>* only
             const bool better = pieces[next].is_ours || !looks_plain(pieces[next].kind) || looks_plain(pieces[best].kind);
             if (better) best = next;
         }
-        const std::uint32_t start = pieces[i].from;
-        const std::uint32_t end = pieces[i].to;
-        const Kind kind = pieces[best].kind;
         i = next;
-        if (pieces[best].gives_way && has_colour(start)) continue;
-        if (!only) {
-            fill(start, end, kind);
-            continue;
-        }
-        auto range = std::ranges::upper_bound(*only, start, {}, &TSRange::end_byte);
-        for (; range != only->end() && range->start_byte < end; ++range) {
-            fill(std::max(start, range->start_byte), std::min(end, range->end_byte), kind);
-        }
+        if (!pieces[best].gives_way || !has_colour(pieces[best].from)) fill(pieces[best], only);
+    }
+    for (const Piece& piece : pieces) {
+        if (piece.covers) fill(piece, only);
+    }
+}
+
+void Painter::fill(const Piece& piece, const std::vector<TSRange>* only) {
+    if (!only) return fill(piece.from, piece.to, piece.kind);
+    auto range = std::ranges::upper_bound(*only, piece.from, {}, &TSRange::end_byte);
+    for (; range != only->end() && range->start_byte < piece.to; ++range) {
+        fill(std::max(piece.from, range->start_byte), std::min(piece.to, range->end_byte), piece.kind);
     }
 }
 

@@ -22,3 +22,8 @@
 (module name: (_) @name) @symbol.module
 (method name: (_) @name) @symbol.function
 (singleton_method name: (_) @name) @symbol.function
+
+; <<~SQL ... SQL
+((heredoc_body (heredoc_content) @injection.content (heredoc_end) @injection.language)
+  (#not-any-of? @injection.language "QUERY" "TEXT" "TXT")
+  (#set! injection.combined))

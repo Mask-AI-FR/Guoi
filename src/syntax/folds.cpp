@@ -34,7 +34,7 @@ Role role_of(std::string_view type) {
          "script_element", "style_element", "template_element", "fenced_code_block"});
     if (std::ranges::find(kWhole, type) != kWhole.end() || type.ends_with("_environment")) return Role::whole;
     if (type == "block_mapping_pair") return Role::entry;
-    if (has(type, "comment")) return Role::comment;
+    if (has(type, "comment") || type == "pod") return Role::comment; // "pod" is the manual inside of a Perl file
     if (type.starts_with("preproc_if")) return Role::condition;
     if (type.starts_with("preproc_el")) return Role::clause;
     if (has(type, "import") || has(type, "include") || type.starts_with("use_") || type.starts_with("using_")) return Role::import;

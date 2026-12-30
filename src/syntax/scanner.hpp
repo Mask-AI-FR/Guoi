@@ -8,6 +8,10 @@
 namespace guoi::syntax {
 
 [[nodiscard]] Rows scan(const Language& language, const text::Text& text, Lines lines);
+// Each line on its own, whatever is open above it. For the gaps a parser
+// leaves: they are painted a few lines at a time, and an edit further up says
+// nothing about them.
+[[nodiscard]] Rows scan_alone(const Language& language, const text::Text& text, Lines lines);
 // The parts of a file that are in this language, such as code in a README.
 [[nodiscard]] Rows scan(const Language& language, const text::Text& text, Lines lines, const std::vector<TSRange>& parts);
 // A piece of a line, on its own.
