@@ -1,8 +1,11 @@
 #include "syntax/scanner.hpp"
 
+#include "syntax/definitions.hpp"
+
 #include <algorithm>
 #include <array>
 #include <map>
+#include <optional>
 #include <string>
 
 namespace guoi::syntax {
@@ -18,16 +21,27 @@ constexpr int kLinesAbove = 500;
 // there to have a colour.
 constexpr auto kConstants = std::to_array<std::string_view>({"false", "nil", "none", "nothing", "null", "true", "undefined"});
 constexpr auto kPlainWords = std::to_array<std::string_view>({"base", "me", "self", "super", "this"});
+constexpr auto kBasicTypes = std::to_array<std::string_view>(
+    {"bit", "bit_vector", "bits", "bool", "boolean", "byte", "bytes", "char", "character", "complex", "cstring", "dag", "date",
+     "decimal", "double", "f16", "f32", "f64", "felt252", "float", "float32", "float64", "hex", "i1", "i128", "i16", "i32", "i64", "i8",
+     "int", "int16", "int32", "int64", "int8", "integer", "logic", "logical", "long", "longint", "memref", "nat", "natural", "positive",
+     "ptr", "real", "reg", "sbyte", "short", "shortint", "signed", "size_t", "std_logic", "std_logic_vector", "string", "tensor", "text",
+     "tristate", "u128", "u16", "u256", "u32", "u64", "u8", "ubyte", "uint", "uint16", "uint32", "uint64", "uint8", "ulong", "unsigned",
+     "ushort", "vector", "void", "wire"});
+// In settings. In other languages "on" is a word like "for".
+constexpr auto kSwitches = std::to_array<std::string_view>({"no", "off", "on", "yes"});
 
 bool digit(char c) { return c >= '0' && c <= '9'; }
 bool capital(char c) { return c >= 'A' && c <= 'Z'; }
 bool small(char c) { return (c >= 'a' && c <= 'z') || static_cast<unsigned char>(c) >= 0x80; }
 bool word_sign(char c) { return small(c) || capital(c) || digit(c) || c == '_'; }
 
-Kind kind_of(const std::string& keyword) {
+Kind kind_of(const std::string& keyword, bool is_setting) {
     const std::string word = lower_case(keyword.starts_with('#') ? keyword.substr(1) : keyword); // "#true" of KDL
-    if (std::ranges::find(kConstants, word) != kConstants.end()) return Kind::constant;
-    return std::ranges::find(kPlainWords, word) != kPlainWords.end() ? Kind::plain : Kind::keyword;
+    const auto is_in = [&](const auto& words) { return std::ranges::find(words, word) != words.end(); };
+    if (is_in(kConstants) || (is_setting && is_in(kSwitches))) return Kind::constant;
+    if (is_in(kBasicTypes)) return Kind::type;
+    return is_in(kPlainWords) ? Kind::plain : Kind::keyword;
 }
 
 class LineScanner {
@@ -36,7 +50,7 @@ public:
         : m_language(language),
           m_long{Long{language.block_open, language.block_close, Kind::comment}, Long{language.text_open, language.text_close, Kind::string}} {
         for (const std::string& word : language.keywords) {
-            m_words[language.any_case ? lower_case(word) : word] = kind_of(word);
+            m_words[language.any_case ? lower_case(word) : word] = kind_of(word, language.commands);
             m_has_signs = m_has_signs || !word_sign(word.front());
             m_has_dashes = m_has_dashes || word.find('-', 1) != std::string::npos;
         }
@@ -49,6 +63,7 @@ public:
         m_line = line;
         std::size_t at = 0;
         while (at < line.size()) at = step(at);
+        if (!m_language.defines.empty()) add_definition();
         return std::move(m_spans);
     }
 
@@ -65,6 +80,20 @@ private:
     std::size_t add(std::size_t from, std::size_t to, Kind kind) {
         if (from < to && kind != Kind::plain) m_spans.push_back({static_cast<int>(from), static_cast<int>(to), kind});
         return to;
+    }
+
+    // The word in front of a name says what it is. That wins over how the name
+    // is written: "module Shop" is no type.
+    void add_definition() {
+        const std::optional<Definition> name = definition_in(m_language, m_line, m_spans);
+        if (!name) return;
+        std::erase_if(m_spans, [&](const Span& span) { return span.from < name->to && span.to > name->from; });
+        const Kind kind = name->kind == SymbolKind::function  ? Kind::function
+                          : name->kind == SymbolKind::type    ? Kind::type
+                          : name->kind == SymbolKind::heading ? Kind::heading
+                                                              : Kind::plain;
+        add(static_cast<std::size_t>(name->from), static_cast<std::size_t>(name->to), kind);
+        std::ranges::sort(m_spans, {}, &Span::from);
     }
 
     // Reads one thing and returns where the next begins.
@@ -109,22 +138,54 @@ private:
             return has_more || word_sign(m_line[end]);
         };
         while (end < m_line.size() && goes_on()) ++end;
-        return add(at, end, Kind::number);
+        // "conf.d/10-shop", "/404.html", but "192.0.2.0/24"
+        const bool is_path = m_language.commands && at > 0 && m_line[at - 1] == '/' && (at == 1 || !digit(m_line[at - 2]));
+        return add(at, end, is_path ? Kind::plain : Kind::number);
     }
 
     // Behind the last sign of a name. Where one keyword has a dash, like
     // "align-items", every name can have one.
     [[nodiscard]] std::size_t end_of_name(std::size_t at) const {
-        while (at < m_line.size() && (word_sign(m_line[at]) || (m_has_dashes && m_line[at] == '-'))) ++at;
+        const bool can_have_dash = m_has_dashes || m_language.commands;
+        while (at < m_line.size() && (word_sign(m_line[at]) || (can_have_dash && m_line[at] == '-'))) ++at;
         return at;
+    }
+
+    // "listen" in "listen 80;" and in "server { listen 80; }", and the name of
+    // "<Directory /srv>". A value goes on: "/srv/shop", "shop.org", "a=1".
+    [[nodiscard]] bool is_command(std::size_t at, std::size_t end) const {
+        constexpr std::string_view kBehind = " \t;{>";
+        if (end < m_line.size() && kBehind.find(m_line[end]) == std::string_view::npos) return false;
+        if (m_line.substr(0, at).find_first_not_of(" \t</") == std::string_view::npos) return true;
+        const std::size_t before = m_line.find_last_not_of(" \t", at - 1);
+        return before + 1 < at && (m_line[before] == ';' || m_line[before] == '{');
     }
 
     std::size_t word(std::size_t at) {
         if (digit(m_line[at])) return number(at);
         const std::size_t end = end_of_name(at);
+        if (m_language.commands && is_command(at, end)) return add(at, end, Kind::keyword);
         const auto known = m_words.find(m_line.substr(at, end - at));
-        const bool is_known = known != m_words.end() && (known->second != Kind::keyword || !has_name_sign(at));
-        return add(at, end, is_known ? known->second : kind_of_name(at, end));
+        const bool is_known = known != m_words.end() && !is_piece_of_value(at, end) && (is_value(known->second) || !has_name_sign(at));
+        if (is_known) return add(at, end, known->second == Kind::keyword && holds_types(end) ? Kind::type : known->second);
+        return add(at, end, kind_of_name(at, end));
+    }
+
+    // "list" in "list<Item>", "bits" in "bits<4>"
+    [[nodiscard]] bool holds_types(std::size_t end) const {
+        return m_language.types && end + 1 < m_line.size() && m_line[end] == '<' && word_sign(m_line[end + 1]);
+    }
+
+    // "true" and "this" stay what they are behind every sign.
+    [[nodiscard]] static bool is_value(Kind kind) { return kind == Kind::constant || kind == Kind::plain; }
+
+    // In settings a path or an address is one value: "http://orders",
+    // "/srv/http", "server.example.org".
+    [[nodiscard]] bool is_piece_of_value(std::size_t at, std::size_t end) const {
+        constexpr std::string_view kGlue = "/.:";
+        const char before = at > 0 ? m_line[at - 1] : ' ';
+        const char behind = end < m_line.size() ? m_line[end] : ' ';
+        return m_language.commands && (kGlue.find(before) != std::string_view::npos || kGlue.find(behind) != std::string_view::npos);
     }
 
     // "$order", "?order", "%order", "@order", and "list.order" in code: a name,
@@ -144,8 +205,20 @@ private:
         const bool is_called = m_language.calls && end < m_line.size() && m_line[end] == '(';
         const bool is_inside = at > 0 && m_line[at - 1] == '.';
         if (is_called) return is_type && !is_inside ? Kind::type : Kind::function;
-        if (is_type) return Kind::type;
+        if (is_type && is_inside && is_part(at)) return Kind::plain;
+        const bool holds_more = m_language.types && m_line.substr(end).starts_with("::"); // "JSON::Serializable"
+        if (is_type || (holds_more && capital(name.front()))) return Kind::type;
         return m_language.types && capital(name.front()) ? Kind::constant : Kind::plain;
+    }
+
+    // "item.Price" and "items[0].Price" belong to a thing, "Gee.List" to a
+    // type or a module. Languages without calls describe only types.
+    [[nodiscard]] bool is_part(std::size_t at) const {
+        if (!m_language.calls || at < 2) return false;
+        std::size_t start = at - 1;
+        while (start > 0 && word_sign(m_line[start - 1])) --start;
+        if (start == at - 1) return m_line[at - 2] == ')' || m_line[at - 2] == ']';
+        return !capital(m_line[start]);
     }
 
     // "#let", "@article", "@font-face"
@@ -179,6 +252,17 @@ private:
 
 std::vector<Span> scan(const Language& language, std::string_view piece) { return LineScanner(language).scan(piece); }
 
+bool is_basic_type(std::string_view word) { return std::ranges::find(kBasicTypes, lower_case(word)) != kBasicTypes.end(); }
+
+bool is_comment(const Language& language, std::string_view line) {
+    const std::size_t from = line.find_first_not_of(" \t");
+    if (from == std::string_view::npos) return false;
+    std::string start(line.substr(from));
+    if (language.any_case) start = lower_case(start);
+    const auto begins_with = [&](const std::string& sign) { return !sign.empty() && start.starts_with(sign); };
+    return begins_with(language.line_comment) || begins_with(language.first_comment);
+}
+
 Rows scan(const Language& language, const text::Text& text, Lines lines) {
     Rows out;
     out.first = lines.first;
@@ -190,6 +274,27 @@ Rows scan(const Language& language, const text::Text& text, Lines lines) {
         if (text.line_end(line) - text.line_start(line) > kLongestLine) continue;
         auto spans = scanner.scan(text.line(line));
         if (line >= lines.first) out.spans[static_cast<std::size_t>(line - lines.first)] = std::move(spans);
+    }
+    return out;
+}
+
+Rows scan(const Language& language, const text::Text& text, Lines lines, const std::vector<TSRange>& parts) {
+    Rows out;
+    out.first = lines.first;
+    out.spans.resize(static_cast<std::size_t>(lines.count()));
+    LineScanner scanner(language);
+    for (const TSRange& part : parts) {
+        const int last = std::min(static_cast<int>(part.end_point.row), lines.last - 1);
+        for (int line = std::max(static_cast<int>(part.start_point.row), lines.first - kLinesAbove); line <= last; ++line) {
+            const std::size_t start = text.line_start(line);
+            const std::size_t from = std::max<std::size_t>(start, part.start_byte);
+            const std::size_t to = std::min<std::size_t>(text.line_end(line), part.end_byte);
+            if (from >= to || to - from > kLongestLine) continue;
+            for (Span span : scanner.scan(text.slice(from, to))) {
+                const int column = static_cast<int>(from - start);
+                if (line >= lines.first) out.spans[static_cast<std::size_t>(line - lines.first)].push_back({span.from + column, span.to + column, span.kind});
+            }
+        }
     }
     return out;
 }

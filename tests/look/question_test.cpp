@@ -4,6 +4,7 @@
 
 #include <doctest/doctest.h>
 
+#include <functional>
 #include <string>
 
 using namespace guoi;
@@ -57,6 +58,23 @@ TEST_CASE("Enter gives the main answer, Escape gives none") {
     CHECK_FALSE(look::overlay_open());
 }
 
+// A page over the whole window whose own words are short: the buttons once kept
+// the width they had been given while the question was measured against it.
+TEST_CASE("the words of a question are whole, whatever stands behind it") {
+    const auto width_over = [](const std::function<bamboo::Element()>& behind) {
+        look::close_overlays();
+        test::Stage stage([&](bamboo::Ui& ui) { return bamboo::div().size_full().flex_col().child(behind()).child(look::overlays(ui)); });
+        if (!stage.works()) return 0.0f;
+        look::ask({.title = "Stop what runs here?", .answers = {{.words = "Stop and close", .main = true, .click = [] {}}, {.words = "Cancel"}}});
+        stage.draw();
+        return stage.place_of("Stop and close").w;
+    };
+    const auto words = [] { return look::label("Some words", look::tokens().text); };
+    const float whole = width_over([] { return bamboo::div().h(bamboo::px(20)); });
+    CHECK(width_over([&] { return bamboo::div().flex_row().child(words()); }) == whole);
+    CHECK(width_over([&] { return bamboo::div().flex_col().child(words()); }) == whole);
+}
+
 TEST_CASE("Tab stays inside the question and Enter presses the button it is on") {
     Page page;
     test::Stage stage(test::with_overlays([&](bamboo::Ui& ui) { return page.build(ui); }));
@@ -101,6 +119,19 @@ TEST_CASE("a question for a name has its first part selected, ready to be typed 
     stage.type("costs");
     stage.press(keys::kEnter);
     CHECK(page.given == "costs.py");
+}
+
+TEST_CASE("a question for a command has all of it selected") {
+    Page page;
+    test::Stage stage(test::with_overlays([&](bamboo::Ui& ui) { return page.build(ui); }));
+    if (!stage.works()) return;
+    look::Question question = page.rename();
+    question.text = "python3 shop/main.py";
+    look::ask(std::move(question));
+    stage.draw();
+    stage.type("make");
+    stage.press(keys::kEnter);
+    CHECK(page.given == "make");
 }
 
 TEST_CASE("a wrong name says why and cannot be given") {

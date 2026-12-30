@@ -32,6 +32,25 @@ TEST_CASE("a shortcut works only where its command belongs") {
     CHECK(find(commands, press('J', kCtrl), Holder::terminal));
 }
 
+TEST_CASE("in a terminal programs keep their keys, and the others mean the same as everywhere") {
+    const auto works = [](std::string_view keys, const bamboo::GlobalKeyEvent& event) {
+        const std::vector<Command> one = {{"app.one", "One", chords({keys}), [] {}, {}, Focus::any}};
+        REQUIRE(find(one, event, Holder::other));
+        return find(one, event, Holder::terminal) != nullptr;
+    };
+    CHECK(works("Ctrl+Shift+F", press('F', kCtrl | kShift)));
+    CHECK(works("Ctrl+Tab", press(kTab, kCtrl)));
+    CHECK(works("Ctrl+,", press(',', kCtrl)));
+    CHECK(works("Ctrl+-", press('-', kCtrl)));
+    CHECK(works("Ctrl+0", press('0', kCtrl)));
+
+    CHECK_FALSE(works("Ctrl+F", press('F', kCtrl)));
+    CHECK_FALSE(works("Ctrl+PageDown", press(kPageDown, kCtrl)));
+    CHECK_FALSE(works("Alt+Left", press(kLeft, kAlt)));
+    CHECK_FALSE(works("Alt+Z", press('Z', kAlt)));
+    CHECK_FALSE(works("F1", press(kF1, 0)));
+}
+
 TEST_CASE("a command that is not possible now leaves the key alone") {
     CHECK_FALSE(find(sample(), press('M', kCtrl), Holder::code));
 }

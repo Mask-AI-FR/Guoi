@@ -52,7 +52,8 @@ std::string quiet_signs(const TSLanguage* language) {
     return out;
 }
 
-bool prose(std::string_view name) { return name.starts_with("markdown") || name == "latex"; }
+// Sentences with a few signs in between.
+bool prose(std::string_view name) { return name.starts_with("markdown") || name.starts_with("asciidoc") || name == "latex" || name == "rst"; }
 
 // A file that is not there reads as empty: no parser has all of them.
 std::string read(const fs::path& path) {

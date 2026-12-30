@@ -156,6 +156,11 @@ void close_overlays();
 // for itself (a tree, a list) calls it for Tab.
 void next_control(Ui& ui, bool back);
 
+// Something opened that asks for the keyboard only when it is built: what is
+// typed until then waits, and arrives there. After fill_field(), focus_edit()
+// and request_focus() it does so by itself.
+void hold_typing();
+
 // bamboui calls on_hover_enter again after every build. A list that follows
 // the arrow keys and the pointer asks moved() first; otherwise a pointer that
 // only rests on a row takes the choice back after every arrow key.

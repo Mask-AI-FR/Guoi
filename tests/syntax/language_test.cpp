@@ -2,7 +2,9 @@
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <set>
+#include <string>
 
 using namespace guoi::syntax;
 
@@ -52,6 +54,21 @@ TEST_CASE("without a telling name, the first line decides") {
     CHECK(language_for("scale.cl", "(defun scale ())").id == "lisp");
 }
 
+TEST_CASE("a folder around a file can say what is in it") {
+    CHECK(language_for("shop.conf").id == "conf");
+    CHECK(language_for("/etc/nginx/conf.d/shop.conf").id == "nginx");
+    CHECK(language_for("docker/shop-nginx.conf").id == "nginx");
+    CHECK(language_for("/etc/nginx/a/b/c/shop.conf").id == "conf"); // too far away
+    CHECK(language_for("/etc/nginx/sites-enabled/shop").id == "nginx");
+    CHECK(language_for("httpd/conf/shop.conf").id == "apacheconf");
+    CHECK(language_for("nginx/README.md").id == "markdown");
+    CHECK(language_for(".config/i3/config").id == "commands");
+    CHECK(language_for(".git/config").id == "conf");
+    // What is written in the file says more than its folder.
+    CHECK(language_for("shop.conf", "server {").id == "nginx");
+    CHECK(language_for("nginx/shop.conf", "<VirtualHost *:80>").id == "apacheconf");
+}
+
 TEST_CASE("the list of languages is complete and says nothing twice") {
     REQUIRE(languages().size() > 70);
     std::set<std::string> ids;
@@ -64,6 +81,11 @@ TEST_CASE("the list of languages is complete and says nothing twice") {
         CHECK(can_be_found);
         CHECK(language.block_open.empty() == language.block_close.empty());
         CHECK(language.indent > 0);
+        for (const std::string& word : language.defines) {
+            CAPTURE(word);
+            const std::string plain = word.starts_with('^') ? word.substr(1) : word;
+            CHECK(std::ranges::find(language.keywords, plain) != language.keywords.end());
+        }
     }
     CHECK(language_by_id("no such language").id == "plaintext");
 }

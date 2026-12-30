@@ -5,6 +5,9 @@ set(GUOI_DOWNLOADS "${CMAKE_BINARY_DIR}/downloads" CACHE PATH "Where downloaded 
 # Sets <out> to a checked copy of the file at <url>.
 function(guoi_download out url sha256 file_name)
     set(path "${GUOI_DOWNLOADS}/${file_name}")
+    # Two parsers can come out of one archive, and several build folders share
+    # the downloads: one step fetches it, the others wait and find it there.
+    file(LOCK "${path}.lock" GUARD FUNCTION TIMEOUT 900)
     if(EXISTS "${path}")
         file(SHA256 "${path}" found)
         if(NOT found STREQUAL sha256)

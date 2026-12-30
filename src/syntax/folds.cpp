@@ -1,13 +1,19 @@
 #include "syntax/folds.hpp"
 
+#include "syntax/scanner.hpp"
+
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <string>
 #include <string_view>
 
 namespace guoi::syntax {
 
 namespace {
+
+// A comment or a group of imports with fewer lines hides nothing worth it.
+constexpr int kSeveral = 3;
 
 // What a node is for folding, told by its name in the grammar.
 enum class Role : std::uint8_t {
@@ -41,6 +47,13 @@ bool brackets(TSNode node) {
     const std::string_view open = ts_node_type(ts_node_child(node, 0));
     const std::string_view close = ts_node_type(ts_node_child(node, count - 1));
     return (open == "{" && close == "}") || (open == "(" && close == ")") || (open == "[" && close == "]") || (open == "${" && close == "}");
+}
+
+// Enough of a line to see how it begins.
+std::string start_of(const text::Text& text, const Shape& shape, int line) {
+    constexpr std::size_t kLongestSign = 8;
+    const std::size_t from = text.line_start(line) + static_cast<std::size_t>(shape.first_column(line));
+    return text.slice(from, std::min(from + kLongestSign, text.line_end(line)));
 }
 
 // Goes through all nodes of several lines, without calling itself: a text of a
@@ -123,11 +136,14 @@ private:
     }
 
     // What stands before the first title of a README is a section too, but one
-    // without a line that could stand for it.
+    // without a line that could stand for it. In reStructuredText a section is
+    // no more than its title between two lines of "=".
     static bool has_title(TSNode node) {
-        const std::string_view start = ts_node_type(ts_node_child(node, 0));
-        return ts_node_type(node) != std::string_view("section") || !ts_node_is_named(ts_node_child(node, 0)) || has(start, "heading") ||
-               has(start, "name");
+        if (ts_node_type(node) != std::string_view("section")) return true;
+        const TSNode first = ts_node_child(node, 0);
+        const std::string_view start = ts_node_type(first);
+        if (!ts_node_is_named(first)) return start != "adornment";
+        return has(start, "heading") || has(start, "name");
     }
 
     // The parser does not see "{{ include "labels" }}". Such a line belongs to
@@ -175,7 +191,6 @@ private:
     }
 
     void end_run(Level& level) {
-        constexpr int kSeveral = 3;
         const bool several = level.count > 1 && level.last - level.first + 1 >= kSeveral;
         // "import (" folds all of them already.
         if (several && level.first != level.fold_around + 1) push(level.first, level.last);
@@ -199,11 +214,17 @@ private:
 
 bool add_folds(const FoldSource& from, std::vector<Fold>& folds) { return Walk(from, folds).run(ts_tree_root_node(from.tree)); }
 
-void add_folds(const Shape& shape, std::vector<Fold>& folds) {
-    for (int line = 0; line < shape.line_count(); ++line) {
-        if (shape.blank(line)) continue;
-        const int last = shape.last_deeper(line);
-        if (last > line) folds.push_back({line, last});
+void add_folds(const Language& language, const text::Text& text, const Shape& shape, std::vector<Fold>& folds) {
+    int first_comment = 0; // of those right above
+    for (int line = 0; line <= shape.line_count(); ++line) {
+        const bool is_end = line == shape.line_count();
+        if (!is_end && !shape.blank(line)) {
+            const int last = shape.last_deeper(line);
+            if (last > line) folds.push_back({line, last});
+            if (is_comment(language, start_of(text, shape, line))) continue;
+        }
+        if (line - first_comment >= kSeveral) folds.push_back({first_comment, line - 1});
+        first_comment = line + 1;
     }
 }
 

@@ -135,6 +135,12 @@ guoi_parser(markdown github:tree-sitter-grammars/tree-sitter-markdown a17750cc77
     04cf7fd0a17f130e924726598d754092c352d1c2291dc03d4ff29027ab9cacf5 FOLDER tree-sitter-markdown QUERIES tree-sitter-markdown/queries)
 guoi_parser(markdown_inline github:tree-sitter-grammars/tree-sitter-markdown a17750cc77a990ed1995a148dc1fc32acc6929eb
     04cf7fd0a17f130e924726598d754092c352d1c2291dc03d4ff29027ab9cacf5 FOLDER tree-sitter-markdown-inline QUERIES tree-sitter-markdown-inline/queries)
+guoi_parser(rst github:stsewd/tree-sitter-rst a60f1070b824cb8bb8409b4b6d7da0d07997c30e
+    e3956dc5bf0874de32c6cf3ef85819384b570c03194c78c00b3b220f0c3c83fc)
+guoi_parser(asciidoc github:cathaysia/tree-sitter-asciidoc 64617307736c1c16b07537810b28ce6098a64066
+    03d48e228bcedba9b983c69cae5a9e6ed1e7b703d6b193390da3b97be9f07fda FOLDER tree-sitter-asciidoc QUERIES tree-sitter-asciidoc/queries)
+guoi_parser(asciidoc_inline github:cathaysia/tree-sitter-asciidoc 64617307736c1c16b07537810b28ce6098a64066
+    03d48e228bcedba9b983c69cae5a9e6ed1e7b703d6b193390da3b97be9f07fda FOLDER tree-sitter-asciidoc_inline QUERIES tree-sitter-asciidoc_inline/queries)
 guoi_parser(latex crate:tree-sitter-latex 0.1.0
     d487325d598890a638805ee048d460ad6e60e5c6acf9ee68f361def902604368 BIG LICENCE https://github.com/latex-lsp/tree-sitter-latex/raw/1d8222213289185a99ca1098c4cd67742e4d71e6/LICENSE
     7174d0c27fa92745f89c7e64bdf3cdc94eacac77915cad97790d993cdc24a010

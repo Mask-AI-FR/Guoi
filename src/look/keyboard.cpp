@@ -2,6 +2,8 @@
 
 #include "look/widgets.hpp"
 
+#include <bamboo/core/window_extras.hpp>
+
 #include <vector>
 
 namespace guoi::look {
@@ -131,6 +133,10 @@ void move_keyboard(Ui& ui, std::string_view area, bool back) {
 }
 
 void next_control(Ui& ui, bool back) { move_keyboard(ui, {}, back); }
+
+void hold_typing() {
+    if (Ui* now = window()) bamboo::hold_typing(*now);
+}
 
 bool PointerWatch::moved(const Ui& ui) {
     const bamboo::PointerPosition now = ui.pointer_position();

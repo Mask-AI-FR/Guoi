@@ -181,3 +181,39 @@ TEST_CASE("a name is shown whole while there is room, and the folder gives way f
     CHECK(stage.place_of("prices.py").w > natural - 6);
     CHECK(stage.place_of("12").x + stage.place_of("12").w <= 220);
 }
+
+TEST_CASE("a folder of which only dots would be left is not shown at all") {
+    float width = 300;
+    test::Stage stage(test::with_overlays([&width](bamboo::Ui& ui) {
+        bamboo::Element out = bamboo::div().flex_col().w(bamboo::px(width));
+        return out.child(look::row(ui, {.words = "prices.py", .place = "shop/old/things"}));
+    }));
+    if (!stage.works()) return;
+    const float whole = stage.place_of("shop/old/things").w;
+    CHECK(whole > 70);
+    bool cut = false, gone = false;
+    for (; width > 80; width -= 3) {
+        stage.draw();
+        const float left = stage.shows("shop/old/things") ? stage.place_of("shop/old/things").w : 0;
+        CHECK((left == 0 || left >= 20));
+        cut = cut || (left > 0 && left < whole - 1);
+        gone = gone || left == 0;
+        CHECK(stage.place_of("prices.py").w > 52); // the name is whole all the time
+    }
+    CHECK(cut);
+    CHECK(gone);
+}
+
+TEST_CASE("an empty page keeps the room for its words when its box is low") {
+    float height = 400;
+    test::Stage stage([&](bamboo::Ui& ui) {
+        bamboo::Element box = bamboo::div().flex_col().w(bamboo::px(220)).h(bamboo::px(height)).clip();
+        return bamboo::div().size_full().child(box.child(look::empty_state(ui, "Save", "This folder has no history yet. Start one to see what you change.", {.words = "Begin"})));
+    });
+    if (!stage.works()) return;
+    const float roomy = stage.place_of("This folder").h;
+    height = 140;
+    stage.draw();
+    CHECK(stage.place_of("This folder").h == roomy);
+    CHECK(stage.place_of("Begin").y > stage.place_of("This folder").y + roomy);
+}

@@ -2,6 +2,7 @@
 #pragma once
 
 #include "syntax/grammar.hpp"
+#include "syntax/language.hpp"
 #include "syntax/lines.hpp"
 #include "syntax/painter.hpp"
 #include "syntax/tree.hpp"
@@ -13,10 +14,11 @@
 
 namespace guoi::syntax {
 
-// A part of a file in another language. Without a grammar it is a part whose
-// language nobody here knows.
+// A part of a file in another language. With neither of the two it is a part
+// whose language nobody here knows.
 struct Region {
     std::shared_ptr<const Grammar> grammar;
+    const Language* simple = nullptr; // a language without a parser
     std::vector<TSRange> ranges;
     bool is_whole = false; // made of pieces from all over the file, read as one
 

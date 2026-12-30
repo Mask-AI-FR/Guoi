@@ -132,6 +132,12 @@ TEST_CASE("prose keeps its colour and its signs, and only gains") {
     platform::settle();
     CHECK(paper.kind(1, ",") == Kind::plain);
     CHECK(paper.kind(1, "{") == Kind::punctuation);
+
+    File guide("asciidoc", "= Bread: a *guide*\n\nHot: do _not_ touch.\n");
+    platform::settle();
+    CHECK(guide.kind(0, ":") == Kind::heading);
+    CHECK(guide.kind(2, ":") == Kind::plain);
+    CHECK(guide.kind(2, "_not_") == Kind::emphasis);
 }
 
 TEST_CASE("a page around code that is there only for a moment leaves no colours") {
@@ -144,4 +150,19 @@ TEST_CASE("a page around code that is there only for a moment leaves no colours"
     file.edit(8, 2, "");
     platform::settle();
     CHECK(test::first_difference(file.all(), before) == "");
+}
+
+TEST_CASE("code in a README without a parser of its own has the simple colours") {
+    File file("markdown", "It isn't open /* yet.\n\n```nginx\nlisten 80; # the door\n```\n\n```fsharp\n(* two\nlet *) let x = 3\n```\nlet it be\n");
+    platform::settle();
+    CHECK(file.kind(3, "listen") == Kind::keyword);
+    CHECK(file.kind(3, "80") == Kind::number);
+    CHECK(file.kind(3, "door") == Kind::comment);
+    CHECK(file.kind(7, "two") == Kind::comment);
+    CHECK(file.kind(8, "let *)") == Kind::comment);
+    CHECK(file.kind(8, "let x") == Kind::keyword);
+    CHECK(file.kind(10, "let") == Kind::plain);
+    file.edit(file.text.offset({7, 0}), 2, "");
+    platform::settle();
+    CHECK(file.kind(8, "let *)") == Kind::keyword);
 }

@@ -1,6 +1,6 @@
 # Languages
 
-`languages/languages.json` lists every language Guoi knows. Most of them have a tree-sitter parser: a small library that is loaded when the first file of that language is opened. It gives colours, folds, functions and brackets. Without a parser a language still has simple colours (comments, texts, numbers, its keywords and, where the list says so, functions, types and decorators) and folds by indentation; for that, two or three lines in the list are enough. The same simple colours fill the gaps where a parser does not understand something, like a dialect of SQL or a macro in C, so every language has its `keywords` in the list.
+`languages/languages.json` lists every language Guoi knows, about two hundred. The ninety most used ones have a tree-sitter parser: a small library that is loaded when the first file of that language is opened. It gives colours, folds, functions and brackets. Without a parser a language still has simple colours (comments, texts, numbers, its keywords and, where the list says so, functions, types and decorators), folds by indentation and for blocks of comments, and a list of its functions and types when `defines` names the words in front of them; for that, two or three lines in the list are enough. The same simple colours fill the gaps where a parser does not understand something, like a dialect of SQL or a macro in C, so every language has its `keywords` in the list.
 
 ## Add a language in five steps
 
@@ -18,10 +18,11 @@ Only what the parser's own files get wrong or leave out. A later question wins o
 | --- | --- |
 | `@keyword`, `@type`, `@string`, ... | a colour; all names are in `src/syntax/kinds.cpp` |
 | `@none` | no colour, for something that has one by mistake |
+| `@ignore` | the colour of what stands around it, like the colon in a title |
 | `@symbol.function` around it, `@name` for its name | a part of the file: `function`, `method`, `type`, `module`, `heading`, or `other` (listed, but without a bar) |
 | `@symbol.end` | the body, where the grammar puts it next to the function instead of inside |
 | `@symbol.inside` | its functions belong to the file too: the script of a page |
-| `@injection.content` with `@injection.language` or `(#set! injection.language "css")` | a part in another language. It starts without colours; Markdown and LaTeX only add to those that are there |
+| `@injection.content` with `@injection.language` or `(#set! injection.language "css")` | a part in another language. It starts without colours; Markdown, reStructuredText, AsciiDoc and LaTeX only add to those that are there |
 | `(#set! injection.combined)` | all pieces of one text with code in the middle, like `"a ${b} c"` |
 | `(#set! injection.page)` | all pieces of the file are one page, like the HTML around PHP |
 
@@ -29,7 +30,11 @@ Restraint looks better than a rainbow: plain names stay plain, brackets stay qui
 
 ## Templates
 
-Pages and settings are often templates: `{{ name }}`, `{% if open %}`, `<%= price %>`, `${{ github.ref }}`. With `"slots": true` in the list, the parser of a language sees the file without these slots, so a Kubernetes chart is still YAML and a server page still HTML. The words inside a slot have the colours of the entry `template`. A file whose name says nothing more (`letter.tmpl`) has colours only there; `nginx.conf.j2` or `page.tsx.hbs` opens like the file it becomes.
+Pages and settings are often templates: `{{ name }}`, `{% if open %}`, `<%= price %>`, `${{ github.ref }}`. With `"slots": true` in the list, the parser of a language sees the file without these slots, so a Kubernetes chart is still YAML and a server page still HTML. In a page, `@if (open)`, `@endforeach` and the other words of Laravel, Angular and ASP.NET count as slots too (`src/syntax/directives.cpp`), and the C# in `@code { }` has simple colours. The words inside a slot have the colours of the entry `template`. A file whose name says nothing more (`letter.tmpl`) has colours only there; `nginx.conf.j2` or `page.tsx.hbs` opens like the file it becomes.
+
+## Settings made of commands
+
+Nginx, Apache, Caddy, HAProxy and tmux are read line by line: with `"commands": true` the first word of a line has the colour of a keyword and its values stay plain. Their files often end with `.conf` like many others. Then the first line tells (`starts`), and otherwise a word in the path (`paths`), such as `nginx/conf.d/shop.conf`.
 
 ## Borrowed parsers
 

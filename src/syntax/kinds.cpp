@@ -47,6 +47,7 @@ constexpr auto kEntries = std::to_array<Entry>({
     {"float", Paint{Kind::number}},
     {"fold", kNoColour},
     {"function", Paint{Kind::function}},
+    {"ignore", Paint{.kind = Kind::plain, .gives_way = true}},
     {"import", Paint{Kind::keyword}},
     {"include", Paint{Kind::keyword}},
     {"injection", kNoColour},

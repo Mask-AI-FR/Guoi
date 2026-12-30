@@ -1,6 +1,7 @@
 #include "syntax/embedded.hpp"
 
 #include "syntax/regions.hpp"
+#include "syntax/scanner.hpp"
 
 #include <algorithm>
 #include <cstdlib>
@@ -157,7 +158,12 @@ void Embedded::paint_parts(Painter& painter, const Layer& layer, int depth) {
     const auto from = static_cast<std::uint32_t>(painter.from());
     const auto to = static_cast<std::uint32_t>(painter.to());
     for (const Region& region : regions(layer, from, to)) {
-        if (!region.grammar || region.end() <= from || region.start() >= to) continue;
+        if (region.end() <= from || region.start() >= to) continue;
+        if (region.simple) {
+            painter.clear(region.ranges);
+            painter.add(scan(*region.simple, layer.text, painter.lines(), region.ranges));
+        }
+        if (!region.grammar) continue;
         const Kept* const known = kept(region);
         const Tree fresh = known ? nullptr : read(region, layer.text, nullptr);
         const TSTree* const inner = known ? known->tree.get() : fresh.get();

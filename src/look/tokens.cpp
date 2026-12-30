@@ -151,12 +151,9 @@ Color code_colour(syntax::Kind kind) {
     case Kind::decorator: case Kind::tag: case Kind::removed: case Kind::error: return dark ? oklch(.78f, .1f, 22) : oklch(.52f, .15f, 22);
     case Kind::heading: return dark ? oklch(.81f, .09f, 245) : oklch(.48f, .13f, 250);
     case Kind::comment: return tokens().faint;
-    case Kind::punctuation: return tokens().soft;
-    case Kind::plain: case Kind::variable: case Kind::property: case Kind::parameter: case Kind::emphasis: return tokens().text;
+    case Kind::punctuation: case Kind::plain: case Kind::variable: case Kind::property: case Kind::parameter: case Kind::emphasis: return tokens().text;
     }
     return tokens().text;
 }
-
-void load_fonts() { prepare_file_icons(); }
 
 } // namespace guoi::look

@@ -8,7 +8,15 @@
 namespace guoi::syntax {
 
 [[nodiscard]] Rows scan(const Language& language, const text::Text& text, Lines lines);
+// The parts of a file that are in this language, such as code in a README.
+[[nodiscard]] Rows scan(const Language& language, const text::Text& text, Lines lines, const std::vector<TSRange>& parts);
 // A piece of a line, on its own.
 [[nodiscard]] std::vector<Span> scan(const Language& language, std::string_view piece);
+
+// "int", "String": types that nobody has to define. They look like all others.
+[[nodiscard]] bool is_basic_type(std::string_view word);
+
+// Nothing but a comment up to the end of the line.
+[[nodiscard]] bool is_comment(const Language& language, std::string_view line);
 
 } // namespace guoi::syntax

@@ -45,6 +45,37 @@ TEST_CASE("without a parser, values and \"this\" look as they do with one") {
     CHECK(vb.kind(0, "Me") == Kind::plain);
 }
 
+TEST_CASE("without a parser, a type that everybody has looks like every other type") {
+    File vala("vala", "int count = 1;\nvar text = order.string;\nJSON::Item one;\nstring name(bool is_open) {\n");
+    File vb("vb", "Dim count As Integer\n");
+    platform::settle();
+    CHECK(vala.kind(0, "int") == Kind::type);
+    CHECK(vala.kind(1, "string") == Kind::plain);
+    CHECK(vala.kind(2, "JSON") == Kind::type);
+    CHECK(vala.kind(3, "string") == Kind::type);
+    CHECK(vala.kind(3, "bool") == Kind::type);
+    CHECK(vb.kind(0, "Integer") == Kind::type);
+}
+
+TEST_CASE("without a parser, a word that holds others is a type like them") {
+    File thrift("thrift", "struct Order {\n  1: list<Item> items\n  2: string name\n}\n");
+    platform::settle();
+    CHECK(thrift.kind(0, "struct") == Kind::keyword);
+    CHECK(thrift.kind(1, "list") == Kind::type);
+    CHECK(thrift.kind(1, "Item") == Kind::type);
+    CHECK(thrift.kind(2, "string") == Kind::type);
+}
+
+TEST_CASE("without a parser, the part of a thing is no type") {
+    File fsharp("fsharp", "let price = item.Price + items[0].Tax\nlet empty = List.Empty\nlet limit = order.LIMIT\n");
+    platform::settle();
+    CHECK(fsharp.kind(0, "Price") == Kind::plain);
+    CHECK(fsharp.kind(0, "Tax") == Kind::plain);
+    CHECK(fsharp.kind(1, "List") == Kind::type);
+    CHECK(fsharp.kind(1, "Empty") == Kind::type);
+    CHECK(fsharp.kind(2, "LIMIT") == Kind::constant);
+}
+
 TEST_CASE("a sign in front makes a name out of a keyword") {
     File sparql("sparql", "SELECT ?order WHERE { ?order shop:price 3 }\n");
     File puppet("puppet", "define shop::order($require = false, $port = 1.5) { a.include }\n");
@@ -68,4 +99,40 @@ TEST_CASE("a star is a comment only where a line begins") {
     CHECK(cobol.kind(0, "The") == Kind::comment);
     CHECK(cobol.kind(1, "* B") == Kind::plain);
     CHECK(cobol.kind(1, "of all") == Kind::comment);
+}
+
+TEST_CASE("in settings, the first word of a line is what it sets") {
+    File nginx("nginx", "server {\n  listen 80; root /srv/server;\n  gzip on; # no\n  location /a { return 404; }\n}\n");
+    File apache("apacheconf", "<Directory /srv/Listen>\n  RewriteEngine Off\n</Directory>\n");
+    File caddy("caddyfile", "shop.example.org {\n\treverse_proxy orders:80 {\n\t\theader_up X-Real-IP {remote_host}\n\t}\n}\n");
+    platform::settle();
+    CHECK(nginx.kind(0, "server") == Kind::keyword);
+    CHECK(nginx.kind(1, "listen") == Kind::keyword);
+    CHECK(nginx.kind(1, "80") == Kind::number);
+    CHECK(nginx.kind(1, "root") == Kind::keyword);
+    CHECK(nginx.kind(1, "srv") == Kind::plain);
+    CHECK(nginx.kind(2, "on") == Kind::constant);
+    CHECK(nginx.kind(2, "no") == Kind::comment);
+    CHECK(nginx.kind(3, "return") == Kind::keyword);
+    CHECK(apache.kind(0, "Directory") == Kind::keyword);
+    CHECK(apache.kind(1, "Off") == Kind::constant);
+    CHECK(apache.kind(2, "Directory") == Kind::keyword);
+    CHECK(caddy.kind(0, "shop") == Kind::plain);
+    CHECK(caddy.kind(1, "reverse_proxy") == Kind::keyword);
+    CHECK(caddy.kind(2, "remote_host") == Kind::plain);
+}
+
+TEST_CASE("in settings, an address or a path is one value") {
+    File nginx("nginx", "proxy_pass http://server:8000;\nserver_name server.example.org on.example.org;\ninclude /srv/http/10-shop.conf;\nallow 192.0.2.0/24;\nerror_page 404 /404.html;\n");
+    platform::settle();
+    CHECK(nginx.kind(0, "http") == Kind::plain);
+    CHECK(nginx.kind(0, "server") == Kind::plain);
+    CHECK(nginx.kind(0, "8000") == Kind::number);
+    CHECK(nginx.kind(1, "server.example") == Kind::plain);
+    CHECK(nginx.kind(1, "on.example") == Kind::plain);
+    CHECK(nginx.kind(2, "http") == Kind::plain);
+    CHECK(nginx.kind(2, "10-shop") == Kind::plain);
+    CHECK(nginx.kind(3, "24") == Kind::number);
+    CHECK(nginx.kind(4, "404 ") == Kind::number);
+    CHECK(nginx.kind(4, "404.html") == Kind::plain);
 }

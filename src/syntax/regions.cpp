@@ -13,21 +13,30 @@ namespace guoi::syntax {
 
 namespace {
 
+// How a part is read: by a parser, or by its signs alone.
+struct Way {
+    std::string parser;
+    const Language* simple = nullptr;
+};
+
+Way way_of(const Language& language) { return {language.parser, language.parser.empty() ? &language : nullptr}; }
+
 // "py", "Python", "c++" and "language-js" all name a language somewhere.
-std::string parser_named(std::string_view name) {
-    name = name.substr(0, name.find_first_of(" \t\r\n,{:"));
-    std::string wanted = lower_case(name);
+Way way_named(std::string_view name) {
+    if (name.starts_with("source,")) name.remove_prefix(name.find(',') + 1); // "[source,python]" of AsciiDoc
+    name.remove_prefix(std::min(name.find_first_not_of(" ,"), name.size()));
+    std::string wanted = lower_case(name.substr(0, name.find_first_of(" \t\r\n,{:")));
     if (wanted.starts_with("language-")) wanted.erase(0, 9);
     if (wanted.empty()) return {};
     // Our list first: CSS is read by the parser of SCSS.
     const auto listed = std::ranges::find(languages(), wanted, &Language::id);
-    if (listed != languages().end() && !listed->parser.empty()) return listed->parser;
-    if (wanted.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_") == std::string::npos && grammar(wanted)) return wanted;
+    if (listed != languages().end()) return way_of(*listed);
+    if (wanted.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_") == std::string::npos && grammar(wanted)) return {wanted};
     for (const Language& language : languages()) {
         const bool fits = lower_case(language.name) == wanted ||
                           std::ranges::any_of(language.endings, [&](const std::string& ending) { return ending == "." + wanted; }) ||
                           std::ranges::any_of(language.programs, [&](const std::string& program) { return program == wanted; });
-        if (fits) return language.parser;
+        if (fits) return way_of(language);
     }
     return {};
 }
@@ -85,7 +94,7 @@ public:
         for (Part& part : m_found) {
             const auto [place, is_new] = places.try_emplace(part.region.start(), out.size());
             if (is_new) out.push_back(std::move(part.region));
-            else if (part.region.grammar) out[place->second] = std::move(part.region);
+            else if (part.region.grammar || part.region.simple) out[place->second] = std::move(part.region);
         }
         return out;
     }
@@ -116,8 +125,8 @@ private:
         if (m_layer.ranges) ranges = common(ranges, *m_layer.ranges);
         std::erase_if(ranges, [](const TSRange& range) { return range.start_byte >= range.end_byte; });
         if (ranges.empty()) return;
-        const std::string parser = parser_named(found.language);
-        m_found.push_back({{parser.empty() ? nullptr : grammar(parser), std::move(ranges)}, pattern});
+        const Way way = way_named(found.language);
+        m_found.push_back({{way.parser.empty() ? nullptr : grammar(way.parser), way.simple, std::move(ranges)}, pattern});
     }
 
     // The node without its named children: those belong to the outer language,

@@ -37,6 +37,20 @@ TEST_CASE("numbers that would hide the window are not used") {
     CHECK(settings::remembered().panel_height == 80);
 }
 
+TEST_CASE("one or two columns for differences is remembered, and two is the start") {
+    {
+        const test::OwnFolder folder;
+        CHECK(settings::remembered().changes_side_by_side);
+        settings::remembered().changes_side_by_side = false;
+        settings::save_remembered();
+        settings::finish();
+        CHECK(test::OwnFolder::get(folder.state_file()).find("\"changes_side_by_side\": false") != std::string::npos);
+    }
+    const test::OwnFolder folder;
+    test::OwnFolder::put(folder.state_file(), R"({"changes_side_by_side": false})");
+    CHECK_FALSE(settings::remembered().changes_side_by_side);
+}
+
 TEST_CASE("two windows do not forget each other's folders") {
     const test::OwnFolder folder;
     test::OwnFolder::put(folder.state_file(), R"({"folders": ["/a", "/b"]})");

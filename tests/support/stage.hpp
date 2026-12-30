@@ -44,6 +44,15 @@ public:
     bool carry_to(std::string_view words);
     void carry_to(float x, float y);
     void let_go();
+    // For what follows the pointer while the button is down: code, a terminal,
+    // the edge of a panel.
+    void hold_pointer(float x, float y);
+    void drag_pointer(float x, float y);
+    void release_pointer();
+    // 1 for each notch, above 0 away from the hand. False: nobody took it.
+    bool wheel(float x, float y, float turned);
+    // Ctrl, Shift and the like stay down until the next call.
+    void hold_keys(int mods);
     // One key: keys::kEnter, 'A' ... It goes the way of a real one: first the
     // handlers of the whole window, then what has the keyboard.
     void press(int key, int mods = 0);

@@ -15,6 +15,9 @@ using bamboo::px;
 
 namespace {
 
+constexpr float kPlaceLine = 18;
+constexpr float kShortestPlace = 24;
+
 // The words with what was typed in the accent colour.
 Element marked_words(const Row& row, Color colour) {
     Element out = label(row.words, colour);
@@ -34,6 +37,16 @@ Element marked_words(const Row& row, Color colour) {
     return out.text_runs(std::move(runs));
 }
 
+// The place gives way first, all of it: a hair less than it needs, and the name
+// itself would end in dots. Where less than a short word of it would be left it
+// goes altogether, because three dots alone say nothing: it falls below the
+// first line, and only that line is seen.
+Element words_of_place(const Row& row, Color colour) {
+    Element out = div().flex_row().wrap().items_center().h(px(kPlaceLine)).clip().min_w(px(0)).shrink(1e6f);
+    out.child(div().w(px(0)).h(px(kPlaceLine)).shrink(0));
+    return out.child(label(row.place, colour, kSmallText).min_w(px(kShortestPlace)));
+}
+
 } // namespace
 
 Element row(Ui& ui, const Row& row) {
@@ -47,9 +60,7 @@ Element row(Ui& ui, const Row& row) {
     if (!row.icon.empty()) out.child(icon(row.icon, 15, row.chosen ? t.text : t.soft).shrink(0));
     if (!row.file.empty()) out.child(file_icon(row.file).shrink(0));
     out.child(marked_words(row, words));
-    // The place gives way first, all of it: a hair less than it needs, and the
-    // name itself would end in dots.
-    if (!row.place.empty()) out.child(label(row.place, weak, kSmallText).shrink(1e6f));
+    if (!row.place.empty()) out.child(words_of_place(row, weak));
     if (!row.note.empty()) out.child(bamboo::spacer()).child(label(row.note, weak, 11.5f).shrink(0));
     if (row.click) out.on_click(row.click).press_keeps_focus();
     if (row.double_click) out.on_double_click(row.double_click);
@@ -77,15 +88,15 @@ Element scroll_area(std::string_view key) {
 
 Element empty_state(Ui&, std::string_view name, std::string_view words) {
     const Tokens& t = tokens();
-    Element out = div().flex_col().grow().items_center().justify_center().gap(12).px(20).py(24);
+    Element out = div().flex_col().grow().items_center().justify_center().gap(12).px(20).py(12);
     out.child(icon(name, 28, t.faint).shrink(0));
     Element sentence = label(words, t.soft).text_wrap(bamboo::TextWrap::Wrap).line_clamp(0).leading(1.45f);
-    out.child(sentence.text_align(bamboo::TextAlign::Center).max_w(px(260)));
+    out.child(sentence.text_align(bamboo::TextAlign::Center).max_w(px(260)).shrink(0));
     return out;
 }
 
 Element empty_state(Ui& ui, std::string_view name, std::string_view words, const Button& extra) {
-    return empty_state(ui, name, words).child(button(ui, extra));
+    return empty_state(ui, name, words).child(button(ui, extra).shrink(0));
 }
 
 namespace {

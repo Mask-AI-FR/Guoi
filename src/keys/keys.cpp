@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <string_view>
 #include <utility>
 
 namespace guoi::keys {
@@ -119,14 +120,35 @@ std::vector<Chord> chords(std::initializer_list<std::string_view> texts) {
     return out;
 }
 
+namespace {
+
+// Terminals have always kept these for themselves, so no program waits for
+// them: Ctrl and Shift with a letter or a sign, and Ctrl with Tab or one of a
+// few signs. Ctrl with a letter, Alt and the F keys belong to the programs.
+bool no_program_needs(const Chord& chord) {
+    const bool letter_or_digit = chord.key >= '0' && chord.key <= 'Z';
+    if (chord.mods == (kCtrl | kShift)) return chord.sign != 0 || letter_or_digit || chord.key == kTab;
+    if (chord.mods != kCtrl) return false;
+    if (chord.sign != 0) return chord.sign < 0x80 && std::string_view(",;.+=-").find(static_cast<char>(chord.sign)) != std::string_view::npos;
+    return chord.key == kTab || chord.key == '0';
+}
+
+bool works_there(Focus focus, const Chord& chord, Holder holder) {
+    switch (focus) {
+    case Focus::everywhere: return true;
+    case Focus::any: return holder != Holder::terminal || no_program_needs(chord);
+    case Focus::code: return holder == Holder::code;
+    case Focus::terminal: return holder == Holder::terminal;
+    }
+    return false;
+}
+
+} // namespace
+
 const Command* find(const std::vector<Command>& commands, const bamboo::GlobalKeyEvent& event, Holder holder) {
     for (const Command& command : commands) {
-        const bool here = command.focus == Focus::everywhere || (command.focus == Focus::any && holder != Holder::terminal) ||
-                          (command.focus == Focus::code && holder == Holder::code);
-        if (!here || (command.enabled && !command.enabled())) continue;
-        for (const Chord& chord : command.chords) {
-            if (matches(chord, event)) return &command;
-        }
+        const bool meant = std::ranges::any_of(command.chords, [&](const Chord& chord) { return matches(chord, event) && works_there(command.focus, chord, holder); });
+        if (meant && (!command.enabled || command.enabled())) return &command;
     }
     return nullptr;
 }

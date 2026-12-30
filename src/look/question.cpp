@@ -61,8 +61,10 @@ void give_main_answer() {
     if (answer.enabled && complaint().empty()) give_answer(answer);
 }
 
-// "report.final.py" without its ending, which people rarely want to change.
+// "report.final.py" without its ending, which people rarely want to change. A
+// command or a path is no name: of "python3 shop/main.py" it is everything.
 std::size_t length_of_name(const std::string& text) {
+    if (text.find_first_of(" /") != std::string::npos) return text.size();
     const std::size_t dot = text.rfind('.');
     return dot == std::string::npos || dot == 0 ? text.size() : dot;
 }
@@ -123,6 +125,7 @@ void ask(Question question) {
     if (question.answers.empty()) question.answers.push_back({.words = "OK", .main = true});
     text_now() = question.text;
     open_one() = Open{.question = std::move(question), .first_text = text_now()};
+    hold_typing(); // a new name is often typed right after the key that asks for it
     platform::repaint();
 }
 

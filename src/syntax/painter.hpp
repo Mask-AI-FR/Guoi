@@ -38,6 +38,7 @@ public:
     [[nodiscard]] Kind kind(std::size_t at) const;
     [[nodiscard]] Rows rows() const;
 
+    [[nodiscard]] Lines lines() const { return m_lines; }
     [[nodiscard]] std::size_t from() const { return m_from; }
     [[nodiscard]] std::size_t to() const { return m_from + m_kinds.size(); }
 

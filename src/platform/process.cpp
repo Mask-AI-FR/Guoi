@@ -1,5 +1,7 @@
 #include "platform/process.hpp"
 
+#include "platform/shell.hpp"
+
 #include <fcntl.h>
 #include <poll.h>
 #include <signal.h>
@@ -70,7 +72,8 @@ std::vector<std::string> environment_of(const Command& command) {
         const bool replaced = std::any_of(command.environment.begin(), command.environment.end(),
                                           [name](const auto& pair) { return pair.first == name; });
         const bool hidden = std::find(command.hidden.begin(), command.hidden.end(), name) != command.hidden.end();
-        if (!replaced && !hidden) out.emplace_back(text);
+        if (replaced || hidden) continue;
+        out.push_back(name == "PATH" ? "PATH=" + program_folders() : std::string(text));
     }
     for (const auto& [name, value] : command.environment) out.push_back(name + "=" + value);
     return out;
@@ -84,8 +87,9 @@ std::vector<char*> pointers(std::vector<std::string>& texts) {
     return out;
 }
 
-// Starts the program in a process group of its own, so that stopping it also
-// stops what it started.
+// Starts the program in a session of its own. Stopping it then also stops what
+// it started, and it can not ask for a password in the terminal that Guoi was
+// started from: nobody would see that, and it would wait for ever.
 bool launch(const Command& command, Child& child) {
     if (command.words.empty() || child.errors.write < 0 || child.output.write < 0 || child.input.read < 0) return false;
     const std::string program = find_program(command.words.front());
@@ -105,8 +109,7 @@ bool launch(const Command& command, Child& child) {
     sigaddset(&usual, SIGPIPE); // ours is ignored; the program expects the default
     posix_spawnattr_setsigmask(&attributes, &none);
     posix_spawnattr_setsigdefault(&attributes, &usual);
-    posix_spawnattr_setpgroup(&attributes, 0);
-    posix_spawnattr_setflags(&attributes, POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_SETSIGMASK | POSIX_SPAWN_SETSIGDEF);
+    posix_spawnattr_setflags(&attributes, POSIX_SPAWN_SETSID | POSIX_SPAWN_SETSIGMASK | POSIX_SPAWN_SETSIGDEF);
     std::vector<std::string> words = command.words;
     std::vector<std::string> environment = environment_of(command);
     const int failed = ::posix_spawn(&child.id, program.c_str(), &actions, &attributes, pointers(words).data(),
@@ -186,8 +189,8 @@ std::string find_program(std::string_view name) {
         const std::string path(name);
         return ::access(path.c_str(), X_OK) == 0 ? path : std::string();
     }
-    const char* folders = std::getenv("PATH");
-    std::string_view rest = folders ? folders : "/usr/local/bin:/usr/bin:/bin";
+    const std::string folders = program_folders();
+    std::string_view rest = folders;
     while (!rest.empty()) {
         const std::size_t end = std::min(rest.find(':'), rest.size());
         const std::string path = std::string(rest.substr(0, end)) + "/" + std::string(name);

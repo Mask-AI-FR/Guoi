@@ -33,6 +33,7 @@ public:
     std::string surface; // the surface that has it
     std::optional<FocusWish> wish;
     std::string clipboard;
+    int held = 0; // Ctrl, Shift and the like
     std::vector<std::pair<bamboo::GlobalKeyHandlerId, bamboo::GlobalKeyHandler>> handlers;
 
     bamboo::Theme& theme() override { return bamboo::Theme::current(); }
@@ -41,6 +42,7 @@ public:
     float width() const override { return wide; }
     float height() const override { return high; }
     bamboo::PointerPosition pointer_position() const override { return pointer; }
+    int held_modifiers() const override { return held; }
     void request_repaint() override { dirty = true; }
     bamboo::Element find(std::string_view key) override { return inner->find(key); }
 

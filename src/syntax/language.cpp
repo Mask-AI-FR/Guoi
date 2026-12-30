@@ -12,6 +12,8 @@ namespace guoi::syntax {
 
 namespace {
 
+namespace fs = std::filesystem;
+
 constexpr std::string_view kPlainText = "plaintext";
 
 // "config.yaml.example", "page.html.j2", "config.h.in": a copy to start from
@@ -98,41 +100,66 @@ bool starts_with_one_of(std::string_view first_line, const std::vector<std::stri
     return std::ranges::any_of(starts, [&](const std::string& start) { return line.starts_with(lower_case(start)); });
 }
 
+// "nginx" in "/etc/nginx/conf.d/shop.conf" and in "shop-nginx.conf".
+bool is_near(const fs::path& path, const std::vector<std::string>& words) {
+    constexpr int kFolders = 3;
+    if (words.empty()) return false;
+    std::string near = path.filename().string();
+    fs::path folder = path.parent_path();
+    for (int i = 0; i < kFolders && folder.has_filename(); ++i, folder = folder.parent_path()) near = folder.filename().string() + "/" + near;
+    near = lower_case(near);
+    return std::ranges::any_of(words, [&](const std::string& word) { return near.find(word) != std::string::npos; });
+}
+
 // ".d.ts" wins over ".ts". When several languages share an ending, the first
-// line decides, and without a hint there the first language of the list.
-const Language* by_ending(std::string_view file_name, std::string_view first_line) {
+// line decides, then the path, and without a hint the first one of the list.
+const Language* by_ending(const fs::path& path, std::string_view file_name, std::string_view first_line) {
     const std::string name = lower_case(file_name);
     const Language* best = nullptr;
+    bool is_sure = false;
     std::size_t longest = 0;
     for (const Language& language : languages()) {
         for (const std::string& ending : language.endings) {
             if (ending.size() < longest || !name.ends_with(lower_case(ending))) continue;
             const bool tells = starts_with_one_of(first_line, language.starts) || starts_with_one_of(first_line, language.headers);
-            if (ending.size() == longest && !tells) continue;
+            const bool fits = tells || (!is_sure && is_near(path, language.paths));
+            if (ending.size() == longest && !fits) continue;
             best = &language;
             longest = ending.size();
+            is_sure = tells;
         }
     }
     return best;
 }
 
-// "Dockerfile", and with `with_more` also "Dockerfile.dev" and ".env.local".
-const Language* by_name(std::string_view file_name, bool with_more) {
-    for (const Language& language : languages()) {
-        for (const std::string& known : language.file_names) {
-            if (file_name == known) return &language;
-            if (with_more && file_name.starts_with(known + ".")) return &language;
-        }
-    }
-    return nullptr;
+// "i3/config", and "sites-enabled/" for every file in such a folder.
+bool is_inside(const fs::path& path, std::string_view file_name, std::string_view known) {
+    const std::size_t slash = known.rfind('/');
+    const std::string_view name = known.substr(slash + 1);
+    return path.parent_path().filename() == known.substr(0, slash) && (name.empty() || name == file_name);
 }
 
-const Language* by_copied_name(std::string_view file_name, std::string_view first_line) {
+// "Dockerfile", and with `with_more` also "Dockerfile.dev" and ".env.local".
+const Language* by_name(const fs::path& path, std::string_view file_name, bool with_more) {
+    const Language* found = nullptr;
+    for (const Language& language : languages()) {
+        for (const std::string& known : language.file_names) {
+            // With its folder a name says more: "config" can be anything.
+            const bool has_folder = known.find('/') != std::string::npos;
+            if (has_folder && is_inside(path, file_name, known)) return &language;
+            const bool fits = file_name == known || (with_more && file_name.starts_with(known + "."));
+            if (fits && !found) found = &language;
+        }
+    }
+    return found;
+}
+
+const Language* by_copied_name(const fs::path& path, std::string_view file_name, std::string_view first_line) {
     const auto ending = std::ranges::find_if(kCopies, [&](std::string_view copy) { return file_name.ends_with(copy); });
     if (ending == kCopies.end()) return nullptr;
     file_name.remove_suffix(ending->size());
-    const Language* const found = by_name(file_name, false);
-    return found ? found : by_ending(file_name, first_line);
+    const Language* const found = by_name(path, file_name, false);
+    return found ? found : by_ending(path, file_name, first_line);
 }
 
 // "python3" out of "#!/usr/bin/env -S python3 -u".
@@ -182,13 +209,13 @@ std::string lower_case(std::string_view text) {
     return out;
 }
 
-const Language& language_for(const std::filesystem::path& path, std::string_view first_line) {
+const Language& language_for(const fs::path& path, std::string_view first_line) {
     const std::string name = path.filename().string();
-    if (const Language* found = by_name(name, false)) return *found;
-    if (const Language* found = by_copied_name(name, first_line)) return *found;
-    if (const Language* found = by_ending(name, first_line)) return *found;
+    if (const Language* found = by_name(path, name, false)) return *found;
+    if (const Language* found = by_copied_name(path, name, first_line)) return *found;
+    if (const Language* found = by_ending(path, name, first_line)) return *found;
     if (const Language* found = by_first_line(first_line)) return *found;
-    if (const Language* found = by_name(name, true)) return *found;
+    if (const Language* found = by_name(path, name, true)) return *found;
     return plain_text();
 }
 

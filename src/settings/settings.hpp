@@ -36,6 +36,10 @@ struct Settings {
 [[nodiscard]] look::Shade shade();
 // Reads the file. Called once at the start, and when the file changes.
 void load();
+// An app that the desktop starts does not know every folder with programs, the
+// user's shell does (platform/shell.hpp). Uses its last answer at once and asks
+// again in the background. Once at the start, after load().
+void learn_program_folders();
 // Changes one or more values, saves, and tells every listener.
 void change(const std::function<void(Settings&)>& edit);
 void listen(std::function<void(const Settings&)> listener);
@@ -58,6 +62,8 @@ struct Remembered {
     float side_width = 240;
     float panel_height = 240;
     bool light_desktop = false; // its last answer, so a start has the right colours at once
+    bool changes_side_by_side = true; // differences in two columns where there is room for them
+    std::string program_folders; // the last answer of the user's shell
 };
 [[nodiscard]] Remembered& remembered();
 // In the background; finish() waits for it.

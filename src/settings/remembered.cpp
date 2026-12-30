@@ -30,7 +30,9 @@ json::Value value_of(const Remembered& from) {
                                 {"maximized", from.maximized},
                                 {"side_width", static_cast<double>(from.side_width)},
                                 {"panel_height", static_cast<double>(from.panel_height)},
-                                {"light_desktop", from.light_desktop}});
+                                {"light_desktop", from.light_desktop},
+                                {"changes_side_by_side", from.changes_side_by_side},
+                                {"program_folders", from.program_folders}});
 }
 
 std::vector<std::string> folders_in(const json::Value& value) {
@@ -55,6 +57,8 @@ Remembered read(const std::string& text) {
     out.side_width = number("side_width", out.side_width, 120, 2000);
     out.panel_height = number("panel_height", out.panel_height, 80, 4000);
     out.light_desktop = value["light_desktop"].as_bool();
+    out.changes_side_by_side = value["changes_side_by_side"].as_bool(out.changes_side_by_side);
+    out.program_folders = value["program_folders"].as_string();
     return out;
 }
 

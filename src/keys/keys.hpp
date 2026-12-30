@@ -44,8 +44,9 @@ struct Chord {
 // Which part of the window must have the keyboard for a shortcut to work. The
 // menu and the list of commands run a command whatever has the keyboard.
 enum class Focus {
-    any,       // everywhere but in a terminal, where programs need their keys
+    any,       // everywhere; in a terminal only with keys no program there needs
     code,      // only in the code
+    terminal,  // only in a terminal
     everywhere // also in a terminal
 };
 

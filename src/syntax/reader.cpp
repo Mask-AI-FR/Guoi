@@ -1,5 +1,6 @@
 #include "syntax/reader.hpp"
 
+#include "syntax/definitions.hpp"
 #include "syntax/folds.hpp"
 #include "syntax/scanner.hpp"
 #include "syntax/symbols.hpp"
@@ -86,7 +87,8 @@ bool Reader::read(const text::Text& text, const Pause& pause) {
 
 void Reader::find_slots(std::size_t size_before) {
     const std::vector<Slot> before = std::exchange(m_slots, {});
-    if (m_text.size() <= kLargestTemplate) m_slots = slots(m_text.str());
+    const bool is_page = m_language.parser == "html";
+    if (m_text.size() <= kLargestTemplate) m_slots = is_page ? slots_of_page(m_text.str()) : slots(m_text.str());
     m_between = between(m_slots, m_text);
     // Without ranges it sees everything again. They are in order, so none are refused.
     if (m_parser) ts_parser_set_included_ranges(m_parser.get(), m_between.data(), static_cast<std::uint32_t>(m_between.size()));
@@ -195,7 +197,11 @@ std::optional<Outline> Reader::outline(const Pause& stop) {
     if (!m_tree && m_language.keywords.empty()) return out;
     const Shape shape(m_text);
     if (!m_tree) {
-        add_folds(shape, out.folds);
+        std::optional<std::vector<Symbol>> found = definitions(m_language, m_text, shape, stop);
+        if (!found) return std::nullopt;
+        add_folds(m_language, m_text, shape, out.folds);
+        out.symbols = std::move(*found);
+        std::ranges::move(folds_of(out.symbols, shape), std::back_inserter(out.folds));
         tidy(out.folds);
         return out;
     }
@@ -218,6 +224,7 @@ std::optional<Outline> Reader::outline(const Pause& stop) {
     if (stop && stop()) return std::nullopt;
     out.symbols = tidy(std::move(symbols));
     std::ranges::move(stretch_headings(out.symbols, shape), std::back_inserter(out.folds));
+    std::ranges::move(folds_of(m_slots, m_text, shape), std::back_inserter(out.folds));
     tidy(out.folds);
     return out;
 }

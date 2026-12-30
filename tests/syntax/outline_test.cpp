@@ -120,3 +120,13 @@ TEST_CASE("in a file without a parser everything that is indented can be folded"
     platform::settle();
     CHECK(file.folds() == "1-3");
 }
+
+TEST_CASE("in a file without a parser a block of comments can be folded") {
+    File nano("commands", "# One\n# Two\n# Three\n\n# Four\n# Five\nset autoindent\n");
+    File batch("bat", "@echo off\n  rem One\n  REM Two\n  Rem Three\ndir\n");
+    File cobol("cobol", "      * One\n      * Two\n      * Three");
+    platform::settle();
+    CHECK(nano.folds() == "1-3");
+    CHECK(batch.folds() == "1-4 2-4");
+    CHECK(cobol.folds() == "1-3");
+}

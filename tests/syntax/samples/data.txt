@@ -473,3 +473,63 @@ Orders: count twice when it is Monday
 pick 1a2b3c4 Orders: add the total
 fixup 5d6e7f8 Orders: a missing sign
 # Commands:
+=====restructuredtext guide.rst
+The Bakery
+----------
+
+:Author: Anna
+
+This page says *how* the **shop** works. Look at ``orders.py`` and
+:ref:`prices`, or at `the list <https://example.org/list>`_.
+
+.. note:: All prices are in *euros*.
+
+.. code-block:: python
+   :linenos:
+
+   def total(prices):
+       return sum(prices)  # in cents
+
+* bread
+* cake
+
+Things to know
+~~~~~~~~~~~~~~
+
+.. autofunction:: shop.orders.total
+
+Run it like this::
+
+    shop --all
+
+.. a comment that nobody sees
+=====asciidoc guide.adoc
+= The Bakery: a guide
+:toc: left
+:icons: font
+
+Bread is *good*, cake is _better_. Run `shop --all` first.
+
+== Prices
+
+[source,python]
+----
+def total(prices):
+    return sum(prices)  # in cents
+----
+
+TIP: Ask for the https://example.org/list[list of prices].
+
+.What it costs
+|===
+|Name |Price
+|Bread |3
+|===
+
+=== Things
+
+* bread
+* cake, see <<prices>>
+
+// a note to ourselves
+image::cake.png[Cake, 200]

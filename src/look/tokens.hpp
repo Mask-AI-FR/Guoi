@@ -52,6 +52,18 @@ void choose(Shade shade, Accent accent);
 
 [[nodiscard]] Color code_colour(syntax::Kind kind);
 
+// The sixteen colours that programs in a terminal choose by number: black, red,
+// green, yellow, blue, magenta, cyan, white, and the bright ones. Letters and
+// backgrounds differ: white letters have to be dark on a white screen.
+[[nodiscard]] Color terminal_letters(int number);
+[[nodiscard]] Color terminal_behind(int number);
+
+// How well one can read `words` on `behind`, both without transparency: 1 is
+// not at all, 21 is black on white. Words need 4.5.
+[[nodiscard]] float contrast(Color words, Color behind);
+// The same colour, made lighter or darker until it can be read there.
+[[nodiscard]] Color readable(Color words, Color behind);
+
 // Font family names, loaded by load_fonts().
 inline constexpr std::string_view kTextFont = "Inter";
 inline constexpr std::string_view kCodeFont = "Obel Mono";

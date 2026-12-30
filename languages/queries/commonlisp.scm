@@ -15,7 +15,8 @@
     "flet" "labels" "macrolet" "lambda" "if" "when" "unless" "cond" "case" "ecase" "typecase" "etypecase" "progn" "prog1" "block" "return" "return-from"
     "do" "do*" "dolist" "dotimes" "setf" "setq" "and" "or" "not" "quote" "function" "handler-case" "handler-bind" "unwind-protect" "multiple-value-bind"
     "destructuring-bind" "with-open-file" "with-slots" "eval-when" "require" "use-package"))
-((list_lit . (sym_lit) @_def . (sym_lit) @type) (#any-of? @_def "defstruct" "defclass" "deftype"))
+((list_lit . (sym_lit) @_def . (sym_lit) @type)
+  (#any-of? @_def "defstruct" "defclass" "deftype" "define-record-type" "define-class" "cl-defstruct"))
 ; Lists that are no calls: parameters, and the names behind "let".
 (defun_header lambda_list: (list_lit . (sym_lit) @parameter))
 (defun_header lambda_list: (list_lit (list_lit . (sym_lit) @parameter)))
@@ -32,6 +33,10 @@
     "library" "parameterize" "set!" "syntax-case" "syntax-rules" "use-modules" "condition-case" "if-let" "if-let*" "interactive" "pcase" "provide"
     "save-excursion" "save-match-data" "save-restriction" "setq-default" "setq-local" "when-let" "when-let*" "while" "with-current-buffer"
     "with-temp-buffer"))
+((list_lit . (sym_lit) @_def . (sym_lit) @function . (list_lit . (sym_lit) @_what))
+  (#any-of? @_def "define" "define-public") (#any-of? @_what "lambda*" "case-lambda"))
+((list_lit . (sym_lit) @_def . (sym_lit) @function . (list_lit . (defun (defun_header (defun_keyword) @_what))))
+  (#any-of? @_def "define" "define-public") (#eq? @_what "lambda"))
 
 ; The parts of a file
 (list_lit (defun (defun_header function_name: (_) @name))) @symbol.function
@@ -39,6 +44,8 @@
 ((list_lit . (sym_lit) @_def . (list_lit . (sym_lit) @name)) @symbol.function
   (#any-of? @_def "define" "define*" "define-public" "define-inlinable" "define-syntax-rule"))
 ((list_lit . (sym_lit) @_def . (sym_lit) @name . (list_lit . (sym_lit) @_what)) @symbol.function
-  (#any-of? @_def "define" "define-public") (#any-of? @_what "lambda" "lambda*" "case-lambda"))
+  (#any-of? @_def "define" "define-public") (#any-of? @_what "lambda*" "case-lambda"))
+((list_lit . (sym_lit) @_def . (sym_lit) @name . (list_lit . (defun (defun_header (defun_keyword) @_what)))) @symbol.function
+  (#any-of? @_def "define" "define-public") (#eq? @_what "lambda"))
 ((list_lit . (sym_lit) @_def . (sym_lit) @name) @symbol.function (#eq? @_def "define-syntax"))
 ((list_lit . (sym_lit) @_def . (sym_lit) @name) @symbol.type (#any-of? @_def "define-record-type" "define-class" "cl-defstruct"))

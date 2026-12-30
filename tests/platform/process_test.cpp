@@ -47,6 +47,14 @@ TEST_CASE("a program can be asked to step back while the computer is busy") {
     CHECK(run(command).output == std::to_string(std::max(ours, 5)) + "\n");
 }
 
+TEST_CASE("a program can not ask anything in the terminal the app was started from") {
+    // The leader of a session of its own: that session has no terminal.
+    const std::string words = run({{"sh", "-c", "read -r all < /proc/$$/stat; set -- $all; echo $1 $6"}}).output;
+    const std::size_t space = words.find(' ');
+    REQUIRE(space != std::string::npos);
+    CHECK(words.substr(0, space) + "\n" == words.substr(space + 1));
+}
+
 TEST_CASE("a program started alone gets its words and folder and is not waited for") {
     std::string folder = (std::filesystem::temp_directory_path() / "guoi-alone-XXXXXX").string();
     REQUIRE(::mkdtemp(folder.data()));

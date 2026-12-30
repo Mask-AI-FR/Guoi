@@ -6,6 +6,8 @@
 
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 using namespace guoi;
 using syntax::Kind;
@@ -14,16 +16,19 @@ using File = test::OpenFile;
 namespace {
 
 // "{{- |name| -}}" for each slot, and "[...]" for a comment.
-std::string found(std::string_view text) {
+std::string write(std::string_view text, const std::vector<syntax::Slot>& slots) {
     std::string out;
-    for (const syntax::Slot& slot : syntax::slots(text)) {
+    for (const syntax::Slot& slot : slots) {
         const auto part = [&](std::size_t from, std::size_t to) { return std::string(text.substr(from, to - from)); };
         if (!out.empty()) out += " ";
-        if (slot.is_comment) out += "[" + part(slot.from, slot.to) + "]";
+        if (slot.holds == syntax::Holds::comment) out += "[" + part(slot.from, slot.to) + "]";
         else out += part(slot.from, slot.inside) + "|" + part(slot.inside, slot.close) + "|" + part(slot.close, slot.to);
     }
     return out;
 }
+
+std::string found(std::string_view text) { return write(text, syntax::slots(text)); }
+std::string on_page(std::string_view text) { return write(text, syntax::slots_of_page(text)); }
 
 } // namespace
 
@@ -34,6 +39,7 @@ TEST_CASE("the signs around a slot, in the languages that have them") {
     CHECK(found("on: ${{ matrix.os }}") == "${{| matrix.os |}}");
     CHECK(found("<%= price %><%_ if (a) { _%>") == "<%=| price |%> <%_| if (a) { |_%>");
     CHECK(found("{# a #} {{! b }} {{!-- c }} --}} <%# d %> <%-- e --%>") == "[{# a #}] [{{! b }}] [{{!-- c }} --}}] [<%# d %>] [<%-- e --%>]");
+    CHECK(found("{!! $page !!} {{-- {{ $a }} --}}") == "{!!| $page |!!} [{{-- {{ $a }} --}}]");
     CHECK(found("{{/* like {{ this }} */ -}} {{ a }}") == "[{{/* like {{ this }} */ -}}] {{| a |}}");
     CHECK(found("{{}}") == "{{||}}");
 }
@@ -43,7 +49,28 @@ TEST_CASE("signs without an end are no slot, and hide no other one") {
     CHECK(found("{{ a\n{{ b }}") == "{{| b |}}");
     CHECK(found("{ { a } } < % b % > {% c }} <") == "");
     CHECK(found("{{ " + std::string(5000, 'x') + " }}") == "");
+    CHECK(found("'{{1,2},{3,4}}'") == ""); // a list of lists in SQL
     CHECK(found("") == "");
+}
+
+TEST_CASE("a word behind @ in a page says what the program does") {
+    CHECK(on_page("<p>@if (count($a) > 3) yes @endif</p>") == "|@if (count($a) > 3)| |@endif|");
+    CHECK(on_page("@foreach($a as $b){{ $b }}@endforeach") == "|@foreach($a as $b)| {{| $b |}} |@endforeach|");
+    CHECK(on_page("} @else {") == "|@else|");
+    CHECK(on_page("@include('a', [\n  'b' => 1,\n])\n@page \"/a\"") == "|@include('a', [\n  'b' => 1,\n])| |@page|");
+    CHECK(on_page("@* no @if *@ @csrf") == "[@* no @if *@] |@csrf|");
+    // Somebody is still typing.
+    CHECK(on_page("@if (count($a)\n<p>)</p>") == "|@if|");
+    CHECK(on_page("@if (count($a)\n  @endif)") == "|@if| |@endif|");
+    CHECK(on_page("@if (") == "|@if|");
+}
+
+TEST_CASE("not every @ in a page is for a program") {
+    CHECK(on_page("me@if.example me@empty @@if {@html a} @media (x) {} @page { } @page :first {} @") == "");
+    CHECK(on_page("<a @error=\"x\" @show.once=\"y\" @class-name @if2 @iff @End>") == "");
+    CHECK(on_page("the name @code{a} is @code { short }") == "|@code|");
+    CHECK(on_page("@code{\n int a;\n}") == "@code{|\n int a;\n|}");
+    CHECK(found("@if (a)") == "");
 }
 
 TEST_CASE("settings with slots keep the colours of their own language") {
@@ -94,6 +121,71 @@ TEST_CASE("a page with code between its tags is still a page") {
     CHECK(page.kind(3, "b>") == Kind::tag);
 }
 
+TEST_CASE("a page of Laravel or Angular has the colours of its words, and of its tags") {
+    File file("html", R"(<ul class="list">
+@foreach ($order->items as $item)
+  <li @class(['big' => $item->price < 3])>{{ $item->name }}</li>
+@endforeach
+</ul>
+@for (item of items; track item.id) {
+  <li>if else</li>
+} @empty {
+  <!-- @if (a) -->
+}
+<style>
+@media (min-width: 3px) { li { color: red } }
+</style>
+)");
+    platform::settle();
+    CHECK(file.kind(1, "@foreach") == Kind::keyword);
+    CHECK(file.kind(1, "order") == Kind::plain);
+    CHECK(file.kind(1, "as") == Kind::keyword);
+    CHECK(file.kind(2, "li") == Kind::tag);
+    CHECK(file.kind(2, "@class") == Kind::keyword);
+    CHECK(file.kind(2, "'big'") == Kind::string);
+    CHECK(file.kind(2, "3") == Kind::number);
+    CHECK(file.kind(3, "@endforeach") == Kind::keyword);
+    CHECK(file.kind(4, "ul") == Kind::tag);
+    CHECK(file.kind(5, "@for") == Kind::keyword);
+    CHECK(file.kind(6, "if") == Kind::plain);
+    CHECK(file.kind(7, "@empty") == Kind::keyword);
+    CHECK(file.kind(8, "@if") == Kind::comment);
+    CHECK(file.kind(11, "@media") == Kind::keyword);
+    CHECK(file.kind(11, "color") == file.kind(11, "min-width"));
+    CHECK(file.folds() == "1-4 2-3 6-7 8-9 11-12");
+}
+
+TEST_CASE("the C# in a page has its colours and folds, and is no part of the page") {
+    File file("html", R"(@page "/orders"
+@if (orders is null)
+{
+    <p>Loading</p>
+}
+@code {
+    // <b> is no tag
+    private List<Order>? orders;
+
+    protected override int Total(int limit)
+    {
+        return limit < 3 ? 1 : orders.Count;
+    }
+}
+<p>@{ var open = 1; } @{{ open }} {@code a}</p>
+)");
+    platform::settle();
+    CHECK(file.kind(0, "@page") == Kind::keyword);
+    CHECK(file.kind(5, "@code") == Kind::keyword);
+    CHECK(file.kind(6, "is no") == Kind::comment);
+    CHECK(file.kind(7, "private") == Kind::keyword);
+    CHECK(file.kind(9, "int") == Kind::type);
+    CHECK(file.kind(9, "Total") == Kind::function);
+    CHECK(file.kind(11, "return") == Kind::keyword);
+    CHECK(file.kind(14, "p") == Kind::tag);
+    CHECK(file.kind(14, "var") == Kind::keyword);
+    CHECK(file.kind(14, "/p") == Kind::punctuation);
+    CHECK(file.folds() == "2-4 6-13 10-12");
+}
+
 TEST_CASE("a slot in a text stands out, and an unknown file has colours only in its slots") {
     File texts("json", "{ \"hello\": \"Hello {{name}}!\" }\n");
     File flow("yaml", "jobs:\n  a:\n    if: ${{ github.event_name == 'push' }}\n    run: make ${{ matrix.jobs }}\n");
@@ -128,10 +220,13 @@ TEST_CASE("a slot in a comment is a comment, and one behind it is not") {
 }
 
 TEST_CASE("while somebody types a slot, all colours are those of a file opened fresh") {
-    for (const std::string_view language : {"yaml", "html", "json", "template"}) {
-        File file(language, "a: \"b\"\nc: \nd: {{ e }}\n<p title=\"x\">y</p>\n");
+    constexpr std::string_view kSettings = "\"{{ if x }}\n{% y\n %}\"";
+    constexpr std::string_view kPage = "@if (a < (b)\n) @{ c\n{} } @end";
+    const auto cases = {std::pair("yaml", kSettings), std::pair("html", kSettings), std::pair("html", kPage), std::pair("json", kSettings),
+                        std::pair("template", kSettings)};
+    for (const auto& [language, typed] : cases) {
+        File file(language, "a: \"b\"\nc: \nd: {{ e }}\n<p title=\"x\">y</p>\n@endif )\n");
         platform::settle();
-        const std::string_view typed = "\"{{ if x }}\n{% y\n %}\"";
         for (std::size_t i = 0; i < typed.size(); ++i) {
             file.edit(10 + i, 0, typed.substr(i, 1));
             platform::settle();

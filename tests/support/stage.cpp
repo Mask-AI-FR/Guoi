@@ -3,67 +3,14 @@
 #include "keys/keys.hpp"
 #include "look/keyboard.hpp"
 #include "platform/tasks.hpp"
-#include "support/screen.hpp"
-#include "support/seen.hpp"
-#include "support/stage_ui.hpp"
+#include "support/stage_state.hpp"
 
-#include <bamboo/core/dragdrop.hpp>
-#include <bamboo/core/window_extras.hpp>
 #include <bamboo/platform/desktop/IconImage.hpp>
 
 #include <algorithm>
 #include <fstream>
 
 namespace guoi::test {
-
-namespace {
-
-using bamboo::Node;
-using bamboo::NodeId;
-
-struct Timer {
-    float at = 0;
-    std::function<void()> task;
-};
-
-bamboo::Frame& frame() { return bamboo::detail::frame(); }
-
-// The first ancestor, itself included, that `wanted` says yes to.
-template <class Wanted> Node* upwards(NodeId from, Wanted wanted) {
-    for (NodeId id = from; id != bamboo::kInvalidNode; id = frame().node(id).parent) {
-        if (wanted(frame().node(id))) return &frame().node(id);
-    }
-    return nullptr;
-}
-
-} // namespace
-
-struct Stage::State {
-    std::function<bamboo::Element(bamboo::Ui&)> view;
-    StageUi ui;
-    bamboo::Embedded* screen = nullptr;
-    std::vector<std::uint8_t> pixels;
-    std::vector<Timer> timers;
-    float now = 0;
-    int builds = 0;
-    std::string text; // of the field that has the keyboard, and what is selected in it
-    std::size_t from = 0;
-    std::size_t to = 0;
-    std::vector<std::string> under_pointer; // keys, to know who was left
-    bamboo::DragSession carried;
-
-    void draw_once();
-    void draw();
-    void grant_wish();
-    void show_what_it_holds();
-    void enter();
-    void move_to(float x, float y);
-    bool press_left();
-    bool in_surface(int key, int mods);
-    void in_field(int key, int mods);
-    void put(std::string_view words);
-    [[nodiscard]] bool take_global(int key, int mods, char32_t label);
-};
 
 // ── Drawing ────────────────────────────────────────────────────────────────
 
@@ -119,42 +66,6 @@ void Stage::State::enter() {
     for (NodeId id = element_at(frame(), ui.pointer.x, ui.pointer.y); id != bamboo::kInvalidNode; id = frame().node(id).parent) {
         if (const auto tell = frame().node(id).on_hover_enter) tell();
     }
-}
-
-// ── The pointer ────────────────────────────────────────────────────────────
-
-void Stage::State::move_to(float x, float y) {
-    std::vector<NodeId> left;
-    for (NodeId id = element_at(frame(), ui.pointer.x, ui.pointer.y); ui.pointer.inside && id != bamboo::kInvalidNode; id = frame().node(id).parent) left.push_back(id);
-    ui.pointer = {x, y, true};
-    for (NodeId id = element_at(frame(), x, y); id != bamboo::kInvalidNode; id = frame().node(id).parent) std::erase(left, id);
-    for (const NodeId id : left) {
-        if (const auto tell = frame().node(id).on_hover_leave) tell();
-    }
-    for (NodeId id = element_at(frame(), x, y); id != bamboo::kInvalidNode; id = frame().node(id).parent) {
-        const bamboo::Rect box = frame().node(id).rect;
-        if (const auto tell = frame().node(id).on_hover_move) tell(x - box.x, y - box.y);
-    }
-    draw();
-}
-
-bool Stage::State::press_left() {
-    bamboo::count_pointer_press();
-    const NodeId hit = element_at(frame(), ui.pointer.x, ui.pointer.y);
-    if (Node* field = upwards(hit, [](const Node& node) { return node.editable; })) {
-        ui.focus_edit(field->key);
-    } else {
-        const Node* stop = upwards(hit, [](const Node& node) { return node.press_keeps_focus || (node.focusable && !node.key.empty()); });
-        if (!stop) ui.field.clear(), ui.surface.clear();
-        else if (!stop->press_keeps_focus) ui.request_focus(stop->key);
-    }
-    draw();
-    // The view may have been built again: look once more, as a release does.
-    Node* target = upwards(element_at(frame(), ui.pointer.x, ui.pointer.y), [](const Node& node) { return bool(node.on_click); });
-    if (!target) return false;
-    const auto click = target->on_click;
-    click();
-    return true;
 }
 
 // ── The keyboard ───────────────────────────────────────────────────────────
@@ -236,26 +147,7 @@ void Stage::draw_when_asked() {
     platform::run_window_tasks();
     if (m_state->ui.dirty) m_state->draw();
 }
-void Stage::hover(float x, float y) {
-    m_state->move_to(x - 1, y); // a hand never gets there in one jump
-    m_state->move_to(x, y);
-}
-
-void Stage::click(float x, float y) {
-    m_state->move_to(x, y);
-    m_state->press_left();
-    m_state->draw();
-}
-
-void Stage::right_click(float x, float y) {
-    m_state->move_to(x, y);
-    bamboo::count_pointer_press();
-    if (const Node* target = upwards(element_at(frame(), x, y), [](const Node& node) { return bool(node.on_right_click); })) {
-        const auto open = target->on_right_click;
-        open(x - target->rect.x, y - target->rect.y);
-    }
-    m_state->draw();
-}
+void Stage::hold_keys(int mods) { m_state->ui.held = mods; }
 
 bamboo::Rect Stage::place_of(std::string_view words) const {
     const std::vector<SeenText> texts = seen_texts(frame());
@@ -264,60 +156,6 @@ bamboo::Rect Stage::place_of(std::string_view words) const {
     if (same != texts.rend()) return frame().node(same->id).rect;
     const auto part = std::find_if(texts.rbegin(), texts.rend(), [&](const SeenText& text) { return text.words.find(words) != std::string::npos; });
     return part == texts.rend() ? bamboo::Rect{} : frame().node(part->id).rect;
-}
-
-bool Stage::click(std::string_view words) {
-    const bamboo::Rect place = place_of(words);
-    if (place.w <= 0) return false;
-    click(place.x + place.w / 2, place.y + place.h / 2);
-    return true;
-}
-
-bool Stage::right_click(std::string_view words) {
-    const bamboo::Rect place = place_of(words);
-    if (place.w <= 0) return false;
-    right_click(place.x + place.w / 2, place.y + place.h / 2);
-    return true;
-}
-
-bool Stage::hover(std::string_view words) {
-    const bamboo::Rect place = place_of(words);
-    if (place.w <= 0) return false;
-    hover(place.x + place.w / 2, place.y + place.h / 2);
-    return true;
-}
-
-bool Stage::pick_up(std::string_view words) {
-    if (!hover(words)) return false;
-    const bamboo::PointerPosition at = m_state->ui.pointer;
-    NodeId id = element_at(frame(), at.x, at.y);
-    while (id != bamboo::kInvalidNode && !frame().node(id).drag_item) id = frame().node(id).parent;
-    m_state->carried.begin(frame(), id, at.x, at.y);
-    return m_state->carried.active;
-}
-
-void Stage::carry_to(float x, float y) {
-    m_state->carried.update(frame(), x, y);
-    m_state->move_to(x, y);
-}
-
-bool Stage::carry_to(std::string_view words) {
-    const bamboo::Rect place = place_of(words);
-    if (place.w <= 0) return false;
-    carry_to(place.x + place.w / 2, place.y + place.h / 2);
-    return true;
-}
-
-void Stage::let_go() {
-    bamboo::DragSession& drag = m_state->carried;
-    // What is there now: the view may have moved under a pointer that rested.
-    drag.update(frame(), drag.x, drag.y);
-    const bamboo::DropEvent drop{.item = drag.item, .group = drag.group, .items = drag.items, .target = drag.target,
-                                 .x = drag.x, .y = drag.y, .side = drag.side};
-    const auto take = drag.target_node == bamboo::kInvalidNode ? nullptr : frame().node(drag.target_node).on_drop;
-    drag.reset();
-    if (take) take(drop);
-    m_state->draw();
 }
 
 void Stage::press(int key, int mods) {

@@ -46,6 +46,11 @@ bamboui builds the whole tree of the window again after `platform::repaint()`,
 and draws nothing while nothing changes. A `build()` function only reads state.
 Lists build just the rows that can be seen.
 
+A field can have the keyboard only once it is built, but people type on right
+after the shortcut that opens it. Keys therefore wait after `focus_edit()`,
+`fill_field()` and `request_focus()` until the keyboard is there. Who asks for it
+only while building calls `look::hold_typing()` when it opens.
+
 ## The code on screen
 
 * A place in a text is a line and a byte in it, or one number of bytes. How wide
@@ -86,10 +91,12 @@ Lists build just the rows that can be seen.
   and what a name says by itself) need no parser. They serve languages without
   one, files over 16 MB, a parser that is not done after 8 seconds of work, and
   every place in a file its parser could make nothing of
-  (`src/syntax/unread.hpp`).
+  (`src/syntax/unread.hpp`). Functions and types are then found by the word in
+  front of them (`src/syntax/definitions.hpp`).
 * A script in a page, or code in a README, is read by its own parser, three
-  levels deep at most (`src/syntax/embedded.hpp`). The slots of a template, such
-  as `{{ name }}`, are hidden from the parser of the file (`src/syntax/slots.hpp`).
+  levels deep at most, or has simple colours when its language has none
+  (`src/syntax/embedded.hpp`). The slots of a template, such as `{{ name }}`, are
+  hidden from the parser of the file (`src/syntax/slots.hpp`).
 * Parsers are C libraries by many people and run inside of Guoi. Each is an exact
   version with its SHA-256, shows a single name to the program, and is loaded
   when the first file of its language is opened. A text with a zero byte never
@@ -223,6 +230,27 @@ the merge are left alone.
   files in the list. What was replaced stays out of the list until somebody asks
   again, also when the new words hold the old ones (`src/project/search_follow.cpp`).
 
+## The terminal
+
+* libvterm, a small engine inside bamboui, understands what a program writes.
+  Everything else is Guoi's own: bamboui's terminal view wakes sixty times a
+  second as long as a shell is open, and reads the program on the window thread.
+* Each program has a thread of its own, which reads what it writes and tells the
+  window only when the last news were drawn. A program that writes without end
+  slows down nobody but itself.
+* Rows that left the screen, ten thousand at most, keep the colours the program
+  asked for by name. They become real colours when they are drawn, so a new
+  theme changes them too, and words can be read on any background.
+* Stopping a run asks everything it started to end, leaves alone what those
+  start to clean up, and insists after five seconds or at the second press. The
+  shell is paused first: it would go on with the rest of its line.
+* Closing the tab of a shell ends what works in it, but not what `nohup` put in
+  the background, as with any terminal.
+* Programs get Ctrl with a letter, Alt and the F keys. Ctrl with Shift, with Tab
+  or with a few signs means in a terminal what it means everywhere (`keys::find`).
+* A sign that neither Inter nor Obel Mono has comes from the fonts of this
+  computer, in the order `fc-match` gives (`src/look/fonts.hpp`).
+
 ## Rules for files and programs
 
 * Saving writes a new file and swaps it with the old one.
@@ -230,6 +258,10 @@ the merge are left alone.
   to the trash at the top of that disk, as other programs do it.
 * Other programs get their arguments as a list, never through a shell. The
   terminal and the Run button are the two places where a shell is the point.
+* An app that the desktop starts does not know what the user added to `PATH` in
+  the files of the shell. So Guoi asks the shell once at the start and looks for
+  programs there too: for Run, Git hooks and language servers
+  (`src/platform/shell.hpp`).
 * Guoi opens no network connection by itself. Installing a language server,
   push and pull do, each after a click.
 * A language server comes from Guoi's own folder or from `PATH`, never from the
