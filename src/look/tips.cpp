@@ -3,6 +3,7 @@
 #include "look/keyboard.hpp"
 #include "look/widgets.hpp"
 #include "platform/tasks.hpp"
+#include "text/columns.hpp"
 
 #include <bamboo/components/text/TextApi.hpp>
 #include <bamboo/core/window_extras.hpp>
@@ -169,7 +170,8 @@ Element tip_view(Ui& ui) {
         if (later.turn == turn && later.visible && !later.reported) leave();
     });
     const Tokens& t = tokens();
-    const auto size = bamboo::txt::api::measure(tip.words, kSmallText, kMaxWidth);
+    const std::string seen = text::all_seen(tip.words); // often the name of a file, and a stranger may have given it
+    const auto size = bamboo::txt::api::measure(seen, kSmallText, kMaxWidth);
     const float width = std::ceil(size.width) + 18;
     const float height = std::ceil(size.height) + 10;
     const float left = std::clamp(pointer.x - 12, 6.0f, std::max(6.0f, ui.width() - width - 6));
@@ -178,7 +180,7 @@ Element tip_view(Ui& ui) {
     Element out = bamboo::div().absolute().left(left).top(top).w(bamboo::px(width)).h(bamboo::px(height)).ignore_pointer();
     out.flex_row().items_center().justify_center().rounded(6).bg(t.lift).border(1, t.edge);
     out.shadow_stack({bamboo::ShadowLayer{0, 4, 12, 0, bamboo::with_alpha(t.shadow, shade() == Shade::dark ? 0.4f : 0.1f)}});
-    Element words = bamboo::text(tip.words).text_size(kSmallText).text_color(t.text).text_selectable(false);
+    Element words = bamboo::text(seen).text_size(kSmallText).text_color(t.text).text_selectable(false);
     // Its own width: left to itself, wrapped text takes all the room there is.
     words.text_wrap(bamboo::TextWrap::Wrap).line_clamp(0).w(bamboo::px(std::ceil(size.width) + 1)).shrink(0).ignore_pointer();
     out.child(words);

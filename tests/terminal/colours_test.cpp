@@ -124,6 +124,19 @@ TEST_CASE("a row is one piece of text until a sign breaks the columns") {
     CHECK(bread[0].text == "a面b");
 }
 
+TEST_CASE("nothing a program writes turns the rest of its row around") {
+    Screen screen({40, 2});
+    // With an Arabic letter in the row, the drawing of text obeys such signs. The
+    // first and the last take no cell of their own, the two in the middle do.
+    screen.feed("e\u0301 pay\u202E \u2066all\u2069 \u0628\uFEFF");
+    const Line row = screen.row(0);
+    RowLetters letters;
+    for (int cell = 0; cell < static_cast<int>(row.cells.size()); ++cell) letters.add(row.cells[static_cast<std::size_t>(cell)], cell, 1, {});
+    std::string seen;
+    for (const RowLetters::Piece& piece : letters.take(row)) seen += piece.text;
+    CHECK(seen == "e\u0301 pay \uFFFDall\uFFFD \u0628");
+}
+
 TEST_CASE("words that look different are parts of one piece") {
     Line row;
     RowLetters letters;

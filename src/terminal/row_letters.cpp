@@ -2,6 +2,7 @@
 
 #include "look/tokens.hpp"
 #include "terminal/pane.hpp"
+#include "text/columns.hpp"
 
 #include <bamboo/components/text/TextApi.hpp>
 
@@ -21,7 +22,7 @@ bool same_look(const RowLetters::Look& a, const RowLetters::Look& b) {
 // How many cells the drawing of text gives a sign. It knows more signs than
 // the terminal does, or fewer.
 int cells_when_drawn(char32_t sign, const std::u32string* marks) {
-    if (sign < 0x7F && !marks) return 1;
+    if ((sign < 0x7F && !marks) || text::is_control(sign)) return 1;
     const int cells = bamboo::txt::api::cell_columns(sign);
     return cells == 1 && marks && marks->find(kAsPicture) != std::u32string::npos ? 2 : cells;
 }
@@ -44,11 +45,17 @@ const std::u32string* marks_in(int cell, const Marks& all, std::size_t& next) {
     return next < all.size() && all[next].first == cell ? &all[next].second : nullptr;
 }
 
-std::string with_marks(char32_t sign, const std::u32string* marks) {
+// What one sees is all there is: a sign without a shape could hide something, or
+// turn the rest of the row around. With a cell of its own it has a picture there.
+// Without one it is left out, because programs count on it to take no room.
+std::string for_the_eye(char32_t sign, const std::u32string* marks) {
     std::string out;
-    append_sign(out, sign);
+    if (text::is_control(sign)) out = text::picture_of(sign);
+    else append_sign(out, sign);
     if (!marks) return out;
-    for (const char32_t mark : *marks) append_sign(out, mark);
+    for (const char32_t mark : *marks) {
+        if (!text::is_control(mark)) append_sign(out, mark);
+    }
     return out;
 }
 
@@ -74,9 +81,9 @@ std::vector<RowLetters::Piece> RowLetters::take(const Line& row) {
         Piece& piece = out.back();
         if (piece.runs.empty() || look != sign.look) piece.runs.push_back(run_of(m_looks[sign.look]));
         look = sign.look;
-        const std::string text = with_marks(sign.sign, own);
-        piece.text += text;
-        piece.runs.back().text += text;
+        const std::string shown = for_the_eye(sign.sign, own);
+        piece.text += shown;
+        piece.runs.back().text += shown;
         next = cells_when_drawn(sign.sign, own) == sign.cells ? sign.cell + sign.cells : -1;
     }
     return out;

@@ -114,7 +114,8 @@ corners stay filled. A window that fills the screen has square ones.
 * What one sees is all there is. A sign without a shape, or one that turns the
   rest of a line around, could hide what code does ("Trojan Source"), so it takes
   a cell and has a picture: in the code, in the differences, in every name and
-  row (`text::is_control`, `text::all_seen`).
+  row (`text::is_control`, `text::all_seen`). The terminal leaves out those that
+  take no cell there, because programs count on that.
 * The screen thinks in rows: the lines, minus the folded ones, plus the pieces
   of long lines that go on below. `editor/layout` is the only map between them.
 * An undo step keeps the text before it and the text after it. Both share all

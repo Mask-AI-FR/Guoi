@@ -207,6 +207,14 @@ TEST_CASE("a tip does not come for something that left before it was shown") {
     CHECK_FALSE(stage.shows("Run main.py"));
 }
 
+TEST_CASE("a tip shows every sign of a name, also one without a shape") {
+    test::Stage stage(test::with_overlays([](bamboo::Ui& ui) { return look::button(ui, {.words = "Open", .tip = "photo\u202Egnp.sh", .click = [] {}}); }));
+    if (!stage.works()) return;
+    stage.hover("Open");
+    stage.wait(1);
+    CHECK(stage.shows("photo\uFFFDgnp.sh"));
+}
+
 TEST_CASE("a tip near the edge of the window is not cut off") {
     test::Stage stage(test::with_overlays([](bamboo::Ui& ui) {
         bamboo::Element corner = bamboo::div().absolute().right(2).bottom(2);
