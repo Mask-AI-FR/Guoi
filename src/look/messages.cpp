@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace guoi::look {
 
@@ -30,6 +31,8 @@ struct Message {
     bool problem = false;
     std::string action;
     std::function<void()> run;
+    float stays = 0;    // seconds, from when it is on the screen
+    bool drawn = false;
     int turn = 0; // tells an older timer that it no longer counts
     bamboo::Rect box;
 };
@@ -116,8 +119,7 @@ void say_with_action(std::string words, bool problem, std::string action, std::f
     if (messages.size() == kMost) messages.erase(messages.begin());
     const int id = ++shown().last_id;
     const float stays = problem || !action.empty() ? kLonger : kStays;
-    messages.push_back({.id = id, .words = std::move(words), .problem = problem, .action = std::move(action), .run = std::move(run), .turn = turn});
-    leave_after(stays, id, turn);
+    messages.push_back({.id = id, .words = std::move(words), .problem = problem, .action = std::move(action), .run = std::move(run), .stays = stays, .turn = turn});
     platform::repaint();
 }
 
@@ -130,7 +132,12 @@ void close_messages() {
 Element messages_view(Ui& ui) {
     if (shown().messages.empty()) return {};
     Element stack = div().absolute().right(14).bottom(kStatusBar + 12).flex_col().items_end().gap(8);
-    for (const Message& message : shown().messages) stack.child(message_view(ui, message));
+    for (Message& message : shown().messages) {
+        // Its time begins here and not in say(): what is wrong in settings.json is
+        // said before there is a window, and nobody would ever see it.
+        if (!std::exchange(message.drawn, true)) leave_after(message.stays, message.id, message.turn);
+        stack.child(message_view(ui, message));
+    }
     // A point in the corner of the window, so the messages grow up and to the left.
     Element corner = div().absolute().left(ui.width()).top(ui.height()).w(px(0)).h(px(0));
     return corner.child(std::move(stack));

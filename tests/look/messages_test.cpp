@@ -1,6 +1,7 @@
 #include "look/stage_page.hpp"
 
 #include "keys/keys.hpp"
+#include "platform/tasks.hpp"
 
 #include <doctest/doctest.h>
 
@@ -30,6 +31,19 @@ TEST_CASE("a message goes away after a few seconds, a problem stays longer") {
     CHECK(stage.shows("Not saved"));
     stage.wait(4);
     CHECK_FALSE(stage.shows("Not saved"));
+}
+
+TEST_CASE("what is said before the window is there waits for it, and has its full time then") {
+    look::close_overlays();
+    look::say("settings.json: the value of \"code_size\" makes no sense", true);
+    platform::run_window_tasks(); // the first thing a new window does
+    test::Stage stage([](bamboo::Ui& ui) { return look::overlays(ui); });
+    if (!stage.works()) return look::close_overlays();
+    CHECK(stage.shows("makes no sense"));
+    stage.wait(7);
+    CHECK(stage.shows("makes no sense"));
+    stage.wait(2);
+    CHECK_FALSE(stage.shows("makes no sense"));
 }
 
 TEST_CASE("a message stays while the pointer is on it") {

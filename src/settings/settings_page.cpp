@@ -180,8 +180,11 @@ Element settings_page(Ui& ui, const std::vector<keys::Command>& commands, const 
     column.child(part("Shortcuts").child(shortcuts_view(ui, commands)));
     for (const Extra& extra : extras) column.child(part(extra.title).child(extra.build(ui)));
     // The room around the column belongs to the content: the scroll bar stays
-    // at the edge of the page.
-    Element room = div().flex_col().items_center().full_width().shrink(0).px(24).pt(30).pb(60);
+    // at the edge of the page. It is a row because a row counts the lines of a
+    // text at the width its child really gets, a column at its own: in a wide
+    // window a text of two lines counted as one, and the headings above it lost
+    // the height that was missing.
+    Element room = div().flex_row().justify_center().full_width().shrink(0).px(24).pt(30).pb(60);
     Element page = look::scroll_area(kScroll).bg(tokens().slab).child(room.child(std::move(column)));
     listen_to_keys(ui, page);
     return page;

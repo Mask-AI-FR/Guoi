@@ -6,8 +6,11 @@
 #include "settings/shortcut_list.hpp"
 #include "support/stage.hpp"
 
+#include <bamboo/components/text/TextApi.hpp>
+
 #include <algorithm>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -21,12 +24,22 @@ bamboo::Element page(bamboo::Ui& ui) {
     return root.child(look::overlays(ui));
 }
 
-// The page with a part of somebody else at its end, and with the keyboard, as
-// after Ctrl+comma. In a small window: most of it has to be scrolled to.
+// The part of somebody else at the end of the page. It begins with words that
+// need two lines in the column, and would need one if the column were as wide as
+// a big window.
+bamboo::Element languages(bamboo::Ui& ui) {
+    constexpr const char* kLong = "It helps with what you write, and says what is wrong before you run it. Each language needs a small program for that, which comes when you press Install.";
+    bamboo::Element words = look::label(kLong, look::tokens().soft);
+    bamboo::Element out = bamboo::div().flex_col().h(bamboo::px(900)).shrink(0);
+    out.child(words.text_wrap(bamboo::TextWrap::Wrap).line_clamp(0).leading(1.4f).min_w(bamboo::px(0)));
+    out.child(look::button(ui, {.words = "Install", .click = [] {}})).child(bamboo::spacer());
+    return out.child(look::label("The last words", look::tokens().soft));
+}
+
+// The page as after Ctrl+comma: it has the keyboard. In a small window most of
+// it has to be scrolled to.
 bamboo::Element opened_page(bamboo::Ui& ui, bool& opened) {
-    const settings::Extra more{"Languages", [](bamboo::Ui& inside) {
-        return bamboo::div().flex_col().h(bamboo::px(900)).child(look::button(inside, {.words = "Install", .click = [] {}}));
-    }};
+    const settings::Extra more{"Languages", languages};
     if (!std::exchange(opened, true)) settings::focus_settings_page(ui);
     bamboo::Element root = bamboo::div().flex_col().size_full();
     root.child(settings::settings_page(ui, test::sample_commands(), {more}, [] {}));
@@ -35,6 +48,13 @@ bamboo::Element opened_page(bamboo::Ui& ui, bool& opened) {
 
 // Tall enough for the whole page: nothing has to be scrolled.
 constexpr int kTall = 1700;
+
+// From a heading down to what follows it. Counted from the letters: a heading
+// without enough room is less high than they are, and they stand on what follows.
+float room_below(const test::Stage& stage, std::string_view heading, std::string_view next) {
+    const float letters = bamboo::txt::api::measure(heading, 15).height;
+    return stage.place_of(next).y - stage.place_of(heading).y - letters;
+}
 
 } // namespace
 
@@ -55,6 +75,28 @@ TEST_CASE("a click on the settings page works at once") {
     CHECK(settings::current().close_brackets);
     CHECK(stage.click("Open settings.json"));
     CHECK(stage.shows("the file opens"));
+}
+
+TEST_CASE("every heading keeps its room, and so does the end of the page, whatever needs two lines") {
+    const test::OwnFolder folder;
+    look::close_overlays();
+    const std::vector<std::pair<std::string, std::string>> parts = {{"Look", "Colours"}, {"Writing", "Suggestions while typing"}, {"Shortcuts", "Find a command, or keys such as Ctrl K"}, {"Languages", "It helps with what you write"}};
+    for (const int width : {1280, 700}) {
+        CAPTURE(width);
+        bool opened = false;
+        test::Stage stage([&opened](bamboo::Ui& ui) { return opened_page(ui, opened); }, width, kTall + 1000);
+        if (!stage.works()) return;
+        REQUIRE(stage.place_of("It helps with what you write").h > 30); // two lines
+        for (const auto& [heading, next] : parts) {
+            CAPTURE(heading);
+            REQUIRE(stage.shows(next));
+            CHECK(room_below(stage, heading, next) >= doctest::Approx(8));
+        }
+        stage.resize(width, 600);
+        stage.press(keys::kEnd);
+        const bamboo::Rect last = stage.place_of("The last words");
+        CHECK(last.y + last.h == doctest::Approx(600 - 60));
+    }
 }
 
 TEST_CASE("the page does not work while nobody touches it") {
