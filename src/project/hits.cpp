@@ -1,4 +1,5 @@
 #include "project/hits.hpp"
+#include "text/columns.hpp"
 
 #include <algorithm>
 
@@ -28,10 +29,6 @@ void tidy(std::string& line) {
 }
 
 } // namespace
-
-std::size_t letters_in(std::string_view text) {
-    return static_cast<std::size_t>(std::ranges::count_if(text, starts_character));
-}
 
 HitMaker::HitMaker(std::string_view text, bool with_groups)
     : m_text(text), m_with_groups(with_groups), m_end(std::min(text.find('\n'), text.size())) {}
@@ -79,16 +76,36 @@ std::vector<Hit> hits_in(std::string_view text, const text::SearchFor& wanted, s
     return out;
 }
 
-Hit fitted(const Hit& hit, std::size_t letters, std::size_t behind) {
+float width_of(std::string_view words, LetterWidth letter) {
+    float out = 0;
+    for (std::size_t at = 0; at < words.size();) {
+        const auto next = static_cast<std::size_t>(text::next_character(words, static_cast<int>(at)));
+        out += letter(words.substr(at, next - at));
+        at = next;
+    }
+    return out;
+}
+
+Hit fitted(const Hit& hit, float room, LetterWidth letter, float behind) {
     const std::string_view line = hit.line;
-    const std::size_t before = letters_in(line.substr(0, hit.from));
-    const std::size_t match = letters_in(line.substr(hit.from, hit.to - hit.from)) + behind;
-    if (before + match <= letters) return hit;
-    const std::size_t room = letters - std::min(match, letters);
-    const std::size_t after = std::min(letters_in(line.substr(hit.to)), room);
-    std::size_t keep = std::min(before, std::max(room / 3, room - after));
+    const float before = width_of(line.substr(0, hit.from), letter);
+    const float match = width_of(line.substr(hit.from, hit.to - hit.from), letter) + behind;
+    const float after = width_of(line.substr(hit.to), letter);
+    const float dots = letter(kDots);
+    // What has no room behind the match is cut with dots too, and without a place
+    // of their own they would take the last letters of the match.
+    const float end = std::min(after, dots);
+    if (before + match + end <= room) return hit;
+    const float left = std::max(room - dots - match - end, 0.0f);
+    float keep = std::max(left / 3, left - (after - end));
     std::size_t from = hit.from;
-    for (; keep > 0; --keep) from = whole(line, from - 1);
+    while (from > 0) {
+        const auto one = static_cast<std::size_t>(text::previous_character(line, static_cast<int>(from)));
+        keep -= letter(line.substr(one, from - one));
+        if (keep < 0) break;
+        from = one;
+    }
+    if (from == 0) return hit; // nothing stands before the match that could be left out
     Hit out = hit;
     out.line = std::string(kDots) + hit.line.substr(from);
     out.from = kDots.size() + hit.from - from;

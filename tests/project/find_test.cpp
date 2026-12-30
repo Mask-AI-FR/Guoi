@@ -71,6 +71,8 @@ TEST_CASE("starts of words count more than letters in the middle") {
     const Finder find({"FooterBar.css", "football.css", "offbeat.css", "foo_bar.css"});
     CHECK(find("fb") == "foo_bar.css FooterBar.css offbeat.css football.css");
     CHECK(find.marked("fb") == "[f]oo_[b]ar.css");
+    const Finder servers({"httpstat.cpp", "HTTPServer.cpp"}); // the last big letter begins the next word
+    CHECK(servers("hs") == "HTTPServer.cpp httpstat.cpp");
 }
 
 TEST_CASE("folders help when they are typed too") {

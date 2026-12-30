@@ -6,8 +6,11 @@
 #include "project/search_state.hpp"
 #include "text/columns.hpp"
 
+#include <bamboo/components/text/TextApi.hpp>
+
 #include <algorithm>
 #include <string>
+#include <vector>
 
 namespace guoi::project {
 
@@ -17,16 +20,38 @@ using bamboo::px;
 
 namespace {
 
-constexpr float kChevron = 5; // the same places as in the tree of files
-constexpr float kFile = 23;
-constexpr float kLine = 15;     // the words of a match begin under the icon of their file
-constexpr float kLetter = 6.4f; // about the width of one
+constexpr float kLine = 15;   // the words of a match begin under the icon of their file
+constexpr float kButton = 37; // the one that replaces, and the gap before it
+constexpr float kSlack = 2;   // letters side by side can need a little more than one by one
 
-// A replacement can hold a line break, which has no room in a row.
-std::string in_one_line(std::string words) {
+// What a match becomes, as a row can show it: the start of it, in one line. All of
+// it may be a whole file that a pattern caught or somebody pasted, and to work out
+// where each of its letters goes would take seconds.
+std::string shown_start(std::string words) {
+    constexpr int kMostShown = 300; // bytes: more than the widest row has room for
+    if (words.size() > kMostShown) words.resize(static_cast<std::size_t>(text::previous_character(words, kMostShown)));
     for (std::size_t at; (at = words.find('\n')) != std::string::npos;) words.replace(at, 1, "\u21B5");
     std::ranges::replace(words, '\t', ' ');
     return words;
+}
+
+float measured(std::string_view words) {
+    return bamboo::txt::api::measure(text::all_seen(words), look::kTextSize, 0, look::kTextFont, bamboo::FontWeight::Regular, false).width;
+}
+
+// The usual letters are measured once: a list asks for thousands of them each
+// time it is drawn.
+float letter_width(std::string_view letter) {
+    constexpr char kFirst = ' ';
+    constexpr char kLast = '~';
+    static const std::vector<float> usual = [] {
+        std::vector<float> out;
+        for (char one = kFirst; one <= kLast; ++one) out.push_back(measured({&one, 1}));
+        return out;
+    }();
+    const char one = letter.front();
+    if (letter.size() > 1 || one < kFirst || one > kLast) return measured(letter);
+    return usual[static_cast<std::size_t>(one - kFirst)];
 }
 
 } // namespace
@@ -66,12 +91,10 @@ Element SearchView::State::file_row(const Results::Row& row) {
     look::Row out = row_for(row);
     out.words = slash == std::string::npos ? file.shown : file.shown.substr(slash + 1);
     out.file = out.words;
-    // Beside a long name only three dots would be left of the folder.
-    const bool has_room = static_cast<float>(letters_in(out.words) + 6) * kLetter < row_width();
-    if (slash != std::string::npos && has_room) out.place = file.shown.substr(0, slash);
+    if (slash != std::string::npos) out.place = file.shown.substr(0, slash);
     out.note = std::to_string(file.hits.size());
     out.strong = true;
-    out.indent = kFile;
+    out.indent = kBesideChevron;
     Element line = look::row(*ui, out);
     line.child(chevron(file.open, kChevron));
     look::tip(*ui, line, platform::shown(file.path));
@@ -84,19 +107,21 @@ Element SearchView::State::hit_row(const Results::Row& row) {
     look::Row out = row_for(row);
     out.indent = kLine;
     Element line = look::row(*ui, out);
-    line.child(line_of(hit, out.chosen, row_width()));
+    // The button for one row takes its room only while it is there, but the line
+    // must not begin somewhere else each time the pointer comes by.
+    line.child(line_of(hit, out.chosen, row_width() - (replaces ? kButton : 0)));
     look::tip(*ui, line, "Line " + std::to_string(hit.range.start.line + 1) + ": " + hit.line);
     return line;
 }
 
 // What a row has for words, between its icon and its end.
-float SearchView::State::row_width() const { return (list.box().w > 0 ? list.box().w : 230) - kFile - 9; }
+float SearchView::State::row_width() const { return (list.box().w > 0 ? list.box().w : 230) - kBesideChevron - look::kRowRoom; }
 
 // The line with its match, and with what the match becomes.
 Element SearchView::State::line_of(const Hit& whole, bool strong, float room) {
     const look::Tokens& t = look::tokens();
-    const std::string becomes = replaces ? in_one_line(replaced(whole, answer.question.wanted, replacement)) : std::string();
-    const Hit hit = fitted(whole, static_cast<std::size_t>(std::max(room / kLetter, 8.0f)), letters_in(becomes));
+    const std::string becomes = replaces ? shown_start(replaced(whole, answer.question.wanted, replacement)) : std::string();
+    const Hit hit = fitted(whole, room - kSlack, letter_width, width_of(becomes, letter_width));
     const bamboo::Color around = strong ? t.text : t.soft;
     std::vector<TextRun> runs;
     if (hit.from > 0) runs.push_back({.text = hit.line.substr(0, hit.from), .color = around});

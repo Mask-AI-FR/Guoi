@@ -28,6 +28,21 @@ TEST_CASE("every result shows what it will become, and one of them can be replac
     CHECK(desk.bakery.text("shop/orders.py") == "def total(basket):\n    cost = basket.cost\n    return price * 1.2\n");
 }
 
+TEST_CASE("a match that becomes a very long text shows only the start of it") {
+    Desk desk;
+    desk.bakery.write("web/all.js", "start" + std::string(20'000, 'x') + "\n");
+    desk.open();
+    if (!desk.stage->works()) return;
+    desk.look_for("start(.+)");
+    desk.stage->press('R', keys::kAlt);
+    desk.stage->wait(0.5f);
+    REQUIRE(desk.sees("1 match in 1 file"));
+    desk.stage->press('H', keys::kCtrl | keys::kShift);
+    desk.stage->type("new$1");
+    CHECK(desk.stage->shows("newxxx"));
+    CHECK(desk.stage->words().size() < 2'000); // to lay out all of it would hold the window up
+}
+
 TEST_CASE("the command to replace in all files asks for what is still missing") {
     Desk desk;
     desk.open();

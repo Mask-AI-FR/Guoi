@@ -52,9 +52,12 @@ struct Left {
     std::shared_ptr<const std::vector<Hit>> hits;
 };
 
-// A hit for a row with room for about `letters`: the line begins later when its
-// match, and `behind` letters that follow it, would be out of sight.
-[[nodiscard]] Hit fitted(const Hit& hit, std::size_t letters, std::size_t behind = 0);
-[[nodiscard]] std::size_t letters_in(std::string_view text);
+// How wide one letter is on the screen, together with its accents.
+using LetterWidth = float (*)(std::string_view letter);
+[[nodiscard]] float width_of(std::string_view words, LetterWidth letter);
+
+// A hit for a row with this much room: the line begins later when its match, and
+// something as wide as `behind` that follows it, would be out of sight.
+[[nodiscard]] Hit fitted(const Hit& hit, float room, LetterWidth letter, float behind = 0);
 
 } // namespace guoi::project

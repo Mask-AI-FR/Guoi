@@ -15,8 +15,10 @@ TEST_CASE("a file is moved by dragging it onto a folder, and there is a way back
     desk.open();
     if (!desk.stage->works()) return;
     REQUIRE(desk.sees("readme.md"));
+    const float before = desk.stage->place_of("shop").x;
     REQUIRE(desk.stage->pick_up("readme.md"));
     REQUIRE(desk.stage->carry_to("shop"));
+    CHECK(desk.stage->place_of("shop").x == before); // the mark around it does not push it aside
     desk.stage->let_go();
     REQUIRE(desk.sees("readme.md is in shop now"));
     CHECK(desk.bakery.text("shop/readme.md") == "all about bread\n");

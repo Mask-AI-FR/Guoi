@@ -15,10 +15,6 @@ using bamboo::Element;
 
 namespace {
 
-constexpr float kIcon = 9;     // where the icon of a file at the top starts
-constexpr float kChevron = 5;  // and the chevron of a folder,
-constexpr float kFolder = 23;  // and its icon
-
 std::string words_for(const FilesView::Badge& badge) {
     if (badge.is_new) return "new";
     std::string words;
@@ -59,10 +55,10 @@ Element FilesView::State::entry_row(const Tree::Row& row) {
     if (entry.folder) {
         out.icon = row.open ? "FolderOpen" : "Folder";
         out.strong = true;
-        out.indent = kFolder + step_in(row.depth);
+        out.indent = kBesideChevron + step_in(row.depth);
     } else {
         out.file = entry.name;
-        out.indent = kIcon + step_in(row.depth);
+        out.indent = look::kRowRoom + step_in(row.depth);
         const auto badge = hooks.badge ? hooks.badge(entry.path) : std::nullopt;
         if (badge) out.note = words_for(*badge);
     }
@@ -95,7 +91,7 @@ Element FilesView::State::entry_row(const Tree::Row& row) {
 Element FilesView::State::note_row(const Tree::Row& row) {
     const bool trouble = row.note == Tree::Row::Note::trouble;
     look::Row out;
-    out.indent = kIcon + step_in(row.depth);
+    out.indent = look::kRowRoom + step_in(row.depth);
     out.icon = trouble ? "AlertTriangle" : "FileAdd";
     out.words = trouble ? index.trouble(row.folder) : "New file";
     if (!trouble) {

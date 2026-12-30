@@ -64,6 +64,7 @@ TEST_CASE("whoever writes in a text again keeps the keyboard when the trash is d
     Desk desk;
     desk.with_text = true;
     desk.bakery.write("orders.py");
+    desk.bakery.write("prices.py"); // without a file left there is no list that could take the keyboard
     desk.open();
     if (!desk.stage->works()) return;
     REQUIRE(desk.sees("orders.py"));
@@ -118,6 +119,21 @@ TEST_CASE("arrows walk through the tree, and letters jump to a name") {
     desk.stage->press(keys::kDown);
     desk.stage->press(keys::kEnter);
     CHECK(desk.sees("cart.js"));
+}
+
+TEST_CASE("the same letter again goes to the next name with it, and from the last one to the first") {
+    Desk desk;
+    for (const char* name : {"bagel.txt", "bread.txt", "rye.txt"}) desk.bakery.write(name);
+    desk.open();
+    if (!desk.stage->works()) return;
+    REQUIRE(desk.sees("rye.txt"));
+    desk.stage->click("rye.txt");
+    for (const char* opened : {"open bagel.txt", "open bread.txt", "open bagel.txt"}) {
+        desk.notes.clear();
+        desk.stage->type("b");
+        desk.stage->press(keys::kEnter);
+        CHECK(desk.noted(opened));
+    }
 }
 
 TEST_CASE("the right arrow goes into a folder, but never past an empty one") {

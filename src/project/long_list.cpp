@@ -31,9 +31,9 @@ Element LongList::build(Ui& ui, std::size_t count, const MakeRow& make_row) {
     Element out = look::scroll_area(m_key);
     out.virtualized().virtual_row_height(m_row).virtual_overscan_rows(kAround - 2);
     out.on_layout([box = m_box](bamboo::Rect now) {
-        const bool other = now.h != box->h;
+        const bool other = now.w != box->w || now.h != box->h;
         *box = now;
-        if (other) platform::repaint(); // more rows may fit now
+        if (other) platform::repaint(); // more rows may fit now, or more words in a row
     });
     if (first > 0) out.child(space(static_cast<float>(first) * m_row));
     for (std::size_t i = first; i < end; ++i) out.child(make_row(i));

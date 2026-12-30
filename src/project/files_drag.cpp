@@ -44,6 +44,11 @@ std::string folder_of(const Tree::Row& row) {
     return row.entry->folder ? row.entry->path : parent_of(row.entry->path);
 }
 
+// Lies over a row: as a border of the row itself it would push the name aside.
+Element ring(look::Color colour) {
+    return bamboo::div().absolute().left(0).top(0).right(0).bottom(0).rounded(7).border(1, colour).ignore_pointer();
+}
+
 } // namespace
 
 // The row itself stays where it is. What bamboui moves with the pointer is the
@@ -80,7 +85,7 @@ void FilesView::State::mark_target(Element& out, const std::string& path) {
     const look::Color colour = look::tokens().here;
     // The project folder itself has no row, so the whole list is marked.
     if (path == index.root() && path == drop_to) out.bg(bamboo::with_alpha(colour, 0.08f)).rounded(7);
-    else if (path == drop_to) out.bg(bamboo::with_alpha(colour, 0.16f)).border(1, colour).hover_style(out.style());
+    else if (path == drop_to) out.bg(bamboo::with_alpha(colour, 0.16f)).hover_style(out.style()).child(ring(colour));
     else if (drop_to != index.root() && is_inside(path, drop_to)) out.bg(bamboo::with_alpha(colour, 0.08f)).hover_style(out.style());
 }
 

@@ -7,7 +7,9 @@
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <string>
+#include <string_view>
 #include <vector>
 
 using namespace guoi;
@@ -222,15 +224,33 @@ TEST_CASE("files that were closed stay closed after the same search again") {
 }
 
 TEST_CASE("in a narrow row the line begins later, so that the match can be seen") {
+    const LetterWidth all_alike = [](std::string_view) { return 1.0f; };
     const auto hits = hits_of("prix", "def total(panier): return somme(ligne.prix for ligne in panier)");
     REQUIRE(hits.size() == 1);
-    CHECK(marked(fitted(hits[0], 70)) == marked(hits[0]));
-    const Hit narrow = fitted(hits[0], 24);
+    CHECK(marked(fitted(hits[0], 70, all_alike)) == marked(hits[0]));
+    const Hit narrow = fitted(hits[0], 24, all_alike);
     CHECK(marked(narrow) == "\u2026ligne.[prix] for ligne in panier)");
     // Nothing comes after it: what stands before gets the room.
     const auto last = hits_of("fin", "Le début, le milieu et la fin");
-    CHECK(marked(fitted(last[0], 16)) == "\u2026milieu et la [fin]");
+    CHECK(marked(fitted(last[0], 17, all_alike)) == "\u2026milieu et la [fin]");
     // A match longer than the row still starts in it.
     const auto wide = hits_of("milieu et la fin", "Le début, le milieu et la fin");
-    CHECK(marked(fitted(wide[0], 10)) == "\u2026[milieu et la fin]");
+    CHECK(marked(fitted(wide[0], 10, all_alike)) == "\u2026[milieu et la fin]");
+    // Nothing is left out before this one, so there are no dots that say so.
+    const auto first = hits_of("Le début", "Le début, le milieu et la fin");
+    CHECK(marked(fitted(first[0], 5, all_alike)) == "[Le début], le milieu et la fin");
+}
+
+TEST_CASE("wide letters and the dots at the end never push the match out of a narrow row") {
+    const LetterWidth letter = [](std::string_view one) { return one >= "A" && one <= "Z" ? 2.0f : 1.0f; };
+    for (const std::string line : {"SELECT name, SUM(PRICE) AS total", "SELECT total FROM ORDERS WHERE x > 0", "(i, l, t, j) in total, i"}) {
+        const auto hits = hits_of("total", line);
+        REQUIRE(hits.size() == 1);
+        for (float room = 8; room < 60; ++room) {
+            const Hit narrow = fitted(hits[0], room, letter);
+            const float until = width_of(narrow.line.substr(0, narrow.to), letter);
+            const float rest = std::min(width_of(narrow.line.substr(narrow.to), letter), 1.0f); // all of it, or dots
+            CHECK_MESSAGE(until + rest <= room, room, ": ", marked(narrow));
+        }
+    }
 }

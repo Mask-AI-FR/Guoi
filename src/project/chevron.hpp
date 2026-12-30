@@ -9,6 +9,10 @@
 
 namespace guoi::project {
 
+// From the edge of a row to its arrow, and to the icon beside that.
+inline constexpr float kChevron = 5;
+inline constexpr float kBesideChevron = 23;
+
 // `left` counts from the edge of the row, which has to be its parent.
 [[nodiscard]] inline bamboo::Element chevron(bool open, float left) {
     bamboo::Element out = bamboo::div().absolute().left(left).top(0).h(bamboo::px(look::kRow)).flex_row().items_center().ignore_pointer();

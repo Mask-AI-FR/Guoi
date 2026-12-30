@@ -2,15 +2,49 @@
 #include "keys/keys.hpp"
 #include "project/search_desk.hpp"
 
+#include <bamboo/components/text/TextApi.hpp>
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <chrono>
 #include <filesystem>
+#include <sstream>
 #include <string>
+#include <string_view>
 #include <thread>
 
 using namespace guoi;
 using Desk = test::SearchDesk;
+
+namespace {
+
+float width_of(std::string_view words) {
+    return bamboo::txt::api::measure(words, look::kTextSize, 0, look::kTextFont, bamboo::FontWeight::Regular, false).width;
+}
+
+// The rows on the screen that hold these words, and how many of them end too
+// early to read them. A row that goes on after them ends in dots.
+struct Rows {
+    int all = 0;
+    int cut = 0;
+};
+Rows rows_with(const Desk& desk, const std::string& words) {
+    Rows out;
+    std::istringstream screen(desk.stage->words());
+    for (std::string row; std::getline(screen, row);) {
+        const std::size_t at = row.find(words);
+        if (at == std::string::npos) continue;
+        const std::size_t end = at + words.size();
+        const float needed = width_of(row.substr(0, end)) + std::min(width_of(row.substr(end)), width_of("\u2026"));
+        const bool readable = needed <= desk.stage->place_of(row).w + 0.1f;
+        if (!readable) MESSAGE("cut: ", row);
+        out.all += 1;
+        out.cut += readable ? 0 : 1;
+    }
+    return out;
+}
+
+} // namespace
 
 TEST_CASE("typing finds the words in all files, each match under its file") {
     Desk desk;
@@ -31,6 +65,34 @@ TEST_CASE("typing finds the words in all files, each match under its file") {
     CHECK(desk.sees("Nothing found"));
     CHECK_FALSE(desk.stage->shows("Not searched")); // nothing is left out here
     CHECK_FALSE(desk.stage->shows("orders.py"));
+}
+
+TEST_CASE("the words can be read in every row, however wide the letters before them are") {
+    Desk desk;
+    desk.bakery.write("mill.sql", "SELECT name, SUM(PRICE * QUANTITY) AS total\n"
+                                  "WHERE MILL = 'WWWWWWWW' AND WEEK = 'MMXXVI' AND total > MINIMUM\n"
+                                  "illi, lilt, jilt, fill, till, (i, l, t, j), [i, l], total = lilt(i, l)\n"
+                                  "été, été, été, été, été, été, été, été, été, total, été, été, été\n");
+    desk.open();
+    if (!desk.stage->works()) return;
+    desk.look_for("total");
+    REQUIRE(desk.sees("5 matches in 2 files"));
+    for (const float width : {300.0f, 240.0f, 200.0f}) {
+        desk.width = width;
+        desk.stage->draw();
+        const Rows rows = rows_with(desk, "total");
+        CHECK(rows.all >= 5);
+        CHECK(rows.cut == 0);
+    }
+    // What the match becomes stands behind it, and the row that is chosen has a button.
+    desk.stage->press('H', keys::kCtrl | keys::kShift);
+    desk.stage->type("amount");
+    for (int row = 1; row <= 6; ++row) {
+        desk.stage->press(keys::kDown);
+        const Rows rows = rows_with(desk, "totalamount");
+        CHECK(rows.all == 5);
+        CHECK(rows.cut == 0);
+    }
 }
 
 TEST_CASE("one click opens the place, a click on the file closes its matches") {

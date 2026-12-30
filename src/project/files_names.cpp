@@ -2,6 +2,7 @@
 // something that is there.
 #include "look/widgets.hpp"
 #include "platform/tasks.hpp"
+#include "project/chevron.hpp"
 #include "project/file_work.hpp"
 #include "project/files_state.hpp"
 #include "project/listing.hpp"
@@ -128,6 +129,8 @@ Element FilesView::State::field_row() {
     const auto above = tree.place_of(naming->folder);
     const int depth = above ? tree.rows()[*above].depth + 1 : 0;
     const bool folder = names_a_folder();
+    // One that is there already keeps its arrow, and stays open when it is.
+    const Tree::Row* const old = folder && field_at && field_at->instead ? &tree.rows()[field_at->row] : nullptr;
     look::Field field;
     field.key = field_key();
     field.value = naming->typed;
@@ -148,8 +151,10 @@ Element FilesView::State::field_row() {
         state->take_keyboard(); // Escape took it from the field already
     };
     Element out = div().flex_row().items_center().h(px(look::kRow)).gap(6).shrink(0);
-    out.pl((folder ? 23.0f : 9.0f) + step_in(depth));
-    out.child(folder || makes_folder(*naming, naming->typed) ? look::icon("Folder", 16, tokens().soft) : look::file_icon(naming->typed));
+    out.pl((folder ? kBesideChevron : look::kRowRoom) + step_in(depth));
+    if (old) out.child(chevron(old->open, kChevron + step_in(depth)));
+    const bool looks_like_one = folder || makes_folder(*naming, naming->typed);
+    out.child(looks_like_one ? look::icon(old && old->open ? "FolderOpen" : "Folder", 15, tokens().soft) : look::file_icon(naming->typed));
     Element box = div().flex_col().grow().min_w(px(0)).child(look::field(*ui, field));
     if (!naming->trouble.empty()) {
         Element trouble = div().absolute().left(0).top(26).right(0).index(20).px(9).py(6).rounded(7).bg(tokens().lift);
