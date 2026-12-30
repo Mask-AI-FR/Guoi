@@ -158,6 +158,31 @@ TEST_CASE("a file on another disk goes to the trash of that disk") {
     CHECK(fs::is_empty(folder.path / "data/Trash/info")); // nothing is left behind at home
 }
 
+TEST_CASE("a file with the longest name there is can be saved, and goes to the trash") {
+    const Folder folder;
+    ::setenv("XDG_DATA_HOME", (folder.path / "data").c_str(), 1);
+    std::string name = "x";
+    while (name.size() < 251) name += "\u00E9";
+    name += ".txt";
+    REQUIRE(name.size() == 255);
+    const fs::path file = folder.path / name;
+    for (const std::string words : {"first", "second"}) {
+        std::ofstream(file) << "before";
+        const auto saved = write_file(file, words);
+        CHECK_MESSAGE(saved, saved.reason());
+        const auto moved = move_to_trash(file);
+        CHECK_MESSAGE(moved, moved.reason());
+        CHECK_FALSE(fs::exists(file));
+    }
+    std::set<std::string> kept;
+    for (const auto& entry : fs::directory_iterator(folder.path / "data/Trash/files")) {
+        kept.insert(*read_file(entry.path()));
+        CHECK(entry.path().stem().string().ends_with("\u00E9")); // cut between two letters
+    }
+    CHECK(kept == std::set<std::string>{"first", "second"});
+    ::unsetenv("XDG_DATA_HOME");
+}
+
 TEST_CASE("a copy in the trash leaves the file where it is") {
     const Folder folder;
     ::setenv("XDG_DATA_HOME", (folder.path / "data").c_str(), 1);

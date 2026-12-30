@@ -20,22 +20,30 @@ namespace {
 constexpr float kPlaceLine = 18;
 constexpr float kShortestPlace = 24;
 
+// A row is one line, but the name of a file may hold a line break. The words
+// keep their length, because the marks count bytes.
+std::string in_one_line(std::string words) {
+    std::ranges::replace(words, '\n', ' ');
+    return words;
+}
+
 // The words with what was typed in the accent colour.
 Element marked_words(const Row& row, Color colour) {
-    Element out = label(row.words, colour);
+    const std::string words = in_one_line(row.words);
+    Element out = label(words, colour);
     std::vector<bamboo::TextRun> runs;
     std::size_t done = 0;
     const auto add = [&](std::size_t end, Color paint) {
-        if (end > done) runs.push_back({.text = row.words.substr(done, end - done), .color = paint});
+        if (end > done) runs.push_back({.text = words.substr(done, end - done), .color = paint});
         done = std::max(done, end);
     };
     for (const auto& [from, to] : row.marks) {
-        if (from < done || to > row.words.size()) continue;
+        if (from < done || to > words.size()) continue;
         add(from, colour);
         add(to, tokens().mark);
     }
     if (runs.empty()) return out;
-    add(row.words.size(), colour);
+    add(words.size(), colour);
     return out.text_runs(std::move(runs));
 }
 
@@ -47,8 +55,9 @@ Element words_of_place(const Row& row, Color colour) {
     Element out = div().flex_row().wrap().items_center().h(px(kPlaceLine)).clip().min_w(px(0)).shrink(1e6f);
     out.child(div().w(px(0)).h(px(kPlaceLine)).shrink(0));
     // "src" and "api" are shorter than that as a whole, and have to be seen too.
-    const float whole = std::floor(bamboo::txt::api::measure(row.place, kSmallText).width);
-    return out.child(label(row.place, colour, kSmallText).min_w(px(std::min(whole, kShortestPlace))));
+    const std::string place = in_one_line(row.place);
+    const float whole = std::floor(bamboo::txt::api::measure(place, kSmallText).width);
+    return out.child(label(place, colour, kSmallText).min_w(px(std::min(whole, kShortestPlace))));
 }
 
 } // namespace

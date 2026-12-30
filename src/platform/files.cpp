@@ -89,6 +89,15 @@ std::string percent(const std::string& path) {
     return out;
 }
 
+// A name has room for 255 bytes, and what is put behind it needs some of them.
+// It is cut in front of a letter: some disks take only whole ones.
+std::string with_room(const std::string& name) {
+    std::size_t end = 200;
+    if (name.size() <= end) return name;
+    while (end > 0 && (static_cast<unsigned char>(name[end]) & 0xC0) == 0x80) --end;
+    return name.substr(0, end);
+}
+
 constexpr const char* kNoTrashHere = "This disk has no trash, so nothing was deleted";
 
 struct Trash {
@@ -147,10 +156,11 @@ Result<TrashPlace> place_in_trash(const fs::path& path, const Trash& trash) {
     if (!make_trash(trash)) return Out::failed(trash.top.empty() ? "The trash folder cannot be used: " + reason_of(errno) : kNoTrashHere);
     const fs::path from_top = trash.top.empty() ? source : (fs::canonical(source.parent_path(), error) / source.filename()).lexically_relative(trash.top);
 
-    std::string name = source.filename().string();
+    const fs::path called = with_room(source.filename().string());
+    std::string name = called.string();
     for (int number = 2;; ++number) {
         const TrashPlace place{source, trash.folder / "files" / name, trash.folder / "info" / (name + ".trashinfo")};
-        name = source.stem().string() + "." + std::to_string(number) + source.extension().string();
+        name = called.stem().string() + "." + std::to_string(number) + called.extension().string();
         if (fs::exists(fs::symlink_status(place.file, error))) continue;
         // Making the note takes the name: two threads can not both get it.
         const FileHandle note(::open(place.note.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600));
@@ -218,7 +228,8 @@ Result<Done> write_file(const fs::path& path, std::string_view bytes) {
     if (exists && (before.st_uid != ::geteuid() || before.st_nlink > 1)) return write_over(target, bytes);
 
     static std::atomic<unsigned> counter = 0;
-    const std::string name = target.string() + ".guoi-" + std::to_string(::getpid()) + "-" + std::to_string(++counter);
+    const std::string ending = ".guoi-" + std::to_string(::getpid()) + "-" + std::to_string(++counter);
+    const std::string name = (target.parent_path() / (with_room(target.filename().string()) + ending)).string();
     const FileHandle file(::open(name.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, exists ? 0600 : 0666));
     if (file.get() < 0) return exists && errno == EACCES ? write_over(target, bytes) : Out::failed(reason_of(errno, kMayNotAdd));
     const auto give_up = [&name](int code) {

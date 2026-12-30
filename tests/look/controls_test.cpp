@@ -215,6 +215,20 @@ TEST_CASE("a folder with a short name is shown") {
     }
 }
 
+TEST_CASE("a name with a line break in it stays in its row") {
+    std::string words = "two lines.py";
+    test::Stage stage(test::with_overlays([&words](bamboo::Ui& ui) {
+        bamboo::Element out = bamboo::div().flex_col().w(bamboo::px(300));
+        return out.child(look::row(ui, {.words = words, .place = "in " + words, .marks = {{4, 9}}}));
+    }));
+    if (!stage.works()) return;
+    const float name = stage.place_of("two lines.py").h, place = stage.place_of("in two lines.py").h;
+    words = "two\nlines.py";
+    stage.draw();
+    CHECK(stage.place_of("two lines.py").h == name);
+    CHECK(stage.place_of("in two lines.py").h == place);
+}
+
 TEST_CASE("an empty page keeps the room for its words when its box is low") {
     float height = 400;
     test::Stage stage([&](bamboo::Ui& ui) {
