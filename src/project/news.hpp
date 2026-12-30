@@ -30,7 +30,7 @@ struct Update {
 
 void add_news(Watcher::News& all, Watcher::News more);
 
-// For one round of news. Runs on a helper thread.
+// For one round of news, or one folder of the scan. Runs on a helper thread.
 struct Reader {
     const std::string& root;
     Catalog& catalog;
@@ -41,6 +41,8 @@ struct Reader {
     std::function<void()> tell_again = {}; // once new folders were read
 
     [[nodiscard]] Update take_in(const Watcher::News& news);
+    // What the scan does with each folder.
+    [[nodiscard]] Listing read_for_scan(const std::string& folder);
 
 private:
     void look_into(const std::string& folder, const std::vector<std::string>& moved, Update& update);

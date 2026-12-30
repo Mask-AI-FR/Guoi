@@ -94,6 +94,14 @@ TEST_CASE("a wrong pattern says what is wrong") {
     CHECK(Matcher(pattern("((a{1,999}){1,999}){1,999}")).trouble() != ""); // would need gigabytes
 }
 
+TEST_CASE("a whole page of text is too long to search for, and that is what it says") {
+    const std::string page(5000, 'x');
+    CHECK(Matcher({page}).trouble() == "This is too long to search for");
+    CHECK(Matcher({.words = page, .whole_word = true}).trouble() == "This is too long to search for");
+    CHECK(Matcher(pattern(page)).trouble() == "This is too long to search for");
+    CHECK(Matcher({std::string(3000, 'x')}).trouble().empty());
+}
+
 TEST_CASE("a pattern that would never end is stopped") {
     const std::string text = "start\n" + std::string(200, 'x') + "zy\nend";
     const auto start = std::chrono::steady_clock::now();

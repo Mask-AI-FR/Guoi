@@ -51,6 +51,11 @@ bool show_outside(const std::string& path, bool folder) {
 } // namespace
 
 void FilesView::State::open_menu(const std::string& path, float x, float y) {
+    // A name that is being typed is taken now, as by a click. And a right click on
+    // the free space ends the typing in any field: nobody would have the keyboard
+    // when the menu closes.
+    const bool nobody = ui->focused_edit_key().empty() && ui->focused_surface_key().empty();
+    if (nobody || at_the_field()) take_keyboard();
     const bool top = path == index.root();
     const auto place = tree.place_of(path);
     const bool folder = top || (place && tree.rows()[*place].entry->folder);

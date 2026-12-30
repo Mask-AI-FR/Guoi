@@ -139,6 +139,10 @@ Code Matcher::Tools::compile(const std::string& pattern, std::uint32_t options) 
     std::size_t place = 0;
     Code made(pcre2_compile(bytes_of(pattern), pattern.size(), options, &error, &place, limits.get()));
     if (made) return made;
+    if (error == PCRE2_ERROR_PATTERN_STRING_TOO_LONG) {
+        trouble = "This is too long to search for"; // also when it is no pattern
+        return nullptr;
+    }
     std::array<PCRE2_UCHAR, 256> words{};
     pcre2_get_error_message(error, words.data(), words.size());
     trouble = std::string("This pattern does not work: ") + reinterpret_cast<const char*>(words.data());

@@ -119,6 +119,63 @@ TEST_CASE("clicking another file takes the name that was typed, and shows the fi
     CHECK(desk.notes == Notes{"open orders.py"});
 }
 
+TEST_CASE("a right click on a file takes the name that is typed, and the keyboard is in the tree when the menu closes") {
+    Desk desk;
+    desk.bakery.write("orders.py");
+    desk.bakery.write("prices.txt");
+    desk.open();
+    if (!desk.stage->works()) return;
+    REQUIRE(desk.sees("orders.py"));
+    begin_file(desk, "notes.txt");
+    REQUIRE(desk.stage->right_click("orders.py"));
+    desk.finish();
+    CHECK(test::fs::exists(desk.bakery.path / "notes.txt"));
+    REQUIRE(desk.stage->shows("Copy path"));
+    desk.stage->press(keys::kEscape);
+    REQUIRE_FALSE(desk.stage->shows("Copy path"));
+    desk.stage->press(keys::kDown);
+    desk.stage->press(keys::kEnter);
+    CHECK(desk.notes == Notes{"open prices.txt"});
+}
+
+TEST_CASE("a right click below the last file takes the name that is typed too") {
+    Desk desk;
+    desk.bakery.write("orders.py");
+    desk.open();
+    if (!desk.stage->works()) return;
+    REQUIRE(desk.sees("orders.py"));
+    begin_file(desk, "notes.txt");
+    desk.stage->right_click(100, 400);
+    desk.finish();
+    CHECK(desk.notes == Notes{"open notes.txt"});
+    desk.stage->press(keys::kEscape);
+    desk.stage->press(keys::kDown);
+    desk.stage->press(keys::kEnter);
+    CHECK(desk.notes == Notes{"open notes.txt", "open orders.py"});
+}
+
+TEST_CASE("a click on the edge of the name that is typed does not end it, and the right button opens no menu there") {
+    Desk desk;
+    desk.bakery.write("orders.py");
+    desk.open();
+    if (!desk.stage->works()) return;
+    REQUIRE(desk.sees("orders.py"));
+    begin_file(desk, "notes");
+    const bamboo::Rect name = desk.stage->place_of("notes");
+    const float middle = name.y + name.h / 2;
+    desk.stage->click(name.x - 4, middle);
+    for (const float x : {name.x + 4, name.x - 4}) {
+        desk.stage->right_click(x, middle);
+        CHECK_FALSE(desk.stage->shows("Copy path"));
+    }
+    desk.finish();
+    desk.stage->type(".txt");
+    desk.stage->press(keys::kEnter);
+    desk.finish();
+    CHECK(desk.notes == Notes{"open notes.txt"});
+    CHECK_FALSE(test::fs::exists(desk.bakery.path / "notes"));
+}
+
 TEST_CASE("a folder that is closed with a click while a name is typed in it stays closed") {
     Desk desk;
     desk.bakery.write("shop/orders.py");

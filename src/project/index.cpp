@@ -253,12 +253,9 @@ Index::Index(std::string root, std::function<void(const Paths&)> changed) : m_st
     m_state->scan = std::make_shared<Scan>(m_state->root, [weak](const std::string& path, const RulesPtr& above) {
         const auto state = weak.lock();
         if (!state) return Listing{};
-        Fresh fresh = state->read(path, Watcher::Need::nice, above);
-        for (const std::string& gone : state->catalog.put(path, fresh.listing, fresh.ticket)) {
-            state->catalog.drop(gone);
-            state->watcher->forget(gone);
-        }
-        return std::move(fresh.listing);
+        Reader reader{state->root, state->catalog, *state->scan, *state->watcher};
+        reader.read = [&state, &above](const std::string& folder) { return state->read(folder, Watcher::Need::nice, above); };
+        return reader.read_for_scan(path);
     });
     // The top of the tree first: that is what the person waits for.
     static_cast<void>(listing(m_state->root));

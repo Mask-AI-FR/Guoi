@@ -151,6 +151,9 @@ Element FilesView::State::field_row() {
         state->take_keyboard(); // Escape took it from the field already
     };
     Element out = div().flex_row().items_center().h(px(look::kRow)).gap(6).shrink(0);
+    // All of the row belongs to the field: a press beside the words does not end the
+    // typing, and the right button does not mean the project folder here.
+    out.press_keeps_focus().on_right_click([](float, float) {});
     out.pl((folder ? kBesideChevron : look::kRowRoom) + step_in(depth));
     if (old) out.child(chevron(old->open, kChevron + step_in(depth)));
     const bool looks_like_one = folder || makes_folder(*naming, naming->typed);

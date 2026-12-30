@@ -1,4 +1,7 @@
+#include "project/catalog.hpp"
 #include "project/index.hpp"
+#include "project/news.hpp"
+#include "project/rules.hpp"
 #include "support.hpp"
 
 #include <sys/resource.h>
@@ -152,10 +155,32 @@ TEST_CASE("files that come, change, move and go are noticed") {
         fs::remove_all(project.path / "src");
         project.write("src/other.py");
         CHECK(soon([&] { return opened.list(project.full("src")) == "other.py"; }));
-        CHECK(opened.find("py") == "src/other.py");
+        CHECK(soon([&] { return opened.find("py") == "src/other.py"; })); // not from the same reading as the list
         project.write("src/more.py");
         CHECK(soon([&] { return opened.list(project.full("src")) == "more.py other.py"; }));
     }
+}
+
+TEST_CASE("news of a folder that is still read for the first time is not lost") {
+    const Project project;
+    project.write("src/one.py");
+    const std::string root = project.path.string();
+    const RulesPtr rules = Rules::above(root, {});
+    Catalog catalog(root);
+    catalog.put(root, read_folder(root, rules), 1);
+    const auto scan = std::make_shared<Scan>(root, [](const std::string&, const RulesPtr&) { return Listing{}; });
+    Watcher watcher([](const Watcher::News&) {});
+    Reader slow{root, catalog, *scan, watcher}, quick{root, catalog, *scan, watcher};
+    quick.read = [&rules](const std::string& folder) { return Fresh{folder, read_folder(folder, rules), 3}; };
+    // One helper reads the new folder. Before it is done a file comes, and another
+    // helper hears of it.
+    slow.read = [&](const std::string& folder) {
+        Fresh old{folder, read_folder(folder, rules), 2};
+        static_cast<void>(quick.take_in({.moved = {project.write("src/two.py")}}));
+        return old;
+    };
+    static_cast<void>(slow.read_for_scan(project.full("src")));
+    CHECK(all_files(*catalog.now(), root) == std::vector<std::string>{project.full("src/one.py"), project.full("src/two.py")});
 }
 
 TEST_CASE("a changed .gitignore counts at once") {

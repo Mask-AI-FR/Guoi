@@ -65,6 +65,16 @@ Update Reader::take_in(const Watcher::News& news) {
     return update;
 }
 
+// The folder is known from the beginning, not only when it was read. News that
+// comes meanwhile counts for known folders only: it would be lost, and this older
+// reading would be the last one.
+Listing Reader::read_for_scan(const std::string& folder) {
+    catalog.put(folder, {}, 0);
+    Fresh fresh = read(folder);
+    for (const std::string& gone : catalog.put(folder, fresh.listing, fresh.ticket)) forget(gone);
+    return std::move(fresh.listing);
+}
+
 void Reader::forget(const std::string& folder) {
     catalog.drop(folder);
     watcher.forget(folder);

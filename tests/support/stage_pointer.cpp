@@ -55,7 +55,13 @@ void Stage::click(float x, float y) {
 void Stage::right_click(float x, float y) {
     m_state->move_to(x, y);
     bamboo::count_pointer_press();
-    if (const Node* target = upwards(element_at(frame(), x, y), [](const Node& node) { return bool(node.on_right_click); })) {
+    // As in a real window: outside of a field it ends the typing there, and
+    // gives the keyboard to nobody.
+    const NodeId hit = element_at(frame(), x, y);
+    const Node* field = upwards(hit, [](const Node& node) { return node.editable; });
+    const Node* stop = upwards(hit, [](const Node& node) { return node.press_keeps_focus || node.focusable; });
+    if (!field && !(stop && stop->press_keeps_focus)) m_state->ui.field.clear();
+    if (const Node* target = upwards(hit, [](const Node& node) { return bool(node.on_right_click); })) {
         const auto open = target->on_right_click;
         open(x - target->rect.x, y - target->rect.y);
     }
