@@ -1,0 +1,107 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Guoi builder <builder@guoi.invalid>
+Date: Wed, 30 Dec 2026 22:27:29 +0100
+Subject: [PATCH] Moving a window by its title bar: no second request while the
+ desktop
+
+Moving a window by its title bar: no second request while the desktop already moves it (niri tells X11 programs no place, so the window seemed to stand still, and after the second request it jumped away from the pointer)
+
+diff --git a/src/core/app.cpp b/src/core/app.cpp
+index 81b4e9c..d7b789b 100644
+--- a/src/core/app.cpp
++++ b/src/core/app.cpp
+@@ -803,6 +803,8 @@ struct AppState final : Ui {
+         m_drag_last_screen_y = root_y;
+         m_drag_start_root_x = root_x;
+         m_drag_start_root_y = root_y;
++        m_drag_judged_x = root_x;
++        m_drag_judged_y = root_y;
+         m_drag_start_time = glfwGetTime();
+         m_drag_wm_active = false;
+         m_drag_unmax_restored = false;
+@@ -948,6 +950,10 @@ struct AppState final : Ui {
+     bool m_drag_unmax_restored = false; // manual fallback already restored once
+     int m_drag_wm_retries = 0; // WM sometimes needs a resend before it takes the drag
+     double m_drag_start_time = 0.0;
++    // Where the pointer was when the WM had had its moment to take the drag, of
++    // the window or of one of its edges.
++    double m_drag_judged_x = 0.0;
++    double m_drag_judged_y = 0.0;
+     // Live resize updates existing node sizes, then re-runs layout/draw only.
+     // Rebuilding components on every pointer sample is what makes drags stutter.
+     bool m_reflow = false;
+@@ -4851,6 +4857,8 @@ int App::run(const WindowOptions& options, const Theme& theme,
+ #endif
+                 st->m_window_resize_start_cursor_x = root_x;
+                 st->m_window_resize_start_cursor_y = root_y;
++                st->m_drag_judged_x = root_x;
++                st->m_drag_judged_y = root_y;
+                 st->m_window_resize_start_time = glfwGetTime();
+                 st->m_window_resize_wm_active = false;
+ #if defined(__linux__)
+@@ -5930,13 +5938,23 @@ int App::run(const WindowOptions& options, const Theme& theme,
+                 const double wanted_dy = root_y - state.m_drag_start_root_y;
+                 bool wm_handling = false;
+                 if (state.m_drag_wm_active) {
+-                    const double wanted = std::abs(wanted_dx) + std::abs(wanted_dy);
++                    // Only what the pointer does after the WM had its moment
++                    // counts. Some never tell where the window is (niri, by
++                    // xwayland-satellite: always 0,0), so it seems to stand
++                    // still; but there the pointer stands still as well as soon
++                    // as the WM has it. Judged by the first quick pull, a second
++                    // request went out and the window jumped away from the pointer.
++                    const bool had_its_moment = glfwGetTime() - state.m_drag_start_time > 0.08;
++                    if (!had_its_moment) {
++                        state.m_drag_judged_x = root_x;
++                        state.m_drag_judged_y = root_y;
++                    }
++                    const double wanted = std::abs(root_x - state.m_drag_judged_x) +
++                                          std::abs(root_y - state.m_drag_judged_y);
+                     const double moved =
+                         std::abs((double)wx_now - state.m_drag_origin_x) +
+                         std::abs((double)wy_now - state.m_drag_origin_y);
+-                    const bool wm_ignored =
+-                        glfwGetTime() - state.m_drag_start_time > 0.08 &&
+-                        wanted > 24.0 && moved < 2.0;
++                    const bool wm_ignored = had_its_moment && wanted > 24.0 && moved < 2.0;
+                     wm_handling = !wm_ignored;
+                     if (wm_ignored) {
+                         state.m_drag_wm_active = false;
+@@ -5958,6 +5976,8 @@ int App::run(const WindowOptions& options, const Theme& theme,
+                             state.m_drag_origin_y = wy_now;
+                             state.m_drag_start_root_x = root_x;
+                             state.m_drag_start_root_y = root_y;
++                            state.m_drag_judged_x = root_x;
++                            state.m_drag_judged_y = root_y;
+                             wm_handling = state.m_drag_wm_active;
+                             if (std::getenv("BAMBOO_DRAG_TRACE")) {
+                                 std::fprintf(stderr, "[drag] wm moveresize retry %d -> wm=%d\n",
+@@ -6070,17 +6090,22 @@ int App::run(const WindowOptions& options, const Theme& theme,
+                 state.window_resize_target(root_x, root_y, new_x, new_y, new_w, new_h);
+                 bool wm_handling = false;
+                 if (state.m_window_resize_wm_active) {
+-                    const double wanted =
+-                        std::abs(root_x - state.m_window_resize_start_cursor_x) +
+-                        std::abs(root_y - state.m_window_resize_start_cursor_y);
++                    // As for the drag above: only what comes after the moment
++                    // the WM needs to answer.
++                    const bool had_its_moment =
++                        glfwGetTime() - state.m_window_resize_start_time > 0.08;
++                    if (!had_its_moment) {
++                        state.m_drag_judged_x = root_x;
++                        state.m_drag_judged_y = root_y;
++                    }
++                    const double wanted = std::abs(root_x - state.m_drag_judged_x) +
++                                          std::abs(root_y - state.m_drag_judged_y);
+                     const double moved =
+                         std::abs((double)cur_x - state.m_window_resize_start_x) +
+                         std::abs((double)cur_y - state.m_window_resize_start_y) +
+                         std::abs((double)cur_w - state.m_window_resize_start_w) +
+                         std::abs((double)cur_h - state.m_window_resize_start_h);
+-                    const bool wm_ignored =
+-                        glfwGetTime() - state.m_window_resize_start_time > 0.08 &&
+-                        wanted > 24.0 && moved < 2.0;
++                    const bool wm_ignored = had_its_moment && wanted > 24.0 && moved < 2.0;
+                     wm_handling = !wm_ignored;
+                     if (wm_ignored) {
+                         state.m_window_resize_wm_active = false;

@@ -1,0 +1,237 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Guoi builder <builder@guoi.invalid>
+Date: Wed, 30 Dec 2026 22:31:46 +0100
+Subject: [PATCH] Moving a window by its title bar: with xwayland-satellite
+ (niri) no se
+
+Moving a window by its title bar: with xwayland-satellite (niri) no second request while the desktop already moves the window. It tells no program where its window is, so the window seemed to stand still, and after the second request it jumped away from the pointer
+
+diff --git a/src/core/app.cpp b/src/core/app.cpp
+index d7b789b..a193f26 100644
+--- a/src/core/app.cpp
++++ b/src/core/app.cpp
+@@ -88,6 +88,7 @@
+ #include <optional>
+ #include <cstdio>
+ #include <cstdlib>
++#include <cstring>
+ #include <limits>
+ #include <map>
+ #include <memory>
+@@ -737,47 +738,77 @@ struct AppState final : Ui {
+         return ok != 0;
+     }
+ 
+-    // What the window manager lists on the root window (_NET_SUPPORTED, EWMH).
+-    // Asked once: a question to the X server in every build would let the
+-    // window wait for the answer.
+-    mutable std::optional<WindowAbilities> m_abilities;
+-    [[nodiscard]] WindowAbilities x11_abilities() const {
++    // What the window manager tells about itself (EWMH). Asked once: questions to
++    // the X server in every build would let the window wait for the answers.
++    struct WindowManager {
++        WindowAbilities can;
++        // False: every window seems to stand at 0,0, wherever it really is.
++        bool tells_places = true;
++    };
++    mutable std::optional<WindowManager> m_window_manager;
++    [[nodiscard]] WindowManager window_manager() const {
+         if (!m_x11_display) return {};
+-        if (!m_abilities) m_abilities = ask_x11_abilities();
+-        return *m_abilities;
+-    }
+-    [[nodiscard]] WindowAbilities ask_x11_abilities() const {
+-        using AtomFn = unsigned long (*)(void*, const char*, int);
+-        using RootFn = unsigned long (*)(void*);
+-        using PropertyFn = int (*)(void*, unsigned long, unsigned long, long, long, int,
+-                                   unsigned long, unsigned long*, int*, unsigned long*,
+-                                   unsigned long*, unsigned char**);
+-        using FreeFn = int (*)(void*);
+-        const auto intern = reinterpret_cast<AtomFn>(x11_symbol("XInternAtom"));
+-        const auto root = reinterpret_cast<RootFn>(x11_symbol("XDefaultRootWindow"));
+-        const auto property = reinterpret_cast<PropertyFn>(x11_symbol("XGetWindowProperty"));
+-        const auto release = reinterpret_cast<FreeFn>(x11_symbol("XFree"));
+-        if (!intern || !root || !property || !release) return {};
+-        const auto atom = [&](const char* name) { return intern(m_x11_display, name, 0); };
++        if (!m_window_manager) m_window_manager = ask_window_manager();
++        return *m_window_manager;
++    }
++    // The bytes of a property: longs for atoms and windows, letters for a name.
++    // Empty when it is not there, and also when the window is gone: what a window
++    // manager that crashed left behind must not end this program.
++    [[nodiscard]] std::string x11_property(unsigned long window, const char* name) const {
++        const auto intern = reinterpret_cast<decltype(&XInternAtom)>(x11_symbol("XInternAtom"));
++        const auto read = reinterpret_cast<decltype(&XGetWindowProperty)>(x11_symbol("XGetWindowProperty"));
++        const auto release = reinterpret_cast<decltype(&XFree)>(x11_symbol("XFree"));
++        const auto on_error = reinterpret_cast<decltype(&XSetErrorHandler)>(x11_symbol("XSetErrorHandler"));
++        if (!intern || !read || !release || !on_error) return {};
++        ::Display* display = static_cast<::Display*>(m_x11_display);
+         constexpr long most = 4096;
+         unsigned long type = 0, count = 0, left = 0;
+         int format = 0;
+         unsigned char* data = nullptr;
+-        const int failed = property(m_x11_display, root(m_x11_display), atom("_NET_SUPPORTED"), 0,
+-                                    most, 0, atom("ATOM"), &type, &format, &count, &left, &data);
+-        WindowAbilities out;
+-        if (!failed && data && format == 32 && count > 0) {
+-            const auto* first = reinterpret_cast<const unsigned long*>(data);
+-            const auto knows = [&](const char* name) {
+-                return std::find(first, first + count, atom(name)) != first + count;
+-            };
+-            out.minimize = knows("_NET_WM_STATE_HIDDEN") || knows("_NET_WM_ACTION_MINIMIZE");
+-            out.maximize = knows("_NET_WM_STATE_MAXIMIZED_VERT") && knows("_NET_WM_STATE_MAXIMIZED_HORZ");
++        const Atom atom = intern(display, name, False);
++        const XErrorHandler before = on_error([](::Display*, XErrorEvent*) { return 0; });
++        const int failed = read(display, window, atom, 0, most, False, AnyPropertyType, &type,
++                                &format, &count, &left, &data);
++        on_error(before);
++        std::string out;
++        // Xlib gives 32 bit values as longs, whatever a long is here.
++        if (!failed && data) {
++            const std::size_t each = format == 32 ? sizeof(long) : std::size_t(format) / 8;
++            out.assign(reinterpret_cast<const char*>(data), count * each);
+         }
+         if (data) release(data);
+         return out;
+     }
++    [[nodiscard]] WindowManager ask_window_manager() const {
++        const auto intern = reinterpret_cast<decltype(&XInternAtom)>(x11_symbol("XInternAtom"));
++        const auto root_of = reinterpret_cast<decltype(&XDefaultRootWindow)>(x11_symbol("XDefaultRootWindow"));
++        if (!intern || !root_of) return {};
++        ::Display* display = static_cast<::Display*>(m_x11_display);
++        const unsigned long root = root_of(display);
++        const auto longs = [](const std::string& bytes) {
++            std::vector<unsigned long> out(bytes.size() / sizeof(long));
++            std::memcpy(out.data(), bytes.data(), out.size() * sizeof(long));
++            return out;
++        };
++        WindowManager out;
++        const std::vector<unsigned long> listed = longs(x11_property(root, "_NET_SUPPORTED"));
++        const auto knows = [&](const char* name) {
++            return listed.empty() || std::find(listed.begin(), listed.end(), intern(display, name, False)) != listed.end();
++        };
++        out.can.minimize = knows("_NET_WM_STATE_HIDDEN") || knows("_NET_WM_ACTION_MINIMIZE");
++        out.can.maximize = knows("_NET_WM_STATE_MAXIMIZED_VERT") && knows("_NET_WM_STATE_MAXIMIZED_HORZ");
++        const std::vector<unsigned long> itself = longs(x11_property(root, "_NET_SUPPORTING_WM_CHECK"));
++        if (!itself.empty()) out.tells_places = x11_property(itself[0], "_NET_WM_NAME") != "xwayland-satellite";
++        return out;
++    }
++#endif
++    [[nodiscard]] bool wm_tells_places() const {
++#if defined(__linux__)
++        return window_manager().tells_places;
++#else
++        return true;
+ #endif
++    }
+ 
+     void window_start_drag() override {
+         if (!m_window) return;
+@@ -803,8 +834,6 @@ struct AppState final : Ui {
+         m_drag_last_screen_y = root_y;
+         m_drag_start_root_x = root_x;
+         m_drag_start_root_y = root_y;
+-        m_drag_judged_x = root_x;
+-        m_drag_judged_y = root_y;
+         m_drag_start_time = glfwGetTime();
+         m_drag_wm_active = false;
+         m_drag_unmax_restored = false;
+@@ -950,10 +979,6 @@ struct AppState final : Ui {
+     bool m_drag_unmax_restored = false; // manual fallback already restored once
+     int m_drag_wm_retries = 0; // WM sometimes needs a resend before it takes the drag
+     double m_drag_start_time = 0.0;
+-    // Where the pointer was when the WM had had its moment to take the drag, of
+-    // the window or of one of its edges.
+-    double m_drag_judged_x = 0.0;
+-    double m_drag_judged_y = 0.0;
+     // Live resize updates existing node sizes, then re-runs layout/draw only.
+     // Rebuilding components on every pointer sample is what makes drags stutter.
+     bool m_reflow = false;
+@@ -4857,8 +4882,6 @@ int App::run(const WindowOptions& options, const Theme& theme,
+ #endif
+                 st->m_window_resize_start_cursor_x = root_x;
+                 st->m_window_resize_start_cursor_y = root_y;
+-                st->m_drag_judged_x = root_x;
+-                st->m_drag_judged_y = root_y;
+                 st->m_window_resize_start_time = glfwGetTime();
+                 st->m_window_resize_wm_active = false;
+ #if defined(__linux__)
+@@ -5938,23 +5961,16 @@ int App::run(const WindowOptions& options, const Theme& theme,
+                 const double wanted_dy = root_y - state.m_drag_start_root_y;
+                 bool wm_handling = false;
+                 if (state.m_drag_wm_active) {
+-                    // Only what the pointer does after the WM had its moment
+-                    // counts. Some never tell where the window is (niri, by
+-                    // xwayland-satellite: always 0,0), so it seems to stand
+-                    // still; but there the pointer stands still as well as soon
+-                    // as the WM has it. Judged by the first quick pull, a second
+-                    // request went out and the window jumped away from the pointer.
+-                    const bool had_its_moment = glfwGetTime() - state.m_drag_start_time > 0.08;
+-                    if (!had_its_moment) {
+-                        state.m_drag_judged_x = root_x;
+-                        state.m_drag_judged_y = root_y;
+-                    }
+-                    const double wanted = std::abs(root_x - state.m_drag_judged_x) +
+-                                          std::abs(root_y - state.m_drag_judged_y);
++                    const double wanted = std::abs(wanted_dx) + std::abs(wanted_dy);
+                     const double moved =
+                         std::abs((double)wx_now - state.m_drag_origin_x) +
+                         std::abs((double)wy_now - state.m_drag_origin_y);
+-                    const bool wm_ignored = had_its_moment && wanted > 24.0 && moved < 2.0;
++                    // Where nobody tells the place of a window it always seems to
++                    // stand still. A second request would let it jump there.
++                    const bool wm_ignored =
++                        state.wm_tells_places() &&
++                        glfwGetTime() - state.m_drag_start_time > 0.08 &&
++                        wanted > 24.0 && moved < 2.0;
+                     wm_handling = !wm_ignored;
+                     if (wm_ignored) {
+                         state.m_drag_wm_active = false;
+@@ -5976,8 +5992,6 @@ int App::run(const WindowOptions& options, const Theme& theme,
+                             state.m_drag_origin_y = wy_now;
+                             state.m_drag_start_root_x = root_x;
+                             state.m_drag_start_root_y = root_y;
+-                            state.m_drag_judged_x = root_x;
+-                            state.m_drag_judged_y = root_y;
+                             wm_handling = state.m_drag_wm_active;
+                             if (std::getenv("BAMBOO_DRAG_TRACE")) {
+                                 std::fprintf(stderr, "[drag] wm moveresize retry %d -> wm=%d\n",
+@@ -6090,22 +6104,18 @@ int App::run(const WindowOptions& options, const Theme& theme,
+                 state.window_resize_target(root_x, root_y, new_x, new_y, new_w, new_h);
+                 bool wm_handling = false;
+                 if (state.m_window_resize_wm_active) {
+-                    // As for the drag above: only what comes after the moment
+-                    // the WM needs to answer.
+-                    const bool had_its_moment =
+-                        glfwGetTime() - state.m_window_resize_start_time > 0.08;
+-                    if (!had_its_moment) {
+-                        state.m_drag_judged_x = root_x;
+-                        state.m_drag_judged_y = root_y;
+-                    }
+-                    const double wanted = std::abs(root_x - state.m_drag_judged_x) +
+-                                          std::abs(root_y - state.m_drag_judged_y);
++                    const double wanted =
++                        std::abs(root_x - state.m_window_resize_start_cursor_x) +
++                        std::abs(root_y - state.m_window_resize_start_cursor_y);
+                     const double moved =
+                         std::abs((double)cur_x - state.m_window_resize_start_x) +
+                         std::abs((double)cur_y - state.m_window_resize_start_y) +
+                         std::abs((double)cur_w - state.m_window_resize_start_w) +
+                         std::abs((double)cur_h - state.m_window_resize_start_h);
+-                    const bool wm_ignored = had_its_moment && wanted > 24.0 && moved < 2.0;
++                    const bool wm_ignored =
++                        state.wm_tells_places() &&
++                        glfwGetTime() - state.m_window_resize_start_time > 0.08 &&
++                        wanted > 24.0 && moved < 2.0;
+                     wm_handling = !wm_ignored;
+                     if (wm_ignored) {
+                         state.m_window_resize_wm_active = false;
+@@ -6873,7 +6883,7 @@ bool is_fullscreen(const Ui& ui) {
+ 
+ WindowAbilities window_abilities([[maybe_unused]] const Ui& ui) {
+ #if defined(__linux__)
+-    if (const auto* state = dynamic_cast<const AppState*>(&ui)) return state->x11_abilities();
++    if (const auto* state = dynamic_cast<const AppState*>(&ui)) return state->window_manager().can;
+ #endif
+     return {};
+ }

@@ -1,0 +1,78 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Guoi builder <builder@guoi.invalid>
+Date: Wed, 30 Dec 2026 23:11:56 +0100
+Subject: [PATCH] Pictures and terminal: prepared files and outputs can no
+ longer crash
+
+Pictures and terminal: prepared files and outputs can no longer crash or fill the memory. stb_image: an animated GIF with frames that restore the one before read in front of its memory and crashed (also ordinary ones); a PNG may not unpack to far more than its size needs (400 KB filled 386 MB, 4 MB would fill 4 GB); a JPEG may have 1,000 passes at most (a file of 1 MB kept a core busy for minutes). libvterm: an output that ends with ESC and a control character inside a string no longer reads one to three bytes behind its text.
+
+diff --git a/third_party/libvterm/src/parser.c b/third_party/libvterm/src/parser.c
+index 64bc199..ec48a9e 100644
+--- a/third_party/libvterm/src/parser.c
++++ b/third_party/libvterm/src/parser.c
+@@ -384,7 +384,9 @@ string_state:
+ 
+   if(string_start) {
+     size_t string_len = bytes + pos - string_start;
+-    if(vt->parser.in_esc)
++    /* Guoi: a control character after the ESC was already taken out, then nothing is
++     * left and 0 - 1 would read far behind the text. */
++    if(vt->parser.in_esc && string_len)
+       string_len -= 1;
+     string_fragment(vt, string_start, string_len, false);
+   }
+diff --git a/third_party/stb/stb_image.h b/third_party/stb/stb_image.h
+index 9eedabe..d3c6cdc 100644
+--- a/third_party/stb/stb_image.h
++++ b/third_party/stb/stb_image.h
+@@ -3411,7 +3411,7 @@ static stbi_uc stbi__skip_jpeg_junk_at_end(stbi__jpeg *j)
+ // decode image to YCbCr format
+ static int stbi__decode_jpeg_image(stbi__jpeg *j)
+ {
+-   int m;
++   int m, scans = 0;
+    for (m = 0; m < 4; m++) {
+       j->img_comp[m].raw_data = NULL;
+       j->img_comp[m].raw_coeff = NULL;
+@@ -3421,6 +3421,9 @@ static int stbi__decode_jpeg_image(stbi__jpeg *j)
+    m = stbi__get_marker(j);
+    while (!stbi__EOI(m)) {
+       if (stbi__SOS(m)) {
++         // Guoi: real pictures have some ten passes. One of 10 bytes goes over the whole
++         // picture, so a small file could keep this busy for hours.
++         if (++scans > 1000) return stbi__err("too many scans", "Corrupt JPEG");
+          if (!stbi__process_scan_header(j)) return 0;
+          if (!stbi__parse_entropy_coded_data(j)) return 0;
+          if (j->marker == STBI__MARKER_none ) {
+@@ -4283,6 +4286,8 @@ static int stbi__zexpand(stbi__zbuf *z, char *zout, int n)  // need to make room
+       if(limit > UINT_MAX / 2) return stbi__err("outofmem", "Out of memory");
+       limit *= 2;
+    }
++   // Guoi: over 1 it is the greatest size, see stbi_zlib_decode_malloc_guesssize_headerflag
++   if (z->z_expandable > 1 && limit > (unsigned int) z->z_expandable) return stbi__err("too much data","Corrupt PNG");
+    q = (char *) STBI_REALLOC_SIZED(z->zout_start, old_limit, limit);
+    STBI_NOTUSED(old_limit);
+    if (q == NULL) return stbi__err("outofmem", "Out of memory");
+@@ -4545,7 +4550,10 @@ STBIDEF char *stbi_zlib_decode_malloc_guesssize_headerflag(const char *buffer, i
+    if (p == NULL) return NULL;
+    a.zbuffer = (stbi_uc *) buffer;
+    a.zbuffer_end = (stbi_uc *) buffer + len;
+-   if (stbi__do_zlib(&a, p, initial_size, 1, parse_header)) {
++   // Guoi: only the PNG reader comes here, and its guess is nearly exact (interlaced pictures
++   // need up to twice as much, some real files have a bit of rubbish at the end). Without an
++   // end a picture of 1 x 1 in a small file filled gigabytes.
++   if (stbi__do_zlib(&a, p, initial_size, initial_size < INT_MAX / 8 ? 4 * initial_size + 65536 : INT_MAX, parse_header)) {
+       if (outlen) *outlen = (int) (a.zout - a.zout_start);
+       return a.zout_start;
+    } else {
+@@ -7020,7 +7028,9 @@ static void *stbi__load_gif_main(stbi__context *s, int **delays, int *x, int *y,
+             }
+             memcpy( out + ((layers - 1) * stride), u, stride );
+             if (layers >= 2) {
+-               two_back = out - 2 * stride;
++               // Guoi: the frame before this one. It was `out - 2 * stride`, a place in front
++               // of the memory: every picture that moves and "restores the one before" crashed.
++               two_back = out + (layers - 2) * stride;
+             }
+ 
+             if (delays) {

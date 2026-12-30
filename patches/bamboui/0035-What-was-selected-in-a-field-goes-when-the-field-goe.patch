@@ -1,0 +1,47 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Guoi builder <builder@guoi.invalid>
+Date: Wed, 30 Dec 2026 22:55:34 +0100
+Subject: [PATCH] What was selected in a field goes when the field goes. The
+ selection i
+
+What was selected in a field goes when the field goes. The selection is kept by node number, and another text of the view had that number afterwards: it looked selected although nobody touched it (the first word a program printed after the question of Run). A field that gets the keyboard from another one takes the selection off that one too
+
+diff --git a/src/core/app.cpp b/src/core/app.cpp
+index a193f26..4c5fa67 100644
+--- a/src/core/app.cpp
++++ b/src/core/app.cpp
+@@ -1996,6 +1996,8 @@ void apply_focus_request(AppState& state) {
+         auto [it, inserted] = state.m_edits.try_emplace(key);
+         if (inserted) it->second.text = node.text_placeholder ? "" : node.text;
+         it->second.caret = uint32_t(it->second.text.size());
++        // What was selected belongs to whoever had the keyboard before.
++        if (state.m_focused_edit != key) clear_selection(state.frame);
+         apply_edit_request(state, id, it->second);
+         state.m_focused_edit = key;
+         state.m_focused_node = id;
+@@ -2012,6 +2014,17 @@ void apply_focus_request(AppState& state) {
+     state.m_edit_request.reset();
+ }
+ 
++// What was selected in a field goes when the field goes. The selection is kept
++// by node number, and another text of the view has that number now: it would
++// look selected, and be copied, although nobody ever touched it.
++void drop_selection_of_gone_field(AppState& state) {
++    const NodeId field = state.m_focused_node;
++    if (field == kInvalidNode || focused_node(state) != kInvalidNode) return;
++    const TextSelection& kept = state.frame.selection();
++    if (kept.anchor_node == field || kept.focus_node == field) clear_selection(state.frame);
++    state.m_focused_node = kInvalidNode;
++}
++
+ // The window was built, so whoever asked for the keyboard has it: what was
+ // typed meanwhile arrives now. One of these keys may send the keyboard on
+ // again; those behind it then wait for the next build.
+@@ -6292,6 +6305,7 @@ int App::run(const WindowOptions& options, const Theme& theme,
+             sync_editable(state, state.frame.root());
+             apply_focus_request(state);
+             apply_surface_focus_request(state);
++            drop_selection_of_gone_field(state);
+             sync_surface_focus(state);
+             sync_pointer_surface(state);
+             sync_drag_node(state);
