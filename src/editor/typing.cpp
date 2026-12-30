@@ -7,6 +7,7 @@
 #include "text/columns.hpp"
 
 #include <algorithm>
+#include <optional>
 
 namespace guoi::editor {
 
@@ -18,20 +19,37 @@ using Kind = TypingRun::Kind;
 std::string_view bytes_after(const std::string& line, int column) { return std::string_view(line).substr(std::min(static_cast<std::size_t>(column), line.size())); }
 std::string_view bytes_before(const std::string& line, int column) { return std::string_view(line).substr(0, static_cast<std::size_t>(column)); }
 
+char closing_for(const Pane& pane, char sign) { return pane.options.close_brackets ? closing_of(sign) : '\0'; }
+
+// A bracket or a quote goes around what is selected, which stays selected.
+// Every other sign takes its place.
+void put_over_selected(const Pane& pane, Batch& batch, const Cursor& cursor, char sign) {
+    const std::string typed(1, sign);
+    const std::size_t size = cursor.to() - cursor.from();
+    const char closing = closing_for(pane, sign);
+    if (closing == '\0') return batch.put(cursor.from(), size, typed);
+    const bool forward = cursor.head > cursor.anchor;
+    batch.put(cursor.from(), size, typed + pane.text().slice(cursor.from(), cursor.to()) + closing, {forward ? 1 : 1 + size, forward ? 1 + size : 1});
+}
+
+// A closing bracket at the start of a line stands under the line it closes.
+// Nothing when the sign is none, or when it stands there already.
+std::optional<std::string> indent_under_opening(const Pane& pane, std::size_t place, std::string_view before, char sign) {
+    if (opening_of(sign) == '\0' || before.empty() || indent_of(before).size() != before.size()) return std::nullopt;
+    bool found = false;
+    std::string indent = indent_of_opening(pane, place, sign, found);
+    if (!found || indent == before) return std::nullopt;
+    return indent;
+}
+
 // One typed sign at one cursor. True when a closing sign was put in with it.
 bool put_sign(Pane& pane, Batch& batch, const Cursor& cursor, char sign) {
-    const char closing = pane.options.close_brackets ? closing_of(sign) : '\0';
-    const std::string typed(1, sign);
     if (!cursor.empty()) {
-        if (closing == '\0') {
-            batch.put(cursor.from(), cursor.to() - cursor.from(), typed);
-            return false;
-        }
-        const std::string words = pane.text().slice(cursor.from(), cursor.to());
-        const bool forward = cursor.head > cursor.anchor;
-        batch.put(cursor.from(), words.size(), typed + words + closing, {forward ? 1 : 1 + words.size(), forward ? 1 + words.size() : 1});
+        put_over_selected(pane, batch, cursor, sign);
         return false;
     }
+    const char closing = closing_for(pane, sign);
+    const std::string typed(1, sign);
     const std::size_t place = cursor.head;
     if (pane.closers.has(place) && pane.text().slice(place, place + 1) == typed) {
         batch.stay({place + 1, place + 1});
@@ -45,14 +63,9 @@ bool put_sign(Pane& pane, Batch& batch, const Cursor& cursor, char sign) {
         batch.put(place, 0, typed + closing, {1, 1});
         return true;
     }
-    // A closing bracket at the start of a line stands under the line it closes.
-    if (opening_of(sign) != '\0' && !before.empty() && indent_of(before).size() == before.size()) {
-        bool found = false;
-        const std::string indent = indent_of_opening(pane, place, sign, found);
-        if (found && indent != before) {
-            batch.put(place - before.size(), before.size(), indent + sign);
-            return false;
-        }
+    if (const std::optional<std::string> indent = indent_under_opening(pane, place, before, sign)) {
+        batch.put(place - before.size(), before.size(), *indent + sign);
+        return false;
     }
     batch.put(place, 0, typed);
     return false;

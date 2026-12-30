@@ -59,6 +59,17 @@ Spot walk(std::string_view bytes, int tab_size, Spot at, int cell) {
 
 bool is_space(std::string_view bytes, int column) { return bytes[static_cast<std::size_t>(column)] == ' ' || bytes[static_cast<std::size_t>(column)] == '\t'; }
 
+// Where the piece behind [start, end) starts: at the word that stands across the
+// edge, or at the edge when that word alone is wider than the window.
+Spot start_of_next(const Line& line, const Spot& start, const Spot& end) {
+    const std::string_view bytes = line.bytes();
+    int word = end.column;
+    while (word > start.column && !is_space(bytes, word - 1)) --word;
+    if (word <= start.column || word <= line.indent()) return end;
+    if (plain_run(bytes, word, end.column) == end.column - word) return {word, end.cell - (end.column - word)};
+    return {word, line.cell_of(word)};
+}
+
 } // namespace
 
 Line::Line(std::string bytes, int tab_size) : m_bytes(std::move(bytes)), m_tab_size(std::max(tab_size, 1)) {
@@ -129,11 +140,7 @@ Pieces pieces_of(const Line& line, int width) {
         // Spaces at the end of a piece may stand over its edge: nobody sees them.
         while (end.column < line.size() && is_space(bytes, end.column)) end = after(bytes, line.tab_size(), end);
         if (end.column == line.size()) break;
-        int word = end.column; // where the last word starts
-        while (word > start.column && !is_space(bytes, word - 1)) --word;
-        if (word <= start.column || word <= line.indent()) start = end;
-        else if (plain_run(bytes, word, end.column) == end.column - word) start = {word, end.cell - (end.column - word)};
-        else start = {word, line.cell_of(word)};
+        start = start_of_next(line, start, end);
         out.starts.push_back(start.column);
         room = std::max(width - out.indent, 1);
     }

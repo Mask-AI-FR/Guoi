@@ -3,12 +3,32 @@
 #include "text/columns.hpp"
 
 #include <algorithm>
+#include <array>
 
 namespace guoi::editor {
 
 namespace {
 
 enum class Sort { space, word, sign };
+
+struct Span {
+    char32_t from;
+    char32_t to; // the last one
+};
+
+// No letters: the signs of Latin-1 without the three among them that are some
+// (a and o set high, and the micro), times and divided, all dashes, quotes,
+// arrows and boxes, and the marks of Chinese and Japanese.
+constexpr std::array<Span, 8> kSigns = {{
+    {0x80, 0xA9},
+    {0xAB, 0xB4},
+    {0xB6, 0xB9},
+    {0xBB, 0xBF},
+    {0xD7, 0xD7},
+    {0xF7, 0xF7},
+    {0x2000, 0x2BFF},
+    {0x3000, 0x303F},
+}};
 
 Sort sort_of(char32_t codepoint) {
     if (codepoint == U' ' || codepoint == U'\t' || codepoint == 0xA0) return Sort::space;
@@ -36,9 +56,7 @@ int run_right(std::string_view line, int column, Sort sort) {
 bool is_word_letter(char32_t codepoint) {
     if (codepoint < 0x80) return (codepoint >= U'0' && codepoint <= U'9') || (codepoint | 0x20) - U'a' < 26 || codepoint == U'_';
     // Accented and foreign letters are words; quotes, dashes and arrows are not.
-    const bool sign = codepoint < 0xC0 || codepoint == 0xD7 || codepoint == 0xF7 || (codepoint >= 0x2000 && codepoint < 0x2C00) ||
-                      (codepoint >= 0x3000 && codepoint < 0x3040);
-    return !sign || codepoint == 0xAA || codepoint == 0xB5 || codepoint == 0xBA;
+    return std::ranges::none_of(kSigns, [codepoint](const Span& signs) { return codepoint >= signs.from && codepoint <= signs.to; });
 }
 
 WordRange word_at(std::string_view line, int column) {

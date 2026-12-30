@@ -52,19 +52,27 @@ std::string count_words(const Pane& pane) {
     return here ? with_commas(*here + 1) + " of " + all : all + " found";
 }
 
-// Shortcuts inside the bar. The letters are free on every keyboard.
-bool press_in_bar(Pane& pane, int key, int mods, bool replacing) {
+// With Alt a letter says how to look. These are free on every keyboard.
+bool change_way(Pane& pane, int key) {
     text::SearchFor wanted = pane.finding.wanted();
-    if (mods == keys::kAlt) {
-        if (key == 'C') wanted.match_case = !wanted.match_case;
-        else if (key == 'W') wanted.whole_word = !wanted.whole_word;
-        else if (key == 'R') wanted.pattern = !wanted.pattern;
-        else return false;
-        look_for(pane, std::move(wanted));
-        return true;
-    }
-    // From field to field: the buttons between them come after a second Tab.
-    if (key == keys::kTab && pane.find_bar.replaces && replacing == (mods == keys::kShift) && (mods & ~keys::kShift) == 0) return write_in_bar(pane, !replacing), true;
+    if (key == 'C') wanted.match_case = !wanted.match_case;
+    else if (key == 'W') wanted.whole_word = !wanted.whole_word;
+    else if (key == 'R') wanted.pattern = !wanted.pattern;
+    else return false;
+    look_for(pane, std::move(wanted));
+    return true;
+}
+
+// Tab goes down to the lower field and Shift+Tab up again: the buttons between
+// them come after a second one.
+bool goes_to_other_field(const Pane& pane, int key, int mods, bool replacing) {
+    return key == keys::kTab && pane.find_bar.replaces && mods == (replacing ? keys::kShift : 0);
+}
+
+// Shortcuts inside the bar.
+bool press_in_bar(Pane& pane, int key, int mods, bool replacing) {
+    if (mods == keys::kAlt) return change_way(pane, key);
+    if (goes_to_other_field(pane, key, mods, replacing)) return write_in_bar(pane, !replacing), true;
     if (key != keys::kEnter && key != keys::kNumberPadEnter) return false;
     if (replacing && mods == keys::kCtrl) return replace_all(pane), true;
     if (!replacing && mods == keys::kShift) return go_to_place(pane, true), true;

@@ -52,13 +52,14 @@ void Resting::move(Pane& pane, float x, float y) {
     if (!moved) return;
     m_leaving = false;
     m_word = *word;
-    platform::after(kRest, pane.callback([turn](Pane& later) {
-        Resting& self = later.resting;
-        const bool on_screen = later.ui->find(later.key).valid(); // not another file by now
-        if (self.m_turn != turn || !on_screen) return;
-        self.m_told = true;
-        if (later.owner.on_rest) later.owner.on_rest(self.m_word.start);
-    }));
+    platform::after(kRest, pane.callback([turn](Pane& later) { later.resting.tell_rests(later, turn); }));
+}
+
+void Resting::tell_rests(Pane& pane, int turn) {
+    const bool on_screen = pane.ui->find(pane.key).valid(); // not another file by now
+    if (m_turn != turn || !on_screen) return;
+    m_told = true;
+    if (pane.owner.on_rest) pane.owner.on_rest(m_word.start);
 }
 
 void Resting::leave(Pane& pane) {

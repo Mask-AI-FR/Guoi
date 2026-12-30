@@ -29,6 +29,7 @@ public:
     void stop(Pane& pane);
 
 private:
+    void tell_rests(Pane& pane, int turn); // unless something happened since that turn
     void end_soon(Pane& pane); // not at once: it may be on its way to the card
     void tell_left(Pane& pane);
 
