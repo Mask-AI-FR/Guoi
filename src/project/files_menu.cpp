@@ -16,7 +16,7 @@ namespace guoi::project {
 
 namespace {
 
-// "file:///home/a%20b": how programs tell each other about files.
+// "file:///home/me/a%20b": how programs tell each other about files.
 std::string address_of(const std::string& path) {
     constexpr std::string_view kDigits = "0123456789ABCDEF";
     std::string out = "file://";

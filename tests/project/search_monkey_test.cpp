@@ -68,11 +68,16 @@ private:
 
     // ── The slow and simple search ──────────────────────────────────────────
 
+    // Asked of the file, because the rules are typed in and saved like any other text.
+    [[nodiscard]] bool hides_logs() const {
+        return ('\n' + project::read_contents(m_desk.bakery.full(".gitignore")).text).find("\n*.log\n") != std::string::npos;
+    }
     [[nodiscard]] Texts texts() const {
         Texts out;
+        const bool without_logs = hides_logs();
         for (const auto& entry : fs::recursive_directory_iterator(m_desk.bakery.path)) {
             const std::string path = m_desk.short_path(entry.path().string());
-            if (!entry.is_regular_file() || (m_hides_logs && path.ends_with(".log"))) continue;
+            if (!entry.is_regular_file() || (without_logs && path.ends_with(".log"))) continue;
             const auto open = m_desk.open_files.find(entry.path().string());
             const auto contents = project::read_contents(entry.path().string());
             if (open != m_desk.open_files.end() && open->second.unsaved) out[path] = open->second.text.str();
@@ -141,9 +146,11 @@ private:
         m_desk.stage->press(key, keys::kAlt);
         m_wanted.*way = !(m_wanted.*way);
     }
+    // What stands in the field for the files.
+    [[nodiscard]] std::string only_in_field() const { return m_only_in.empty() ? "Only in, such as *.py or shop/" : m_only_in; }
     void filter() {
         static const std::vector<std::string> kFilters = {"*.py", "shop/", "!web", "", "", ".ts", "nowhere"};
-        if (!m_desk.stage->click(m_only_in.empty() ? "Only in, such as *.py or shop/" : m_only_in)) return blame("the field for the files is gone");
+        if (!m_desk.stage->click(only_in_field())) return blame("the field for the files is gone");
         m_only_in = one_of(kFilters);
         say(m_only_in);
         fill(m_only_in);
@@ -216,9 +223,9 @@ private:
             const bool in_list = m_desk.stage->keyboard() == "search " + m_desk.bakery.path.string();
             if (pressed != keys::kEscape || in_list) m_desk.stage->press(pressed);
         }
-        const bamboo::Rect summary = m_desk.stage->place_of(" in ");
-        // Below the summary, and left of the buttons that replace.
-        if (summary.h > 0) m_desk.stage->click(static_cast<float>(number(10, 240)), summary.y + static_cast<float>(number(30, 300)));
+        // Below the last field and the numbers, and left of the buttons that replace.
+        const bamboo::Rect above = m_desk.stage->place_of(only_in_field());
+        m_desk.stage->click(static_cast<float>(number(10, 240)), above.y + static_cast<float>(number(65, 330)));
     }
 
     // ── Other programs, and the editor ──────────────────────────────────────
@@ -242,7 +249,7 @@ private:
         say(name);
         switch (number(0, 7)) {
         case 0: m_desk.open_files.erase(path); fs::remove(path); return say("deleted");
-        case 1: m_hides_logs = !m_hides_logs; m_desk.bakery.write(".gitignore", m_hides_logs ? "*.log\n" : ""); return say("rules");
+        case 1: m_desk.bakery.write(".gitignore", hides_logs() ? "" : "*.log\n"); return say("rules");
         case 2: m_desk.open_files.erase(path); m_desk.bakery.write(name, std::string("price\0price", 11)); return say("no text");
         default: break;
         }
@@ -281,7 +288,6 @@ private:
     std::string m_only_in;
     std::string m_replacement;
     bool m_replaces = false;
-    bool m_hides_logs = false;
     std::string m_trouble;
     std::string m_said;
 };

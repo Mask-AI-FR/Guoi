@@ -33,6 +33,7 @@ struct Button {
     bool risky = false;     // it deletes something: red
     bool small = false;     // for a line of text or a row
     bool raised = false;    // it stands on something that floats
+    bool quiet = false;     // only words until the pointer is on it: a way to another place
 };
 [[nodiscard]] Element button(Ui& ui, const Button& button);
 // A square button with only an icon. `tip` says what it does, for everybody.
@@ -155,6 +156,8 @@ void close_overlays();
 // Moves the keyboard to the next control, or back. A view that has the keyboard
 // for itself (a tree, a list) calls it for Tab.
 void next_control(Ui& ui, bool back);
+// The first control inside the element with this key gets the keyboard.
+void first_control(Ui& ui, std::string_view area);
 
 // Something opened that asks for the keyboard only when it is built: what is
 // typed until then waits, and arrives there. After fill_field(), focus_edit()

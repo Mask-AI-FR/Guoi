@@ -5,6 +5,8 @@
 
 #include <stdlib.h>
 #include <sys/resource.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
 #include <algorithm>
 #include <chrono>
@@ -39,12 +41,43 @@ TEST_CASE("a name in our environment can be hidden from a program") {
     CHECK(run(command).output == "none\n");
 }
 
+TEST_CASE("a program gets what was set when the app began, not what a library sets for a moment") {
+    // In a process of its own: what is kept stays kept, for the other tests too.
+    const pid_t child = ::fork();
+    if (child == 0) {
+        ::setenv("GUOI_TEST", "ours", 1);
+        keep_environment();
+        ::setenv("GUOI_TEST", "of a library", 1);
+        ::setenv("GUOI_TEST_TOO", "of a library", 1);
+        ::_exit(run({{"sh", "-c", "echo $GUOI_TEST $GUOI_TEST_TOO"}}).output == "ours\n" ? 0 : 1);
+    }
+    int status = -1;
+    REQUIRE(::waitpid(child, &status, 0) == child);
+    CHECK(status == 0);
+}
+
 TEST_CASE("a program can be asked to step back while the computer is busy") {
     const int ours = ::getpriority(PRIO_PROCESS, 0);
     Command command{{"sh", "-c", "read go; nice"}, {}, {}, "go\n"};
     CHECK(run(command).output == std::to_string(ours) + "\n");
     command.nice = 5;
     CHECK(run(command).output == std::to_string(std::max(ours, 5)) + "\n");
+}
+
+TEST_CASE("stepping back also counts where the kernel shares the processors between sessions") {
+    const auto group = [](int nice) {
+        Command command{{"sh", "-c", "read go; cat /proc/self/autogroup"}, {}, {}, "go\n"};
+        command.nice = nice;
+        return run(command).output;
+    };
+    if (group(0).empty()) return; // not a kernel that does this
+    // It takes one such wish in a tenth of a second, from all programs together.
+    bool stepped_back = false;
+    for (int i = 0; i < 50 && !stepped_back; ++i) {
+        stepped_back = group(5).ends_with("nice 5\n");
+        if (!stepped_back) std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    }
+    CHECK(stepped_back);
 }
 
 TEST_CASE("a program can not ask anything in the terminal the app was started from") {

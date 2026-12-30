@@ -75,6 +75,7 @@ public:
     void set_scroll_offset(std::string_view key, float y) override { if (inner) inner->set_scroll_offset(key, y); }
     void set_scroll_offset_x(std::string_view key, float x) override { if (inner) inner->set_scroll_offset_x(key, x); }
     void scroll_to_bottom(std::string_view key) override { if (inner) inner->scroll_to_bottom(key); }
+    bool scroll_into_view(std::string_view key, float margin) override; // at once, not smoothly
 
 private:
     bamboo::GlobalKeyHandlerId m_last_id = 0;

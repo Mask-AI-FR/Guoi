@@ -54,6 +54,11 @@ void Terminals::focus() { m_state->take_keyboard(); }
 
 bool Terminals::focused() const { return m_state->has_keyboard(); }
 
+bool Terminals::filled() const {
+    const auto found = std::ranges::find(m_state->tabs, m_state->chosen, &Tab::id);
+    return found != m_state->tabs.end() && found->pane->session && Session::Turn(*found->pane->session)->full_screen();
+}
+
 void Terminals::add(const std::string& folder) {
     m_state->open(folder);
     m_state->take_keyboard();
@@ -82,7 +87,7 @@ std::vector<keys::Command> Terminals::commands() const {
     const auto step = [this](int by) { return m_state->callback([by](State& own) { own.step(by); }); };
     constexpr keys::Focus there = keys::Focus::terminal;
     return {{"terminal.next", "Next terminal", keys::chords({"Ctrl+Shift+PageDown"}), step(1), several, there},
-            {"terminal.previous", "Terminal before", keys::chords({"Ctrl+Shift+PageUp"}), step(-1), several, there},
+            {"terminal.previous", "Previous terminal", keys::chords({"Ctrl+Shift+PageUp"}), step(-1), several, there},
             {"terminal.close", "Close this terminal", keys::chords({"Ctrl+Shift+W"}), m_state->callback([](State& own) { own.close({own.chosen}); }), one, there},
             {"terminal.rename", "Rename this terminal", {}, m_state->callback([](State& own) { own.begin_rename(own.chosen); }), one, there}};
 }

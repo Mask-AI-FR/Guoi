@@ -18,12 +18,12 @@ namespace {
 constexpr std::size_t kPiece = 2048;
 constexpr double kFrame = 1.0 / 60;
 constexpr double kUnwatched = 0.3; // enough for the name on its tab
-constexpr double kAtOnce = 2;
 // Modes a program may leave behind when it is stopped: they would turn the
 // mouse and the arrow keys into strange signs.
 constexpr std::string_view kTidy = "\x1b[!p\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1004l\x1b[?1006l\x1b[?2004l";
 
-bool broke_at_once(const End& end) { return end.code != 0 && end.seconds < kAtOnce && !end.asked; }
+// Not a question of time: on a busy computer a shell may need long to fail.
+bool failed_before_use(const End& end) { return end.code != 0 && !end.asked && end.unused; }
 
 double now() { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
 
@@ -48,6 +48,7 @@ struct Session::State : std::enable_shared_from_this<Session::State> {
     std::atomic<bool> told = false; // the window knows that there is news
     std::atomic<bool> rang = false;
     std::atomic<bool> asked = false;
+    std::atomic<bool> used = false; // something was typed or pasted
     std::atomic<bool> gone = false;
     double begun = now();
 
@@ -88,7 +89,7 @@ void Session::State::begin(const Start& start) {
     if (program) return;
     gone = true;
     (void)feed(problem_note("This program could not be started: " + how.path));
-    report_end({127, 0, false});
+    report_end({127, 0, false, true});
 }
 
 // On the program's thread. Gives back what the screen answers.
@@ -109,8 +110,8 @@ std::string Session::State::feed(std::string_view bytes) {
 
 // On the program's thread, after its last words.
 void Session::State::write_note(int code) {
-    const End how{code, now() - begun, asked};
-    if (is_command || broke_at_once(how)) {
+    const End how{code, now() - begun, asked, !used};
+    if (is_command || failed_before_use(how)) {
         bool full_screen = false;
         bool line_is_empty = false;
         {
@@ -170,6 +171,7 @@ Session::Turn::~Turn() {
     State& state = *m_session.m_state;
     if (--state.turns > 0) return;
     std::string answers = m_screen.take_answers();
+    if (!answers.empty()) state.used = true;
     state.mutex.unlock();
     state.window_waits = false;
     state.window_waits.notify_one();
@@ -202,7 +204,7 @@ bool Session::running() const { return !m_state->end; }
 int Session::code() const { return m_state->end ? m_state->end->code : 0; }
 double Session::seconds() const { return m_state->end ? m_state->end->seconds : now() - m_state->begun; }
 bool Session::failed() const { return m_state->end && !went_well(*m_state->end); }
-bool Session::failed_at_once() const { return m_state->end && broke_at_once(*m_state->end); }
+bool Session::never_began() const { return m_state->end && failed_before_use(*m_state->end); }
 bool Session::was_stopped() const { return m_state->asked; }
 bool Session::is_gone() const { return m_state->gone; }
 

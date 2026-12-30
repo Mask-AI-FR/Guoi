@@ -35,6 +35,16 @@ struct Finished {
 // The full path of a program in PATH, or nothing.
 [[nodiscard]] std::string find_program(std::string_view name);
 
+// From now on programs get the environment as it is at this moment. The app does
+// this before anything else: while its window starts, the graphics library sets
+// names of its own for a moment, on another thread, and a terminal or language
+// server that starts just then would keep them.
+void keep_environment();
+
+// What programs get from us, as "NAME=value". Without keep_environment(), such
+// as in tests, it is what is set now.
+[[nodiscard]] std::vector<std::string> environment();
+
 // Starts a program that lives on when this one ends, such as another window.
 // Nobody hears from it again. False when it could not be started. Takes a few
 // milliseconds: better from a helper thread.

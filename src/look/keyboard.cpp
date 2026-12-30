@@ -81,6 +81,14 @@ bool in_sight(const bamboo::Frame& frame, bamboo::NodeId id) {
     return true;
 }
 
+// The keyboard goes there, and there is where people look.
+void go_to(Ui& ui, const Place& place) {
+    put_keyboard(ui, place);
+    const bamboo::Frame& frame = bamboo::detail::frame();
+    if (!in_sight(frame, find_node(frame, place.key))) ui.scroll_into_view(place.key, 40);
+    ui.request_repaint();
+}
+
 } // namespace
 
 void set_window(Ui& ui) { window_pointer() = &ui; }
@@ -124,15 +132,16 @@ void move_keyboard(Ui& ui, std::string_view area, bool back) {
     for (int i = 0; i < count; ++i) {
         if (places[static_cast<std::size_t>(i)].key == now) at = i;
     }
-    const Place& next = places[static_cast<std::size_t>((at + (back ? -1 : 1) + count) % count)];
     lead_by_keys(true);
-    put_keyboard(ui, next);
-    const bamboo::Frame& frame = bamboo::detail::frame();
-    if (!in_sight(frame, find_node(frame, next.key))) ui.scroll_into_view(next.key, 40);
-    ui.request_repaint();
+    go_to(ui, places[static_cast<std::size_t>((at + (back ? -1 : 1) + count) % count)]);
 }
 
 void next_control(Ui& ui, bool back) { move_keyboard(ui, {}, back); }
+
+void first_control(Ui& ui, std::string_view area) {
+    const std::vector<Place> places = places_in(area);
+    if (!places.empty()) go_to(ui, places.front());
+}
 
 void hold_typing() {
     if (Ui* now = window()) bamboo::hold_typing(*now);

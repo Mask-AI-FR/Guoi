@@ -31,6 +31,8 @@ public:
     void set_font_size(float size);
     void focus();
     [[nodiscard]] bool focused() const;
+    // A program such as vim or htop fills the chosen terminal: keys are for it.
+    [[nodiscard]] bool filled() const;
     void add(const std::string& folder = {});
     // Runs a command in a tab of its own and shows its output. Using the same
     // title again replaces the run before it, once that one has really ended:

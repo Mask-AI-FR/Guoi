@@ -1,4 +1,5 @@
 #include "platform/files.hpp"
+#include "platform/process.hpp"
 #include "window/window.hpp"
 
 #include <cstdio>
@@ -20,6 +21,7 @@ constexpr std::string_view kHelp =
 } // namespace
 
 int main(int count, char** words) {
+    guoi::platform::keep_environment(); // before the first thread starts
     guoi::window::Start start;
     for (int i = 1; i < count; ++i) {
         const std::string_view word = words[i];

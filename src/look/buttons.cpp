@@ -22,6 +22,7 @@ struct Paint {
 
 Paint paint_of(const Button& button) {
     const Tokens& t = tokens();
+    if (button.quiet) return {bamboo::with_alpha(t.raise, 0), t.raise, t.soft};
     if (!button.main) {
         const Color behind = button.raised ? t.pick : t.raise;
         const Color hovered = button.raised ? bamboo::mix(t.pick, t.soft, 0.25f) : t.pick;

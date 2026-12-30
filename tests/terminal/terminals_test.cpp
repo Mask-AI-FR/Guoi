@@ -170,10 +170,22 @@ TEST_CASE("a shell that can not begin keeps its words") {
     Panel panel;
     NEEDS_A_SCREEN(panel);
     REQUIRE(panel.shows(">"));
-    panel.enter("echo it is broken; exit 3");
+    const std::filesystem::path shell = panel.home.folder / "broken-shell";
+    std::ofstream(shell) << "#!/bin/sh\necho it is broken\nsleep 2.1\nexit 3\n";
+    std::filesystem::permissions(shell, std::filesystem::perms::owner_all);
+    ::setenv("SHELL", shell.c_str(), 1);
+    panel.terminals->add();
     CHECK(panel.shows("it is broken"));
     CHECK(panel.shows("Stopped with code 3"));
-    CHECK(panel.shown);
+    CHECK(panel.stage->shows("it is broken"));
+}
+
+TEST_CASE("a shell that was used closes its tab, whatever its last command said") {
+    Panel panel;
+    NEEDS_A_SCREEN(panel);
+    REQUIRE(panel.shows(">"));
+    panel.enter("exit 3");
+    CHECK_MESSAGE(panel.soon([&] { return !panel.shown; }), panel.stage->words());
 }
 
 TEST_CASE("a run says what it runs, and how it ended") {
@@ -261,6 +273,17 @@ TEST_CASE("a run begins although nobody has opened the panel") {
     CHECK(panel.soon([&] { return !panel.codes.empty(); }));
     CHECK(panel.codes == std::vector<int>{5});
     CHECK(std::filesystem::exists(panel.home.shop() + "/seen"));
+}
+
+TEST_CASE("the window can ask whether a program fills the terminal") {
+    Panel panel;
+    NEEDS_A_SCREEN(panel);
+    REQUIRE(panel.shows(">"));
+    CHECK_FALSE(panel.terminals->filled());
+    panel.enter("printf '\\033[?1049h'; read line; printf '\\033[?1049l'"); // as vim and htop do
+    CHECK(panel.soon([&] { return panel.terminals->filled(); }));
+    panel.stage->press(keys::kEnter);
+    CHECK(panel.soon([&] { return !panel.terminals->filled(); }));
 }
 
 TEST_CASE("the end of the terminals is the end of their programs") {

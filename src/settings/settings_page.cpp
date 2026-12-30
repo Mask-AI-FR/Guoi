@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <memory>
 
 namespace guoi::settings {
 
@@ -21,9 +22,19 @@ using look::tokens;
 constexpr float kColumn = 640;
 constexpr float kSmallestSize = 9;
 constexpr float kBiggestSize = 28;
+constexpr float kStep = 60; // for one press of an arrow key
+constexpr int kReleased = 0; // on_key() tells of it too
 
-Element heading(std::string_view words) {
-    return div().flex_col().pt(34).pb(8).child(look::label(words, tokens().text, 15).font_weight(bamboo::FontWeight::SemiBold));
+constexpr const char* kPage = "settings/page"; // what has the keyboard when the page opens
+constexpr const char* kScroll = "settings";    // the window keeps how far down somebody was
+
+std::string key_of_part(std::string_view words) { return "settings/part/" + std::string(words); }
+
+// One of the parts of the page: its heading, then what the caller puts below.
+Element part(std::string_view words) {
+    Element heading = div().flex_col().pt(34).pb(8);
+    heading.child(look::label(words, tokens().text, 15).font_weight(bamboo::FontWeight::SemiBold));
+    return div().flex_col().key(key_of_part(words)).child(std::move(heading));
 }
 
 Element about(std::string_view words) {
@@ -83,8 +94,7 @@ Element sample() {
 
 Element look_group(Ui& ui) {
     const Settings& now = current();
-    Element out = div().flex_col();
-    out.child(heading("Look"));
+    Element out = part("Look");
     // In the order of the words; Theme has another one.
     const std::vector<Theme> themes = {Theme::dark, Theme::light, Theme::system};
     const int theme = static_cast<int>(std::ranges::find(themes, now.theme) - themes.begin());
@@ -100,8 +110,7 @@ Element look_group(Ui& ui) {
 }
 
 Element writing_group(Ui& ui) {
-    Element out = div().flex_col();
-    out.child(heading("Writing"));
+    Element out = part("Writing");
     out.child(switch_line(ui, &Settings::suggestions, "Suggestions while typing", "A list of names that fit what you write. Tab takes one."));
     out.child(switch_line(ui, &Settings::smart_help, "Smart help", "Shows mistakes while you write and where a name comes from. Needs a small program per language."));
     out.child(switch_line(ui, &Settings::close_brackets, "Close brackets and quotes", "Writing ( adds the ) behind it."));
@@ -118,17 +127,64 @@ Element title(Ui& ui, const std::function<void()>& open_file) {
     return out.child(look::button(ui, {.words = "Open the file", .icon = "File", .tip = "settings.json, for those who like to type", .click = open_file, .small = true}));
 }
 
+// The list of shortcuts alone is five windows long: one press leads to each part.
+Element ways(Ui& ui, const std::vector<Extra>& extras) {
+    std::vector<std::string> parts = {"Look", "Writing", "Shortcuts"};
+    for (const Extra& extra : extras) parts.push_back(extra.title);
+    Element out = div().flex_row().gap(2).pt(8).mx(-9); // the words, not the buttons, begin where the title does
+    for (const std::string& name : parts) {
+        const auto go = [&ui, key = key_of_part(name)] {
+            look::first_control(ui, key);
+            ui.scroll_into_view(key);
+        };
+        out.child(look::button(ui, {.words = name, .click = go, .small = true, .quiet = true}));
+    }
+    return out;
+}
+
+// For whoever reads the page without a mouse.
+bool move_page(Ui& ui, float height, int key) {
+    const float now = ui.scroll_offset(kScroll);
+    const float most = ui.scroll_max(kScroll);
+    const auto go = [&ui, most](float y) { return ui.set_scroll_offset(kScroll, std::clamp(y, 0.0f, most)), true; };
+    switch (key) {
+    case keys::kDown: return go(now + kStep);
+    case keys::kUp: return go(now - kStep);
+    case keys::kPageDown: return go(now + height - kStep);
+    case keys::kPageUp: return go(now - height + kStep);
+    case keys::kHome: return go(0);
+    case keys::kEnd: return go(most);
+    default: return false;
+    }
+}
+
+// The page has the keyboard when it opens. Later a control in it has, and what
+// that has no use for comes here as well.
+void listen_to_keys(Ui& ui, Element& page) {
+    const auto height = std::make_shared<float>(0.0f);
+    page.key(kPage).focusable().on_layout([height](bamboo::Rect box) { *height = box.h; });
+    page.on_key([&ui, height](int key, int action, int mods) {
+        if (action == kReleased) return false;
+        if (key == keys::kTab && (mods & ~keys::kShift) == 0) return look::next_control(ui, mods != 0), true;
+        return mods == 0 && move_page(ui, *height, key);
+    });
+}
+
 } // namespace
+
+void focus_settings_page(Ui& ui) { ui.request_focus(kPage); }
 
 Element settings_page(Ui& ui, const std::vector<keys::Command>& commands, const std::vector<Extra>& extras, const std::function<void()>& open_file) {
     Element column = div().flex_col().full_width().max_w(px(kColumn));
-    column.child(title(ui, open_file)).child(look_group(ui)).child(writing_group(ui));
-    column.child(heading("Shortcuts")).child(shortcuts_view(ui, commands));
-    for (const Extra& extra : extras) column.child(heading(extra.title)).child(extra.build(ui));
+    column.child(title(ui, open_file)).child(ways(ui, extras)).child(look_group(ui)).child(writing_group(ui));
+    column.child(part("Shortcuts").child(shortcuts_view(ui, commands)));
+    for (const Extra& extra : extras) column.child(part(extra.title).child(extra.build(ui)));
     // The room around the column belongs to the content: the scroll bar stays
     // at the edge of the page.
     Element room = div().flex_col().items_center().full_width().shrink(0).px(24).pt(30).pb(60);
-    return look::scroll_area("settings").bg(tokens().slab).child(room.child(std::move(column)));
+    Element page = look::scroll_area(kScroll).bg(tokens().slab).child(room.child(std::move(column)));
+    listen_to_keys(ui, page);
+    return page;
 }
 
 } // namespace guoi::settings

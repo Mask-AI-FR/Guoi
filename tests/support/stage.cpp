@@ -68,6 +68,20 @@ void Stage::State::enter() {
     }
 }
 
+bool StageUi::scroll_into_view(std::string_view key, float margin) {
+    const NodeId id = element_named(frame(), key);
+    if (!inner || id == bamboo::kInvalidNode) return false;
+    for (NodeId at = frame().node(id).parent; at != bamboo::kInvalidNode; at = frame().node(at).parent) {
+        const Node& area = frame().node(at);
+        if (!area.style.scroll.enabled || area.scroll_max <= 0 || area.scroll_key.empty()) continue;
+        const float wanted = area.scroll_offset + frame().node(id).rect.y - area.rect.y - margin;
+        inner->set_scroll_offset(area.scroll_key, std::clamp(wanted, 0.0f, area.scroll_max));
+        dirty = true;
+        return true;
+    }
+    return false;
+}
+
 // ── The keyboard ───────────────────────────────────────────────────────────
 
 bool Stage::State::take_global(int key, int mods, char32_t label) {

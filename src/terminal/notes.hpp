@@ -10,6 +10,7 @@ struct End {
     int code = 0;        // more than 128: a signal ended it
     double seconds = 0;
     bool asked = false;  // somebody pressed Stop
+    bool unused = false; // nobody had typed anything into it
 };
 
 // No error: it came to its end, or somebody stopped it.

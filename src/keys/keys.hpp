@@ -44,10 +44,11 @@ struct Chord {
 // Which part of the window must have the keyboard for a shortcut to work. The
 // menu and the list of commands run a command whatever has the keyboard.
 enum class Focus {
-    any,       // everywhere; in a terminal only with keys no program there needs
-    code,      // only in the code
-    terminal,  // only in a terminal
-    everywhere // also in a terminal
+    any,        // everywhere; in a terminal only with keys no program there needs
+    code,       // only in the code
+    terminal,   // only in a terminal
+    everywhere, // also in a terminal
+    prompt      // also in a terminal, but not while a program such as vim fills it
 };
 
 struct Command {
@@ -59,8 +60,9 @@ struct Command {
     Focus focus = Focus::any;
 };
 
-// What has the keyboard now.
-enum class Holder { code, terminal, other };
+// What has the keyboard now. A program is one that fills a terminal (vim, nano,
+// htop): there nearly every key means something of its own.
+enum class Holder { code, terminal, other, program };
 
 // The command a key press means, or nothing. Shortcuts are looked up here and
 // nowhere else, so the user's own choices work for all of them.

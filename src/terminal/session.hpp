@@ -58,9 +58,9 @@ public:
     [[nodiscard]] int code() const;        // once it has ended
     [[nodiscard]] double seconds() const;  // how long it ran, or runs already
     [[nodiscard]] bool failed() const;     // it ended with an error of its own
-    // It could not even begin: a shell with a broken setting, say. Its words
-    // are the only help there is, so they should stay on the screen.
-    [[nodiscard]] bool failed_at_once() const;
+    // It failed before anybody used it: a shell with a broken setting, say. Its
+    // words are the only help there is, so they should stay on the screen.
+    [[nodiscard]] bool never_began() const;
     [[nodiscard]] bool was_stopped() const; // with end()
     [[nodiscard]] bool is_gone() const; // like the hook, for somebody who waits
     // Something works in it: a command, or what the shell has started.

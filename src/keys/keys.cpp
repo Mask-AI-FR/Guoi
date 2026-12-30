@@ -134,11 +134,13 @@ bool no_program_needs(const Chord& chord) {
 }
 
 bool works_there(Focus focus, const Chord& chord, Holder holder) {
+    const bool in_terminal = holder == Holder::terminal || holder == Holder::program;
     switch (focus) {
     case Focus::everywhere: return true;
-    case Focus::any: return holder != Holder::terminal || no_program_needs(chord);
+    case Focus::any: return !in_terminal || no_program_needs(chord);
+    case Focus::prompt: return holder != Holder::program || no_program_needs(chord);
     case Focus::code: return holder == Holder::code;
-    case Focus::terminal: return holder == Holder::terminal;
+    case Focus::terminal: return in_terminal;
     }
     return false;
 }

@@ -284,6 +284,12 @@ stopped (`MERGE_HEAD` and the like). Without it, every changed file is copied.
   the background, as with any terminal.
 * Programs get Ctrl with a letter, Alt and the F keys. Ctrl with Shift, with Tab
   or with a few signs means in a terminal what it means everywhere (`keys::find`).
+  A command can also ask to work at a prompt (`Focus::prompt`): its key goes to
+  a program only while that fills the terminal, as vim and nano do.
+* Ctrl+S does not stop the output, as it does in other terminals: in an editor it
+  is a habit, and only few know that Ctrl+Q would bring the terminal back.
+* A shell that fails before anybody typed into it keeps its tab: its words are
+  the only help there is. One that was used closes it, with any code.
 * A sign that neither Inter nor Obel Mono has comes from the fonts of this
   computer, in the order `fc-match` gives (`src/look/fonts.hpp`).
 

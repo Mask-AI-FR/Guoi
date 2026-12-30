@@ -1,6 +1,7 @@
 #include "terminal/program.hpp"
 
 #include "platform/pidfd.hpp"
+#include "platform/process.hpp"
 
 #include <fcntl.h>
 #include <poll.h>
@@ -19,8 +20,6 @@
 #include <mutex>
 #include <optional>
 #include <thread>
-
-extern char** environ;
 
 namespace guoi::terminal {
 
@@ -67,11 +66,10 @@ std::vector<std::string> environment_of(const Program::Start& start) {
         {"TERM", "xterm-256color"}, {"COLORTERM", "truecolor"}, {"TERM_PROGRAM", "guoi"}, {"PWD", start.folder}};
     own.insert(own.end(), start.environment.begin(), start.environment.end());
     std::vector<std::string> out;
-    for (char** entry = environ; *entry; ++entry) {
-        const std::string_view text(*entry);
-        const std::string_view name = text.substr(0, text.find('='));
+    for (const std::string& text : platform::environment()) {
+        const std::string_view name = std::string_view(text).substr(0, text.find('='));
         const bool replaced = std::any_of(own.begin(), own.end(), [name](const auto& pair) { return pair.first == name; });
-        if (!replaced && !is_about_another_terminal(name)) out.emplace_back(text);
+        if (!replaced && !is_about_another_terminal(name)) out.push_back(text);
     }
     for (const auto& [name, value] : own) out.push_back(name + "=" + value);
     return out;
@@ -103,6 +101,9 @@ std::pair<Handle, std::string> open_terminal(Size size) {
     termios modes{};
     if (::tcgetattr(ours.number, &modes) == 0) {
         modes.c_iflag |= IUTF8; // so that Backspace takes a whole "é" away
+        // Ctrl+S would stop the output until Ctrl+Q. In an editor it is a
+        // habit, and a terminal that says nothing any more looks broken.
+        modes.c_iflag &= ~static_cast<tcflag_t>(IXON);
         ::tcsetattr(ours.number, TCSANOW, &modes);
     }
     set_size(ours.number, size);

@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace guoi;
@@ -17,6 +18,18 @@ namespace {
 bamboo::Element page(bamboo::Ui& ui) {
     bamboo::Element root = bamboo::div().flex_col().size_full();
     root.child(settings::settings_page(ui, test::sample_commands(), {}, [] { look::say("the file opens"); }));
+    return root.child(look::overlays(ui));
+}
+
+// The page with a part of somebody else at its end, and with the keyboard, as
+// after Ctrl+comma. In a small window: most of it has to be scrolled to.
+bamboo::Element opened_page(bamboo::Ui& ui, bool& opened) {
+    const settings::Extra more{"Languages", [](bamboo::Ui& inside) {
+        return bamboo::div().flex_col().h(bamboo::px(900)).child(look::button(inside, {.words = "Install", .click = [] {}}));
+    }};
+    if (!std::exchange(opened, true)) settings::focus_settings_page(ui);
+    bamboo::Element root = bamboo::div().flex_col().size_full();
+    root.child(settings::settings_page(ui, test::sample_commands(), {more}, [] {}));
     return root.child(look::overlays(ui));
 }
 
@@ -146,8 +159,52 @@ TEST_CASE("everything on the page is reached with the keyboard") {
         if (!stops.empty() && now == stops.front()) break;
         stops.push_back(now);
     }
-    CHECK(stops.size() == 14); // the file, two choices, four for the sizes, six boxes, the search
+    CHECK(stops.size() == 18); // the page, the file, three parts, two choices, four for the sizes, six boxes, the search
     CHECK(std::ranges::count(stops, std::string("settings/search")) == 1);
+}
+
+TEST_CASE("the page has the keyboard when it opens: it moves with the arrows, and Tab goes to its first control") {
+    const test::OwnFolder folder;
+    look::close_overlays();
+    bool opened = false;
+    test::Stage stage([&opened](bamboo::Ui& ui) { return opened_page(ui, opened); }, 900, 600);
+    if (!stage.works()) return;
+    stage.press(keys::kHome); // bamboui remembers how far another test scrolled
+    const float top = stage.place_of("Accent").y;
+    stage.press(keys::kDown);
+    CHECK(stage.place_of("Accent").y == doctest::Approx(top - 60));
+    stage.press(keys::kUp);
+    CHECK(stage.place_of("Accent").y == doctest::Approx(top));
+    CHECK_FALSE(stage.shows("Save when I go to another window"));
+    stage.press(keys::kPageDown);
+    CHECK(stage.shows("Save when I go to another window"));
+    CHECK_FALSE(stage.shows("Accent"));
+    stage.press(keys::kEnd);
+    CHECK_FALSE(stage.shows("Save when I go to another window"));
+    stage.press(keys::kHome);
+    CHECK(stage.place_of("Accent").y == doctest::Approx(top));
+    stage.press(keys::kTab);
+    CHECK(stage.keyboard() == "look/button/Open the file");
+    stage.press(keys::kPageDown); // no use for the button, so the page takes it
+    CHECK_FALSE(stage.shows("Accent"));
+}
+
+TEST_CASE("the words under the title lead to the parts of the page") {
+    const test::OwnFolder folder;
+    look::close_overlays();
+    bool opened = false;
+    test::Stage stage([&opened](bamboo::Ui& ui) { return opened_page(ui, opened); }, 900, 600);
+    if (!stage.works()) return;
+    stage.press(keys::kHome);
+    REQUIRE(stage.click("Shortcuts"));
+    CHECK(stage.shows("Find a command, or keys such as Ctrl K"));
+    CHECK(stage.place_of("Shortcuts").y < 60);
+    CHECK(stage.keyboard() == "settings/search"); // typing finds a command right away
+    stage.press(keys::kTab);
+    stage.press(keys::kHome);
+    REQUIRE(stage.click("Languages"));
+    CHECK(stage.place_of("Languages").y < 60);
+    CHECK(stage.keyboard() == "look/button/Install");
 }
 
 TEST_CASE("the arrows go through the list while the search keeps the keyboard") {

@@ -1,3 +1,4 @@
+#include "keys/keys.hpp"
 #include "terminal/helpers.hpp"
 #include "terminal/notes.hpp"
 #include "terminal/session.hpp"
@@ -47,6 +48,16 @@ struct Run {
 };
 
 } // namespace
+
+TEST_CASE("Ctrl+S does not freeze what a program writes") {
+    const test::Home home("session-test");
+    Run run("cat");
+    run.type("bread\n");
+    REQUIRE(run.says("bread\nbread\n")); // what was typed, and what the program made of it
+    Session::Turn(*run.session)->sign('s', keys::kCtrl);
+    run.type("cake\n");
+    CHECK(run.says("cake\n"));
+}
 
 TEST_CASE("how long something took, in words") {
     CHECK(duration(0) == "0.0 s");

@@ -214,7 +214,7 @@ void Terminals::State::ended(int number) {
     platform::repaint();
     const Session& session = *found->pane->session;
     if (found->run.empty()) {
-        if (!session.failed_at_once()) close_now(found->id);
+        if (!session.never_began()) close_now(found->id);
     } else if (!session.was_stopped() && hooks.ran) {
         hooks.ran(session.code());
     }

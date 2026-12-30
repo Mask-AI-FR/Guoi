@@ -32,7 +32,7 @@ private:
     std::string m_last = "Nothing pressed yet";
     std::string m_search = "price";
     std::string m_empty;
-    std::string m_long = "/home/julien/work/bakery/a folder with a very long name/and one more/prices.py";
+    std::string m_long = "/home/ada/work/bakery/a folder with a very long name/and one more/prices.py";
     std::string m_message;
 };
 
@@ -108,6 +108,7 @@ inline bamboo::Element WidgetPage::buttons(bamboo::Ui& ui) {
     out.child(look::button(ui, {.words = "Delete 3 files", .main = true, .click = pressed("Delete 3"), .risky = true}));
     out.child(look::button(ui, {.words = "Stage", .icon = "Add", .click = pressed("Stage"), .small = true}));
     out.child(look::button(ui, {.words = "Undo", .click = pressed("Undo"), .small = true}));
+    out.child(look::button(ui, {.words = "Shortcuts", .click = pressed("Shortcuts"), .small = true, .quiet = true}));
     return out;
 }
 

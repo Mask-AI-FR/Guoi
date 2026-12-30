@@ -17,7 +17,9 @@
 #include <cerrno>
 #include <chrono>
 #include <cstdlib>
+#include <fstream>
 #include <mutex>
+#include <optional>
 #include <thread>
 
 extern char** environ;
@@ -64,16 +66,24 @@ struct Child {
     Child& operator=(const Child&) = delete;
 };
 
+// Written before there is a second thread, and only read after that.
+std::optional<std::vector<std::string>> g_kept_environment;
+
+std::vector<std::string> environment_now() {
+    std::vector<std::string> out;
+    for (char** entry = environ; *entry; ++entry) out.emplace_back(*entry);
+    return out;
+}
+
 std::vector<std::string> environment_of(const Command& command) {
     std::vector<std::string> out;
-    for (char** entry = environ; *entry; ++entry) {
-        const std::string_view text(*entry);
-        const std::string_view name = text.substr(0, text.find('='));
+    for (const std::string& text : environment()) {
+        const std::string_view name = std::string_view(text).substr(0, text.find('='));
         const bool replaced = std::any_of(command.environment.begin(), command.environment.end(),
                                           [name](const auto& pair) { return pair.first == name; });
         const bool hidden = std::find(command.hidden.begin(), command.hidden.end(), name) != command.hidden.end();
         if (replaced || hidden) continue;
-        out.push_back(name == "PATH" ? "PATH=" + program_folders() : std::string(text));
+        out.push_back(name == "PATH" ? "PATH=" + program_folders() : text);
     }
     for (const auto& [name, value] : command.environment) out.push_back(name + "=" + value);
     return out;
@@ -85,6 +95,15 @@ std::vector<char*> pointers(std::vector<std::string>& texts) {
     for (std::string& text : texts) out.push_back(text.data());
     out.push_back(nullptr);
     return out;
+}
+
+// Refused when we step back further ourselves; the program then does it too.
+// Any other failure is no harm: it only runs as fast as everything else.
+void step_back(pid_t program, int nice) {
+    ::setpriority(PRIO_PROCESS, static_cast<id_t>(program), nice);
+    // Many kernels share the processors between the sessions first. There only
+    // the number of the session counts, and this program has one of its own.
+    std::ofstream("/proc/" + std::to_string(program) + "/autogroup") << nice;
 }
 
 // Starts the program in a session of its own. Stopping it then also stops what
@@ -117,8 +136,7 @@ bool launch(const Command& command, Child& child) {
     posix_spawn_file_actions_destroy(&actions);
     posix_spawnattr_destroy(&attributes);
     if (failed != 0) return false;
-    // Refused when we step back further ourselves; the program then does it too.
-    if (command.nice > 0) ::setpriority(PRIO_PROCESS, static_cast<id_t>(child.id), command.nice);
+    if (command.nice > 0) step_back(child.id, command.nice);
     child.input.close_read();
     child.output.close_write();
     child.errors.close_write();
@@ -182,6 +200,10 @@ void ignore_broken_pipes() {
 }
 
 } // namespace
+
+void keep_environment() { g_kept_environment = environment_now(); }
+
+std::vector<std::string> environment() { return g_kept_environment ? *g_kept_environment : environment_now(); }
 
 std::string find_program(std::string_view name) {
     if (name.empty()) return {};
