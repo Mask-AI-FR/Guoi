@@ -233,6 +233,19 @@ TEST_CASE("what is laid over a row starts at its corner, and the ring of the key
     CHECK(places() == before);
 }
 
+TEST_CASE("a name with a limit leaves no hole behind it, short or long") {
+    std::string name = "a.py";
+    test::Stage stage(test::with_overlays([&name](bamboo::Ui&) {
+        bamboo::Element row = bamboo::div().flex_row().gap(8);
+        return row.child(look::label_up_to(120, name, look::tokens().text)).child(look::label("next", look::tokens().text));
+    }));
+    if (!stage.works()) return;
+    CHECK(stage.place_of("next").x - stage.place_of(name).x < 60);
+    name = "a_name_that_is_longer_than_anybody_has_room_for.py";
+    stage.draw();
+    CHECK(stage.place_of("next").x - stage.place_of(name).x == doctest::Approx(120 + 8));
+}
+
 TEST_CASE("a name with a line break in it stays in its row") {
     std::string words = "two lines.py";
     test::Stage stage(test::with_overlays([&words](bamboo::Ui& ui) {

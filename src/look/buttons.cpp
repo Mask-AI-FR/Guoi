@@ -48,6 +48,11 @@ Element label(std::string_view words, Color colour, float size) {
     return bamboo::text(text::all_seen(words)).text_size(size).text_color(colour).text_selectable(false).ellipsis();
 }
 
+Element label_up_to(float most, std::string_view words, Color colour, float size) {
+    const float width = std::ceil(bamboo::txt::api::measure(words, size).width) + 1;
+    return label(words, colour, size).w(px(std::min(width, most))).shrink(0);
+}
+
 Element button(Ui& ui, const Button& button) {
     const Paint paint = paint_of(button);
     const float side = (button.small ? 9.0f : 12.0f) - kFocusBorder;

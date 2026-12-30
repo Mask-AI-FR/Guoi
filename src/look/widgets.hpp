@@ -22,6 +22,9 @@ using bamboo::Element;
 using bamboo::Ui;
 
 [[nodiscard]] Element label(std::string_view words, Color colour, float size = kTextSize);
+// As wide as its words, `most` at most. A label with max_w() keeps the room of
+// all its words, so a long name has a hole behind its dots.
+[[nodiscard]] Element label_up_to(float most, std::string_view words, Color colour, float size = kTextSize);
 
 struct Button {
     std::string words;

@@ -63,7 +63,7 @@ Element TabRow::one(Ui& ui, const TabView& tab, bool chosen) {
     Element out = div().key("terminal-tab-" + std::to_string(tab.id)).flex_row().items_center().gap(6).h(px(kTab)).min_w(px(kShortestTab)).px(10).rounded(7).shrink(0);
     if (chosen) out.bg(tokens().raise);
     if (tab.mark != TabView::Mark::none) out.child(look::icon("Play", 11, colour_of(tab.mark)));
-    out.child(look::label(tab.name, chosen ? tokens().text : tokens().faint).max_w(px(kLongestName)));
+    out.child(look::label_up_to(kLongestName, tab.name, chosen ? tokens().text : tokens().faint));
     if (tab.rang) out.child(div().w(px(6)).h(px(6)).rounded(3).shrink(0).bg(tokens().warning));
     if (m_under_pointer == tab.id) out.child(cross(ui, callback([id = tab.id](TabRow& own) { own.m_hooks.close(id); })));
     if (!chosen) look::colour_when_hovered(out, bamboo::mix(tokens().slab, tokens().raise, 0.6f));

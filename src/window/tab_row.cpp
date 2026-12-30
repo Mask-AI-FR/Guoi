@@ -5,7 +5,6 @@
 #include "window/small_parts.hpp"
 #include "window/text_file.hpp"
 
-#include <bamboo/components/text/TextApi.hpp>
 #include <bamboo/core/dragdrop.hpp>
 
 #include <algorithm>
@@ -53,13 +52,6 @@ Element icon_of(const Tab& tab, const std::string& name) {
     return look::file_icon(tab.path.empty() ? "new.txt" : name, 16);
 }
 
-// As wide as its words, up to a limit. With the limit alone the tab keeps the
-// room of the whole name, and a long one has a hole behind its dots.
-Element words_up_to(float most, const std::string& words, bamboo::Color colour, float size) {
-    const float width = std::ceil(bamboo::txt::api::measure(words, size).width) + 1;
-    return look::label(words, colour, size).w(px(std::min(width, most))).shrink(0);
-}
-
 // The cross lies over the end of the name, so nothing moves when it comes.
 // `below` is the colour of the tab it lies on.
 Element cross(Ui& ui, bamboo::Color below, std::function<void()> close) {
@@ -98,8 +90,8 @@ Element TabRow::one(Ui& ui, const Tab& tab, const TabName& name, bool chosen) {
 
     Element words = part(div().flex_row().items_center().gap(8).h(px(28)).shrink(0));
     words.child(part(icon_of(tab, name.name)));
-    words.child(part(words_up_to(kLongestName, name.name, colour, look::kTextSize)));
-    if (!name.folder.empty()) words.child(part(words_up_to(kLongestFolder, name.folder, tokens().faint, look::kSmallText)));
+    words.child(part(look::label_up_to(kLongestName, name.name, colour)));
+    if (!name.folder.empty()) words.child(part(look::label_up_to(kLongestFolder, name.folder, tokens().faint, look::kSmallText)));
     if (is_gone(tab)) words.child(part(look::label("deleted", tokens().error, look::kSmallText)));
     if (is_unsaved(tab)) words.child(part(div().w(px(7)).h(px(7)).rounded(3.5f).mx(1).shrink(0).bg(tokens().soft)));
     // On the words and not on the tab, which watches the pointer for its cross.
