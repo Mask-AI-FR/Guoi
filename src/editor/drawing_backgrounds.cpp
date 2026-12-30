@@ -66,31 +66,36 @@ public:
         for (const RowPart& part : row_parts(m_scene, from, to)) add(part.row, static_cast<float>(part.from), static_cast<float>(part.to), colour);
     }
 
-    // The part of a range that is in one row. `over_end` shows that the line
-    // break is in it too.
-    void part(const Seen& seen, std::size_t from, std::size_t to, look::Color colour, bool over_end = false) {
-        const Layout::Row& row = m_scene.rows[static_cast<std::size_t>(seen.row - m_scene.first_row)];
-        const Line& line = m_scene.pane.layout.line(row.line);
-        const auto cell = [&](std::size_t place) {
-            const auto column = static_cast<int>(std::max(place, seen.line_start) - seen.line_start);
-            return static_cast<float>(line.cell_of(std::clamp(column, row.from, row.to)) - row.first_cell + row.indent);
-        };
-        const bool goes_on = over_end && row.last && to > seen.line_start + static_cast<std::size_t>(row.to);
-        add(seen.row, cell(from), cell(to) + (goes_on ? 0.6f : 0.0f), colour);
+    // The part of a range that is in one row.
+    void part(const Seen& seen, const Found& range, look::Color colour) { add(seen.row, cell_of(seen, range.from), cell_of(seen, range.to), colour); }
+
+    // Of a selection one also sees that the line break is in it.
+    void selected(const Seen& seen, const Cursor& cursor) {
+        const Layout::Row& row = row_of(seen);
+        const bool goes_on = row.last && cursor.to() > seen.line_start + static_cast<std::size_t>(row.to);
+        add(seen.row, cell_of(seen, cursor.from()), cell_of(seen, cursor.to()) + (goes_on ? 0.6f : 0.0f), look::tokens().select);
     }
 
     // A place without letters, such as the start of a line, still has to be seen.
     void spot(const Seen& seen, std::size_t place, look::Color colour) {
-        const Layout::Row& row = m_scene.rows[static_cast<std::size_t>(seen.row - m_scene.first_row)];
-        const auto column = static_cast<int>(place - seen.line_start);
-        if (column == row.to && !row.last) return; // it is the start of the next row
-        const auto cell = static_cast<float>(m_scene.pane.layout.line(row.line).cell_of(column) - row.first_cell + row.indent);
+        const Layout::Row& row = row_of(seen);
+        if (place == seen.line_start + static_cast<std::size_t>(row.to) && !row.last) return; // it is the start of the next row
+        const float cell = cell_of(seen, place);
         add(seen.row, cell - 1 / m_sizes.cell, cell + 1 / m_sizes.cell, colour);
     }
 
     std::vector<RectPaint> done() { return std::move(m_out); }
 
 private:
+    [[nodiscard]] const Layout::Row& row_of(const Seen& seen) const { return m_scene.rows[static_cast<std::size_t>(seen.row - m_scene.first_row)]; }
+
+    // Of a place outside the row, the nearest end of it.
+    [[nodiscard]] float cell_of(const Seen& seen, std::size_t place) const {
+        const Layout::Row& row = row_of(seen);
+        const auto column = static_cast<int>(std::max(place, seen.line_start) - seen.line_start);
+        return static_cast<float>(m_scene.pane.layout.line(row.line).cell_of(std::clamp(column, row.from, row.to)) - row.first_cell + row.indent);
+    }
+
     void add(int row, float from, float to, look::Color colour) {
         const float left = std::max(from * m_sizes.cell - m_scene.pane.screen.scroll_x(), -2.0f);
         const float right = std::min(to * m_sizes.cell - m_scene.pane.screen.scroll_x(), m_scene.width);
@@ -110,7 +115,7 @@ void add_found(const Scene& scene, Boxes& boxes) {
         each_in(seen, scene.pane.finding.places().list, [&](const Found& place) {
             const look::Color colour = place == here ? look::tokens().found_now : look::tokens().found;
             if (place.from == place.to) boxes.spot(seen, place.from, colour);
-            else boxes.part(seen, place.from, place.to, colour);
+            else boxes.part(seen, place, colour);
         });
     });
 }
@@ -120,7 +125,7 @@ bool is_found(const Pane& pane, const Cursor& cursor) { return pane.find_bar.ope
 void add_selections(const Scene& scene, Boxes& boxes) {
     each_seen(scene, [&](const Seen& seen) {
         each_in(seen, scene.pane.document.cursors(), [&](const Cursor& cursor) {
-            if (!cursor.empty() && !is_found(scene.pane, cursor)) boxes.part(seen, cursor.from(), cursor.to(), look::tokens().select, true);
+            if (!cursor.empty() && !is_found(scene.pane, cursor)) boxes.selected(seen, cursor);
         });
     });
 }
@@ -147,7 +152,7 @@ void add_same_words(const Scene& scene, Boxes& boxes) {
         const std::string& line = scene.pane.layout.line(scene.rows[static_cast<std::size_t>(seen.row - scene.first_row)].line).bytes();
         for (const std::size_t place : places_in(line, *wanted, seen.from - seen.line_start, seen.to - seen.line_start)) {
             const std::size_t from = seen.line_start + place;
-            if (!is_selected(scene.pane, from)) boxes.part(seen, from, from + wanted->words.size(), look::tokens().same);
+            if (!is_selected(scene.pane, from)) boxes.part(seen, {from, from + wanted->words.size()}, look::tokens().same);
         }
     });
 }

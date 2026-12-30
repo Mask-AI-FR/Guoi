@@ -30,7 +30,7 @@ void move_carets_out(Pane& pane) {
 // Everything that can be folded: what the language says, and whole functions.
 std::vector<Fold> all_parts(const Pane& pane) {
     std::vector<Fold> out = pane.syntax.folds();
-    for (const Bar& bar : bars(pane.syntax.symbols(), {}, pane.text(), 0, pane.text().line_count())) out.push_back(bar.whole);
+    for (const Bar& bar : bars(pane.syntax.symbols(), {}, pane.text(), {0, pane.text().line_count()})) out.push_back(bar.whole);
     std::erase_if(out, [](const Fold& part) { return part.last_line <= part.first_line; });
     std::sort(out.begin(), out.end(), [](const Fold& a, const Fold& b) { return a.first_line != b.first_line ? a.first_line < b.first_line : a.last_line > b.last_line; });
     out.erase(std::unique(out.begin(), out.end(), [](const Fold& a, const Fold& b) { return a.first_line == b.first_line; }), out.end());

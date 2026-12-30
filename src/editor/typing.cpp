@@ -29,7 +29,7 @@ bool put_sign(Pane& pane, Batch& batch, const Cursor& cursor, char sign) {
         }
         const std::string words = pane.text().slice(cursor.from(), cursor.to());
         const bool forward = cursor.head > cursor.anchor;
-        batch.put(cursor.from(), words.size(), typed + words + closing, forward ? 1 : 1 + words.size(), forward ? 1 + words.size() : 1);
+        batch.put(cursor.from(), words.size(), typed + words + closing, {forward ? 1 : 1 + words.size(), forward ? 1 + words.size() : 1});
         return false;
     }
     const std::size_t place = cursor.head;
@@ -42,7 +42,7 @@ bool put_sign(Pane& pane, Batch& batch, const Cursor& cursor, char sign) {
     const std::string_view before = bytes_before(line, at.column);
     const bool remembered = pane.document.cursors().size() <= Closers::kMostAtOnce;
     if (closing != '\0' && remembered && closes_itself(sign, before, bytes_after(line, at.column), in_words(pane, at))) {
-        batch.put(place, 0, typed + closing, 1, 1);
+        batch.put(place, 0, typed + closing, {1, 1});
         return true;
     }
     // A closing bracket at the start of a line stands under the line it closes.
@@ -74,7 +74,7 @@ void put_enter(Pane& pane, Batch& batch, const Cursor& cursor) {
     std::size_t to = cursor.to() + spaces;
     // A line with only its indent is left empty: spaces nobody sees are noise.
     if (cursor.empty() && !before.empty() && indent.size() == before.size() && spaces == after.size()) from -= before.size();
-    batch.put(from, to - from, std::move(inserted), caret, caret);
+    batch.put(from, to - from, std::move(inserted), {caret, caret});
 }
 
 // How many bytes Backspace takes: a whole step of the indent, a pair of empty

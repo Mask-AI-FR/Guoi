@@ -23,7 +23,9 @@ public:
     bool reveal(int line);
 
     void follow(const std::vector<text::Change>& changes);
-    // The language knows better where a part ends once it has read the new text.
+    // The language knows better where a part ends, such as before its closing
+    // bracket. A part never gets longer by that: a line somebody writes below it,
+    // and which belongs to it, would vanish under their hands.
     void refresh(const std::vector<syntax::Fold>& known);
 
     // Those that are not inside another folded one, in order.

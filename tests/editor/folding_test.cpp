@@ -26,7 +26,9 @@ const std::string kCode = "def one(a):\n"          // 0
                           "print(two())";          // 10
 
 struct Folded : Hands {
-    explicit Folded(const std::string& code = kCode) : Hands(code, guoi::syntax::language_for("shop.py"), {}) {
+    explicit Folded(const std::string& code = kCode, std::string_view file = "shop.py") : Hands(code, guoi::syntax::language_for(std::string(file)), {}) { read(); }
+    // The language reads the text, and says what belongs together.
+    void read() {
         guoi::platform::settle();
         build();
     }
@@ -123,12 +125,43 @@ TEST_CASE("a folded part stays folded while other lines are written, and opens f
     hands.click_bar(0);
     hands.caret_to({10, 0});
     hands.type("x");
-    guoi::platform::settle();
-    hands.build();
+    hands.read();
     CHECK(hands.shows_words("4 lines"));
     hands.caret_to({3, 0}); // from the list of problems, for example
     CHECK(hands.shows_words("return a + b"));
     CHECK_FALSE(hands.shows_words("4 lines"));
+}
+
+TEST_CASE("a line written below a folded part stays in sight, also when it belongs to it") {
+    Folded hands;
+    hands.click_bar(0);
+    hands.caret_to({5, 0});
+    hands.type("    more = a");
+    hands.read(); // the function ends here now
+    CHECK(hands.shows_words("more = a"));
+    CHECK(hands.shows_words("4 lines"));
+    hands.caret_to({10, 0});
+    hands.type("x");
+    hands.read();
+    CHECK(hands.shows_words("more = a"));
+    CHECK(hands.shows_words("4 lines"));
+    hands.click_bar(0);
+    CHECK(hands.shows_words("return a + b"));
+}
+
+TEST_CASE("a folded function keeps its closing bracket in sight, also while one writes in front of it") {
+    Folded hands("int one() {\n    return 1;\n}\n\nint two();", "shop.cpp");
+    hands.click_bar(0);
+    CHECK(hands.shows_words("1 line"));
+    CHECK(hands.shows_words("}"));
+    hands.caret_to({2, 0});
+    hands.type("more();");
+    hands.read();
+    CHECK(hands.shows_words("more();}"));
+    hands.press(guoi::keys::kEnter);
+    hands.read();
+    CHECK(hands.shows_words("more();"));
+    CHECK(hands.shows_words("1 line"));
 }
 
 TEST_CASE("undo of a change inside a folded part shows it") {

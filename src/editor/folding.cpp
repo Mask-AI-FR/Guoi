@@ -69,10 +69,9 @@ void Folding::follow(const std::vector<text::Change>& changes) {
 
 void Folding::refresh(const std::vector<Fold>& known) {
     for (Fold& fold : m_folded) {
-        for (auto same = place_of(known, fold.first_line); same != known.end() && same->first_line == fold.first_line; ++same) {
-            // Several can start at one line; the nearest end is the one that was meant.
-            if (std::abs(same->last_line - fold.last_line) <= 2) fold.last_line = same->last_line;
-        }
+        const auto same = place_of(known, fold.first_line);
+        if (same == known.end() || same->first_line != fold.first_line) continue;
+        if (same->last_line < fold.last_line && fold.last_line - same->last_line <= 2) fold.last_line = same->last_line;
     }
 }
 

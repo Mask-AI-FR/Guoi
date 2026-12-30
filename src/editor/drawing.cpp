@@ -31,7 +31,7 @@ Element draw_letters(const Scene& scene, int row, int caret_row) {
     const Unfinished* unfinished = scene.composing && row == caret_row ? &scene.composing->word : nullptr;
     const int from = static_cast<int>(pane.screen.scroll_x() / sizes.cell);
     const int to = from + static_cast<int>(scene.width / sizes.cell) + 2;
-    RowText content = row_text(pane.layout.line(at.line), at, pane.syntax.line(at.line), from, to, unfinished);
+    RowText content = row_text({pane.layout.line(at.line), at, pane.syntax.line(at.line), unfinished}, from, to);
     if (content.text.empty()) return {};
     Element out = bamboo::text(content.text).absolute();
     out.left(kInset + static_cast<float>(content.cell) * sizes.cell - pane.screen.scroll_x()).top(scene.y_of(row) + sizes.lift);
@@ -86,7 +86,7 @@ Scene scene_of(Pane& pane) {
     if (scene.width <= 0) scene.width = pane.ui ? pane.ui->width() : 0;
     for (int row = first; row < end; ++row) scene.rows.push_back(pane.layout.row(row));
     if (scene.rows.empty()) return scene;
-    scene.bars = bars(pane.syntax.symbols(), pane.syntax.folds(), pane.text(), scene.rows.front().line, scene.rows.back().line);
+    scene.bars = bars(pane.syntax.symbols(), pane.syntax.folds(), pane.text(), {scene.rows.front().line, scene.rows.back().line});
     return scene;
 }
 

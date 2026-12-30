@@ -15,7 +15,7 @@ public:
     // Replaces text at one cursor, which ends up behind what was put in.
     void put(std::size_t at, std::size_t removed, std::string inserted);
     // The same, with the cursor inside what was put in, counted from its start.
-    void put(std::size_t at, std::size_t removed, std::string inserted, std::size_t anchor, std::size_t head);
+    void put(std::size_t at, std::size_t removed, std::string inserted, const Cursor& inside);
     // Nothing happens at this one; it only moves along.
     void stay(const Cursor& cursor);
 

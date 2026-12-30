@@ -66,7 +66,8 @@ std::string visible(char32_t control) {
 
 } // namespace
 
-RowText row_text(const Line& line, const Layout::Row& row, const std::vector<Span>& colours, int from, int to, const Unfinished* unfinished) {
+RowText row_text(const RowSource& source, int from, int to) {
+    const auto& [line, row, colours, unfinished] = source;
     const std::string_view bytes = line.bytes();
     const int skipped = std::max(from - row.indent, 0);
     int column = std::max(line.column_at(static_cast<float>(row.first_cell + skipped), false), row.from);

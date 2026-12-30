@@ -151,7 +151,7 @@ void new_line(Pane& pane, bool above) {
             const std::string line = pane.text().line(place.line);
             const std::string indent(indent_of(line));
             if (above) {
-                batch.put(pane.text().line_start(place.line), 0, indent + "\n", indent.size(), indent.size());
+                batch.put(pane.text().line_start(place.line), 0, indent + "\n", {indent.size(), indent.size()});
                 continue;
             }
             const bool deeper = opened_by(pane, {place.line, static_cast<int>(line.size())}, line, "").deeper;

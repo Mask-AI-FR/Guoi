@@ -5,6 +5,7 @@
 #include "syntax/syntax.hpp"
 #include "text/text.hpp"
 
+#include <utility>
 #include <vector>
 
 namespace guoi::editor {
@@ -15,9 +16,9 @@ struct Bar {
     syntax::Fold whole; // what a click folds: a class with all its functions
 };
 
-// The bars between two lines of the file, in order, never over each other.
+// The bars from the first to the last of two lines, in order, never over each other.
 [[nodiscard]] std::vector<Bar> bars(const std::vector<syntax::Symbol>& symbols, const std::vector<syntax::Fold>& folds, const text::Text& text,
-                                    int first_line, int last_line);
+                                    std::pair<int, int> lines);
 // The bar beside a line, or nothing.
 [[nodiscard]] const Bar* bar_at(const std::vector<Bar>& bars, int line);
 

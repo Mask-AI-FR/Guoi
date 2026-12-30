@@ -47,8 +47,8 @@ void change_case(Pane& pane, bool upper) {
             }
             std::string changed = with_case(pane.text().slice(from, to), upper);
             const std::size_t size = changed.size();
-            if (word) batch.put(from, to - from, std::move(changed), cursor.head - from, cursor.head - from);
-            else batch.put(from, to - from, std::move(changed), cursor.head > cursor.anchor ? 0 : size, cursor.head > cursor.anchor ? size : 0);
+            if (word) batch.put(from, to - from, std::move(changed), {cursor.head - from, cursor.head - from});
+            else batch.put(from, to - from, std::move(changed), {cursor.head > cursor.anchor ? 0 : size, cursor.head > cursor.anchor ? size : 0});
         }
         batch.run(pane);
     });

@@ -47,7 +47,7 @@ bool blank(const text::Text& text, int line) { return text.line(line).find_first
 // Cuts parts that contain others, so that every line has at most one bar.
 class Cutter {
 public:
-    Cutter(const text::Text& text, int first_line, int last_line) : m_text(text), m_first(first_line), m_last(last_line) {}
+    Cutter(const text::Text& text, std::pair<int, int> lines) : m_text(text), m_first(lines.first), m_last(lines.second) {}
 
     void add(Part part) {
         while (!m_open.empty() && m_open.back().part.lines.last_line < part.lines.first_line) close();
@@ -99,8 +99,8 @@ private:
 
 } // namespace
 
-std::vector<Bar> bars(const std::vector<syntax::Symbol>& symbols, const std::vector<Fold>& folds, const text::Text& text, int first_line, int last_line) {
-    Cutter cutter(text, first_line, last_line);
+std::vector<Bar> bars(const std::vector<syntax::Symbol>& symbols, const std::vector<Fold>& folds, const text::Text& text, std::pair<int, int> lines) {
+    Cutter cutter(text, lines);
     for (const Part& part : parts_of(symbols, folds)) cutter.add(part);
     return cutter.done();
 }

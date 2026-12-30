@@ -6,15 +6,15 @@ namespace guoi::editor {
 
 void Batch::put(std::size_t at, std::size_t removed, std::string inserted) {
     const std::size_t end = inserted.size();
-    put(at, removed, std::move(inserted), end, end);
+    put(at, removed, std::move(inserted), {end, end});
 }
 
-void Batch::put(std::size_t at, std::size_t removed, std::string inserted, std::size_t anchor, std::size_t head) {
+void Batch::put(std::size_t at, std::size_t removed, std::string inserted, const Cursor& inside) {
     const std::size_t end = std::max(at + removed, m_end);
     at = std::max(at, m_end);
     removed = end - at;
     const std::size_t start = at + m_added - m_removed;
-    m_after.push_back({start + std::min(anchor, inserted.size()), start + std::min(head, inserted.size())});
+    m_after.push_back({start + std::min(inside.anchor, inserted.size()), start + std::min(inside.head, inserted.size())});
     m_added += inserted.size();
     m_removed += removed;
     m_end = end;

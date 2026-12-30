@@ -109,7 +109,7 @@ bool press_margin(Pane& pane, float x, float y) {
     if (row < 0 || row >= pane.layout.rows()) return true;
     const int line = pane.layout.row(row).line;
     if (x >= sizes.bar - 5) {
-        const std::vector<Bar> all = bars(pane.syntax.symbols(), pane.syntax.folds(), pane.text(), line, line);
+        const std::vector<Bar> all = bars(pane.syntax.symbols(), pane.syntax.folds(), pane.text(), {line, line});
         if (const Bar* bar = bar_at(all, line)) toggle_part(pane, bar->whole);
         return true;
     }

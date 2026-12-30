@@ -25,8 +25,15 @@ struct RowText {
     int cell = 0; // of the row, where the text starts
 };
 
+// What a row is made of.
+struct RowSource {
+    const Line& line;
+    const Layout::Row& row;
+    const std::vector<syntax::Span>& colours;
+    const Unfinished* unfinished = nullptr;
+};
+
 // `from` and `to` are the cells of the row that can be seen.
-[[nodiscard]] RowText row_text(const Line& line, const Layout::Row& row, const std::vector<syntax::Span>& colours, int from, int to,
-                               const Unfinished* unfinished = nullptr);
+[[nodiscard]] RowText row_text(const RowSource& source, int from, int to);
 
 } // namespace guoi::editor
