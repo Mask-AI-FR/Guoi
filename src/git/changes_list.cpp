@@ -100,7 +100,9 @@ Element changes_list(Ui& ui, const ChangesList& list) {
     constexpr int kSpare = 12; // rows built above and below what is seen
     const int all = static_cast<int>(list.status.files.size());
     const float height = list.area.h > 0 ? list.area.h : ui.height();
-    const int top = static_cast<int>(ui.scroll_offset(kChangesList) / look::kRow);
+    // Where this was scrolled to can be behind the end now: there were more files.
+    const float lowest = std::max(0.0f, static_cast<float>(all) * look::kRow - height);
+    const int top = static_cast<int>(std::min(ui.scroll_offset(kChangesList), lowest) / look::kRow);
     const int first = std::clamp(top - kSpare, 0, all);
     const int last = std::clamp(top + static_cast<int>(height / look::kRow) + 2 + kSpare, first, all);
     Element out = look::scroll_area(kChangesList).grow().min_h(px(0)).key(kChangesList).focusable();

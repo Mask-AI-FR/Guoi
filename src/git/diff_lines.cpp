@@ -194,7 +194,9 @@ Element diff_lines(Ui& ui, const DiffLines& lines) {
     const Sizes sizes = sizes_of(lines);
     const float row = sizes.row;
     const int all = static_cast<int>(lines.rows.size());
-    const int top = static_cast<int>((ui.scroll_offset(lines.key) - kDiffTop) / row);
+    // Where this was scrolled to can be behind the end now: there was more to show.
+    const float lowest = std::max(0.0f, kDiffTop + static_cast<float>(all) * row + kDiffBottom - lines.height);
+    const int top = static_cast<int>((std::min(ui.scroll_offset(lines.key), lowest) - kDiffTop) / row);
     const int first = std::clamp(top - kSpareRows, 0, all);
     const int last = std::clamp(top + static_cast<int>(lines.height / row) + 2 + kSpareRows, first, all);
 
