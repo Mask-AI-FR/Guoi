@@ -63,7 +63,7 @@ ReplaceOrder SearchView::State::order_for(const Results::Row& row) const {
     for (std::size_t i = 0; i < file.hits.size(); ++i) {
         const Hit& hit = file.hits[i];
         if (row.hit && *row.hit != i) out.others.push_back(hit.range);
-        else out.places.push_back({hit.range, replaced(hit, answer.question.wanted, replacement)});
+        else out.places.push_back({hit.range, replaced(hit, answer.question.wanted, replacement), number_of(hit.line)});
     }
     return out;
 }

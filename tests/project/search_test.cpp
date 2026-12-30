@@ -41,7 +41,7 @@ struct Answer {
         for (int i = 0; i < static_cast<int>(file->hits.size()); ++i) {
             const Hit& hit = file->hits[static_cast<std::size_t>(i)];
             if (only >= 0 && only != i) out.others.push_back(hit.range);
-            else out.places.push_back({hit.range, replaced(hit, wanted, replacement)});
+            else out.places.push_back({hit.range, replaced(hit, wanted, replacement), number_of(hit.line)});
         }
         return out;
     }
@@ -206,6 +206,9 @@ TEST_CASE("a file that changed after the search is left alone") {
     project.write("orders.py", "x\ntea\n");
     CHECK(plan_replace(answer.order("orders.py", tea, "coffee"), tea, "coffee").trouble == "It changed after the search");
     CHECK(project.text("orders.py") == "x\ntea\n");
+    // The word is where it was, but its line is another one: it may be done already.
+    project.write("orders.py", "teapot\n");
+    CHECK(plan_replace(answer.order("orders.py", tea, "teapot"), tea, "teapot").trouble == "It changed after the search");
     // Between working it out and writing it, too.
     const ReplacePlan plan = plan_replace(answer.order("prices.py", tea, "coffee"), tea, "coffee");
     REQUIRE(plan.trouble.empty());

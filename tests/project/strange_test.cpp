@@ -145,3 +145,27 @@ TEST_CASE("a file that may only be read is left alone and named") {
     CHECK(desk.bakery.text("web/cart.ts") == "const cart = [];\nlet cost = 0;");
     if (const char* folder = std::getenv("GUOI_PICTURES")) CHECK(desk.stage->save(std::string(folder) + "/read-only.png"));
 }
+
+TEST_CASE("a file with two names is replaced once, however many files are between them") {
+    test::SearchDesk desk;
+    fs::remove_all(desk.bakery.path / "shop");
+    fs::remove_all(desk.bakery.path / "web");
+    fs::create_hard_link(desk.bakery.write("a.txt", "tea\n"), desk.bakery.path / "y.txt");
+    write_plainly(desk.bakery.outside / "shared.txt", "tea\n");
+    for (const char* name : {"b.txt", "z.txt"}) fs::create_symlink(desk.bakery.outside / "shared.txt", desk.bakery.path / name);
+    // More than are worked on at a time: the last ones are read when the first are written.
+    for (int i = 0; i < 100; ++i) desk.bakery.write("m" + std::to_string(i) + ".txt", "tea\n");
+    desk.open();
+    if (!desk.stage->works()) return;
+    desk.look_for("tea");
+    REQUIRE(desk.sees("104 matches in 104 files"));
+    desk.stage->press('H', keys::kCtrl | keys::kShift);
+    desk.stage->type("teapot"); // the old word is in the new one, at the same place
+    desk.stage->press(keys::kEnter, keys::kCtrl);
+    desk.stage->press(keys::kEnter);
+    CHECK(desk.sees("Replaced 102 matches in 102 files. 2 files were left alone"));
+    for (const char* name : {"a.txt", "b.txt", "m99.txt", "y.txt", "z.txt"}) CHECK_MESSAGE(desk.bakery.text(name) == "teapot\n", name);
+    // They were looked at again, and the list says what is in them now.
+    REQUIRE(desk.sees("2 matches in 2 files"));
+    CHECK(desk.stage->shows("y.txt"));
+}

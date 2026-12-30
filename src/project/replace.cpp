@@ -19,6 +19,7 @@ struct Found {
     std::size_t end = 0;
     text::Range range;
     std::string becomes;
+    std::size_t line = 0; // number_of() it
 };
 
 struct Again {
@@ -38,9 +39,11 @@ Again find_again(const ReplaceOrder& order, const text::SearchFor& wanted, const
     HitMaker maker(text, false);
     const text::Matcher::End end = matcher.each(text, [&](const text::Match& match) {
         if (match.start == match.end) return true;
-        const text::Range range = maker.make(match).range;
+        const Hit hit = maker.make(match);
+        const text::Range& range = hit.range;
         if (std::ranges::binary_search(order.places, range.start, {}, start_of_place)) {
-            out.chosen.push_back({match.start, match.end, range, wanted.pattern ? text::fill_in(replacement, match.groups) : replacement});
+            std::string becomes = wanted.pattern ? text::fill_in(replacement, match.groups) : replacement;
+            out.chosen.push_back({match.start, match.end, range, std::move(becomes), number_of(hit.line)});
         } else if (std::ranges::binary_search(order.others, range.start, {}, start_of)) {
             out.others.push_back(match.start);
         }
@@ -51,9 +54,11 @@ Again find_again(const ReplaceOrder& order, const text::SearchFor& wanted, const
 }
 
 // Fails closed: what is written has to be what the list showed, or nothing is.
+// The line counts too: a file with two names is in the list twice, and "tea",
+// already "teapot" under the first name, would become "teapotpot".
 bool as_it_was_shown(const ReplaceOrder& order, const Again& now) {
     return std::ranges::equal(now.chosen, order.places, [](const Found& found, const ReplaceOrder::Place& place) {
-        return found.range == place.range && found.becomes == place.becomes;
+        return found.range == place.range && found.becomes == place.becomes && found.line == place.line;
     });
 }
 

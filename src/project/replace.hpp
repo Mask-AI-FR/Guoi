@@ -1,5 +1,6 @@
 // Replacing what a search found, in one file. The file is read again first: only
-// matches that are still where they were are touched, all other bytes stay.
+// matches that still stand where the list showed them, in the same line, are
+// touched. All other bytes stay.
 #pragma once
 
 #include "platform/result.hpp"
@@ -19,6 +20,7 @@ struct ReplaceOrder {
     struct Place {
         text::Range range;
         std::string becomes; // as it was shown before somebody said yes
+        std::size_t line = 0; // number_of() the line it was shown in
     };
     std::string path;
     std::vector<Place> places;        // in the order of the file
