@@ -26,7 +26,9 @@ std::string times(int count, std::string_view piece) {
 }
 
 // What the window has to do for the bracket at a place and for a selection
-// that grows twelve times from there.
+// that grows twelve times from there. It looks at a few thousand lines at most,
+// so with a checker it takes its time in a small file too.
+constexpr double kMostWork = 200 * test::kSlower;
 double work_at(const File& file, Position caret) {
     const double begun = test::milliseconds_of(CLOCK_THREAD_CPUTIME_ID);
     (void)file.colours.brackets(caret);
@@ -137,7 +139,7 @@ TEST_CASE("a file that is nested very deep holds nobody up") {
     // The innermost pair has nothing between its two lines.
     CHECK(file.colours.folds().size() == static_cast<std::size_t>(levels - 1));
     CHECK(partner(file, {levels - 1, 0}) == std::to_string(levels + 1) + ":1");
-    CHECK(work_at(file, {levels - 1, 0}) < 200);
+    CHECK(work_at(file, {levels - 1, 0}) < kMostWork);
 }
 
 TEST_CASE("functions inside of functions are found, nine hundred levels deep, and quickly") {
@@ -156,7 +158,7 @@ TEST_CASE("brackets and growing are quick where a mistake puts everything into o
     platform::settle();
     CHECK(partner(file, {count / 2, 12}) == std::to_string(count / 2 + 1) + ":18");
     CHECK(partner(file, {0, 4}) == "none");
-    for (const Position caret : {Position{0, 4}, Position{count / 2, 8}, Position{count, 12}}) CHECK(work_at(file, caret) < 200);
+    for (const Position caret : {Position{0, 4}, Position{count / 2, 8}, Position{count, 12}}) CHECK(work_at(file, caret) < kMostWork);
 }
 
 TEST_CASE("the partner of a bracket is looked for in long lines too, but not forever") {
