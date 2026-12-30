@@ -1,13 +1,19 @@
 #include "look/fonts.hpp"
 
+#include "look/tokens.hpp"
+#include "support/stage.hpp"
+
+#include <bamboo/components/text/TextApi.hpp>
 #include <doctest/doctest.h>
 
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <utility>
 #include <vector>
 
+#include <sys/inotify.h>
 #include <unistd.h>
 
 using namespace guoi;
@@ -37,6 +43,33 @@ private:
     std::string m_before;
 };
 
+// The only other font there is, and whether somebody opened it. No font has to
+// be in it: who looks for a sign opens it before that is clear.
+class OnlyOtherFont {
+public:
+    OnlyOtherFont() : m_file(std::filesystem::temp_directory_path() / ("guoi-font-" + std::to_string(::getpid()) + ".ttf")), m_news(::inotify_init1(IN_NONBLOCK | IN_CLOEXEC)) {
+        std::ofstream(m_file) << "not a font";
+        ::inotify_add_watch(m_news, m_file.c_str(), IN_OPEN);
+        bamboo::txt::api::set_fallback_fonts({m_file.string()});
+    }
+    ~OnlyOtherFont() {
+        bamboo::txt::api::set_fallback_fonts({});
+        ::close(m_news);
+        std::filesystem::remove(m_file);
+    }
+    OnlyOtherFont(const OnlyOtherFont&) = delete;
+    OnlyOtherFont& operator=(const OnlyOtherFont&) = delete;
+
+    bool was_opened() {
+        char news[1024];
+        return ::read(m_news, news, sizeof news) > 0;
+    }
+
+private:
+    std::filesystem::path m_file;
+    int m_news;
+};
+
 } // namespace
 
 TEST_CASE("fonts for other signs: those for code first, each file once") {
@@ -51,6 +84,20 @@ esac)");
 TEST_CASE("a computer that can not list its fonts gives none") {
     const OwnFontList broken("echo 'Fontconfig error: no such thing'; exit 1");
     CHECK(look::fonts_of_this_computer().empty());
+}
+
+TEST_CASE("the numbers beside the code open no other font, a sign that needs one does") {
+    OnlyOtherFont font;
+    std::string words = "  1\n  2\n  3";
+    test::Stage stage([&words](bamboo::Ui&) {
+        bamboo::Element text = bamboo::text(words).font_family(look::kCodeFont).cell_grid(8).text_wrap(bamboo::TextWrap::NoWrap);
+        return bamboo::div().size_full().child(std::move(text));
+    });
+    if (!stage.works()) return;
+    CHECK_FALSE(font.was_opened());
+    words = "\u9EB5";
+    stage.draw();
+    CHECK(font.was_opened());
 }
 
 TEST_CASE("no code can run from the stack") {

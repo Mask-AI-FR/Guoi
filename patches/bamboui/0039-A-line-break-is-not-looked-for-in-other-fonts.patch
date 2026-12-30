@@ -1,0 +1,24 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Guoi builder <builder@guoi.invalid>
+Date: Thu, 31 Dec 2026 00:06:41 +0100
+Subject: [PATCH] A line break is not looked for in other fonts
+
+A line break is not looked for in other fonts. Text in cells keeps its line breaks while it is shaped, and most fonts have no such sign. The numbers beside the code were enough to open every font file of the computer, and to read a colour font to its end: 240 ms at the first text, and 10 MB of memory.
+---
+ src/text/font_db.cpp | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/src/text/font_db.cpp b/src/text/font_db.cpp
+index 158913a..9f1da57 100644
+--- a/src/text/font_db.cpp
++++ b/src/text/font_db.cpp
+@@ -1219,6 +1219,9 @@ ShapedRun shape_impl(FontId id, float px, std::string_view utf8, bool cell_mode,
+     // Re-acquired per call: loading a fallback face can reallocate the face
+     // vector, which would dangle a captured FaceEntry*.
+     auto face_for = [&](UChar32 cp) -> FontId {
++        // Never drawn, and most fonts have none: to look for one would open every
++        // font file of the computer.
++        if (cp == '\n') return id;
+         FaceEntry* primary = db().get(id);
+         if (primary && FT_Get_Char_Index(primary->ft, cp) != 0) return id;
+         const FontId fallback = fallback_font(uint32_t(cp));
