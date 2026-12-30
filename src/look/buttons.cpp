@@ -1,6 +1,7 @@
 // Words, buttons and the small signs beside them.
 #include "look/control.hpp"
 #include "look/widgets.hpp"
+#include "text/columns.hpp"
 
 #include <bamboo/components/text/TextApi.hpp>
 
@@ -44,7 +45,7 @@ void show_keyboard(Element& out, const Button& button, const Paint& paint, bool 
 } // namespace
 
 Element label(std::string_view words, Color colour, float size) {
-    return bamboo::text(words).text_size(size).text_color(colour).text_selectable(false).ellipsis();
+    return bamboo::text(text::all_seen(words)).text_size(size).text_color(colour).text_selectable(false).ellipsis();
 }
 
 Element button(Ui& ui, const Button& button) {

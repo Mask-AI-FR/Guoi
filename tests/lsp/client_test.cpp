@@ -267,6 +267,9 @@ TEST_CASE("a server may change files of the project, but no others" * kSkip) {
     Desk outside("good");
     CHECK_FALSE(edit(outside, "/etc/hosts"));
     CHECK(outside.applied.empty());
+    Desk around("good");
+    CHECK_FALSE(edit(around, around.server.folder() + "/../hosts"));
+    CHECK(around.applied.empty());
     Desk inside("good");
     CHECK(edit(inside, inside.file));
     REQUIRE(inside.applied.size() == 1);

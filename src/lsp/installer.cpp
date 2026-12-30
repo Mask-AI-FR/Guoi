@@ -25,6 +25,7 @@ using Step = std::function<void(const std::string&)>;
 
 constexpr std::chrono::milliseconds kLookAgain(100);
 constexpr std::uint64_t kMegabyte = 1000 * 1000;
+constexpr const char* kWrongFile = "What arrived is not the file Guoi expects, so it was thrown away.";
 
 // Two windows may install the same server at the same moment.
 std::string unique_ending() {
@@ -92,6 +93,7 @@ std::string reason_of(int curl_code) {
     case 5: case 6: case 7: return "There is no way to the internet right now. Check the connection and try again.";
     case 18: case 28: case 52: case 56: return "The connection broke. Try again.";
     case 22: return "The file is not there any more.";
+    case 63: return kWrongFile;
     case 23: return "The disk is full or cannot be written.";
     case 35: case 51: case 58: case 60: case 77: return "The other side could not prove who it is, so nothing was downloaded.";
     default: return "The download failed (curl " + std::to_string(curl_code) + ").";
@@ -116,9 +118,13 @@ Outcome fetch(const Recipe& recipe, const Workshop& workshop, const platform::Ca
     command.words = {"curl",          "-q",         "--parallel",        "--parallel-max", "6",  "--fail-early", "--fail",       "--location",   "--max-redirs", "5",
                      "--proto",       "=https",     "--proto-redir",     "=https",         "--tlsv1.2", "--connect-timeout", "20", "--speed-limit", "1000", "--speed-time", "30",
                      "--silent",      "--show-error"};
+    // A file without an end would fill the disk before its fingerprint is looked at.
+    std::uint64_t largest = 0;
     for (std::size_t i = 0; i < recipe.downloads.size(); ++i) {
         command.words.insert(command.words.end(), {"--output", download_place(workshop, i).string(), recipe.downloads[i].url});
+        largest = std::max(largest, recipe.downloads[i].bytes);
     }
+    command.words.insert(command.words.end(), {"--max-filesize", std::to_string(largest)});
     const std::uint64_t whole = recipe.download_size();
     const auto look = [&] {
         const std::uint64_t part = std::min(size_so_far(workshop, recipe.downloads.size()), whole);
@@ -143,7 +149,7 @@ Outcome open_downloads(const Recipe& recipe, const Workshop& workshop, const Ste
     step("Checking");
     for (std::size_t i = 0; i < recipe.downloads.size(); ++i) {
         if (!is_right(download_place(workshop, i), recipe.downloads[i].sha256)) {
-            return Outcome::failed("What arrived is not the file Guoi expects, so it was thrown away.");
+            return Outcome::failed(kWrongFile);
         }
     }
     step("Unpacking");

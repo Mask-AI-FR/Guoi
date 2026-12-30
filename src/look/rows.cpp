@@ -3,6 +3,7 @@
 #include "look/widgets.hpp"
 
 #include "platform/tasks.hpp"
+#include "text/columns.hpp"
 
 #include <bamboo/components/text/TextApi.hpp>
 
@@ -34,7 +35,7 @@ Element marked_words(const Row& row, Color colour) {
     std::vector<bamboo::TextRun> runs;
     std::size_t done = 0;
     const auto add = [&](std::size_t end, Color paint) {
-        if (end > done) runs.push_back({.text = words.substr(done, end - done), .color = paint});
+        if (end > done) runs.push_back({.text = text::all_seen(words.substr(done, end - done)), .color = paint});
         done = std::max(done, end);
     };
     for (const auto& [from, to] : row.marks) {
@@ -55,7 +56,7 @@ Element words_of_place(const Row& row, Color colour) {
     Element out = div().flex_row().wrap().items_center().h(px(kPlaceLine)).clip().min_w(px(0)).shrink(1e6f);
     out.child(div().w(px(0)).h(px(kPlaceLine)).shrink(0));
     // "src" and "api" are shorter than that as a whole, and have to be seen too.
-    const std::string place = in_one_line(row.place);
+    const std::string place = text::all_seen(in_one_line(row.place));
     const float whole = std::floor(bamboo::txt::api::measure(place, kSmallText).width);
     return out.child(label(place, colour, kSmallText).min_w(px(std::min(whole, kShortestPlace))));
 }

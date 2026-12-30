@@ -14,12 +14,19 @@ namespace {
 int frames_of_gif(std::string_view bytes) {
     constexpr int kFrame = 0x2c;
     constexpr int kExtra = 0x21;
+    constexpr int kTime = 0xf9;
     const auto at = [bytes](std::size_t place) -> unsigned { return place < bytes.size() ? static_cast<unsigned char>(bytes[place]) : 0; };
     // The size of a table of colours, three bytes each, when the flags say there is one.
     const auto colours = [](unsigned flags) -> std::size_t { return (flags & 0x80u) != 0 ? std::size_t{3} << ((flags & 7u) + 1) : 0; };
     std::size_t place = 13 + colours(at(10));
     int frames = 0;
     while (at(place) == kFrame || at(place) == kExtra) {
+        // How long a frame stays is always 4 bytes. After a longer or shorter one bamboui
+        // goes on at once, so does this: frames behind it would be unpacked and not counted.
+        if (at(place) == kExtra && at(place + 1) == kTime && at(place + 2) != 4) {
+            place += 3 + at(place + 2);
+            continue;
+        }
         const bool frame = at(place) == kFrame;
         frames += frame ? 1 : 0;
         place += frame ? 11 + colours(at(place + 9)) : 2;

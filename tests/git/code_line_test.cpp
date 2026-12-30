@@ -45,6 +45,12 @@ TEST_CASE("a mark covers the cells of the changed word, also after a tab and wit
     CHECK(wide.to == 4);
 }
 
+TEST_CASE("a change cannot hide what it does") {
+    const std::string line = "\tok = 1 \u202E\u2066# == 2\u2069";
+    CHECK(code_text(line, {}).text == "    ok = 1 \uFFFD\uFFFD# == 2\uFFFD");
+    CHECK(cells_of(line, {0, static_cast<int>(line.size())}).to == 20); // a mark behind it stays where the word is
+}
+
 TEST_CASE("a very long line is cut between two letters and says so") {
     std::string line;
     while (line.size() < 2 * static_cast<std::size_t>(kLongestShown)) line += "\u20AC";

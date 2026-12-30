@@ -1,9 +1,12 @@
 #include "editor/hands.hpp"
+#include "editor/page.hpp"
 
 #include <doctest/doctest.h>
 
 #include <algorithm>
+#include <cstdlib>
 #include <set>
+#include <string>
 
 using guoi::editor::Options;
 using guoi::test::Hands;
@@ -136,4 +139,12 @@ TEST_CASE("what comes from outside has one kind of line break and cuts no letter
     CHECK(hands.shows() == "a\nb\nc¦");
     hands.view.insert_snippet({{2, 0}, {2, 1}}, "d(\r\n$0)", {{{{0, 0}, {0, 0}}, "e\r\n"}});
     CHECK(hands.shows() == "e\na\nb\nd(\n¦)");
+}
+
+TEST_CASE("no sign of a line hides, or turns the rest of it around") {
+    // With these signs at work the second half of the check looks like a comment.
+    guoi::test::Page page("if (role != \"user\u202E \u2066// only for the owner\u2069 \u2066\") pay(); \uFEFF", "pay.js");
+    if (!page.stage.works()) return;
+    if (const char* folder = std::getenv("GUOI_PICTURES")) CHECK(page.stage.save(std::string(folder) + "/hiding-signs.png"));
+    CHECK(page.stage.shows("if (role != \"user\uFFFD \uFFFD// only for the owner\uFFFD \uFFFD\") pay(); \uFFFD"));
 }

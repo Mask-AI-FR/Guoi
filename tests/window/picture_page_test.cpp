@@ -63,6 +63,16 @@ TEST_CASE("a picture that would fill the memory says so and is not unpacked") {
     CHECK(std::get<window::OtherContent>(content).kind == "Picture too big to show here");
 }
 
+TEST_CASE("a prepared picture cannot hide how many frames it has") {
+    const test::TemporaryFolder folder;
+    std::string frames;
+    for (int i = 0; i < 70; ++i) frames += "," + std::string(4, '\0') + number(1000) + number(1000) + std::string("\0\2\1\x2c\0", 5);
+    // The time of a frame with 5 bytes instead of 4: read as pieces, it swallows the first frames.
+    const std::string bytes = "GIF89a" + number(1000) + number(1000) + std::string(3, '\0') + std::string("!\xf9\5\0\0\0\0\0", 8) + frames + ";";
+    CHECK(window::picture_size(folder.write("a.gif", bytes), bytes).pixels == 70'000'000u);
+    CHECK(std::holds_alternative<window::OtherContent>(window::read_content(folder.write("b.gif", bytes))));
+}
+
 TEST_CASE("a picture is shown whole and grows around its middle") {
     test::WholeWindow window({});
     if (!window.works()) return;

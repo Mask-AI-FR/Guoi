@@ -1,4 +1,5 @@
 #include "lsp/installer.hpp"
+#include "lsp/own_folder.hpp"
 #include "lsp/project_folder.hpp"
 #include "lsp/recipe.hpp"
 #include "lsp/unpack.hpp"
@@ -124,6 +125,20 @@ TEST_CASE("an archive that wants to write elsewhere is not opened") {
     CHECK(are_safe_names("a/b\na..b/c\n"));
     folder.write("broken.tar", "this is no archive");
     CHECK_FALSE(unpack(folder.path / "broken.tar", download, folder.path / "out/y"));
+}
+
+TEST_CASE("a download that does not end is stopped at the size it should have") {
+    const Folder folder;
+    // Somebody sends for ever. The real curl gives up with 63 when it was told a
+    // size; without one the line breaks some day, and the disk is full by then.
+    folder.write("bin/curl", "#!/bin/sh\ncase \" $* \" in *' --max-filesize 3000000 '*) exit 63 ;; esac\nexit 56\n");
+    fs::permissions(folder.path / "bin/curl", fs::perms::owner_all);
+    const test::Variable programs{"PATH", (folder.path / "bin").string() + ":" + std::getenv("PATH")};
+    folder.write("servers.json", kList);
+    const auto done = install(read_recipes(folder.path / "servers.json").front(), folder.path / "servers/good-1.2.3", {}, [](const std::string&) {});
+    REQUIRE_FALSE(done);
+    CHECK(done.reason() == "What arrived is not the file Guoi expects, so it was thrown away.");
+    CHECK(fs::is_empty(folder.path / "servers"));
 }
 
 TEST_CASE("a link that points out of the folder is noticed") {

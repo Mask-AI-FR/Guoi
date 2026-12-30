@@ -41,6 +41,8 @@ json::Value Client::folders() const {
 }
 
 const Client::Project* Client::project_of(const std::string& path) const {
+    // Closed: such a path can lead out of the folder that its beginning names.
+    if ((path + "/").find("/../") != std::string::npos) return nullptr;
     const Project* nearest = nullptr;
     for (const Project& project : m_projects) {
         if (path != project.folder && !path.starts_with(project.folder + "/")) continue;

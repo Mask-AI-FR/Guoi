@@ -109,6 +109,19 @@ TEST_CASE("signs nobody can see still take a cell, so the caret can stand next t
     CHECK_FALSE(is_control(U'\t'));
 }
 
+TEST_CASE("a sign that hides, or turns the line around, takes a cell and has a picture") {
+    const std::string line = "a\u202Eb\u2066c\u200Bd\u3164e\U000E0041";
+    CHECK(cell_of_byte(line, static_cast<int>(line.size()), 4) == 10);
+    CHECK(next_character(line, 0) == 1);
+    CHECK(previous_character(line, static_cast<int>(line.size())) == static_cast<int>(line.size()) - 4);
+    CHECK(all_seen(line) == "a\uFFFDb\uFFFDc\uFFFDd\uFFFDe\uFFFD");
+    CHECK(all_seen("\x1b[31m\tred\n") == "\u241B[31m\tred\n");
+    // Writing needs these: Persian words, emoji and their colours, accents, the narrow space before a euro.
+    for (const std::string words : {"\u0645\u06CC\u200C\u062E\u0648\u0627\u0647\u0645", "\U0001F469\u200D\U0001F373", "\u2764\uFE0F", "e\u0301", "10\u202F\u20AC"}) {
+        CHECK(all_seen(words) == words);
+    }
+}
+
 TEST_CASE("a sign turned into an emoji is two cells wide, as it is drawn") {
     const std::string line = "\u2764\uFE0Fx";
     CHECK(cell_of_byte(line, 6, 4) == 2);

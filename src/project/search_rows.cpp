@@ -4,6 +4,7 @@
 #include "platform/tasks.hpp"
 #include "project/chevron.hpp"
 #include "project/search_state.hpp"
+#include "text/columns.hpp"
 
 #include <algorithm>
 #include <string>
@@ -108,7 +109,7 @@ Element SearchView::State::line_of(const Hit& whole, bool strong, float room) {
     if (!becomes.empty()) runs.push_back({.text = becomes, .background = t.added_word, .background_radius = 3, .color = t.text});
     if (hit.to < hit.line.size()) runs.push_back({.text = hit.line.substr(hit.to), .color = around});
     std::string words;
-    for (const TextRun& one : runs) words += one.text;
+    for (TextRun& one : runs) words += one.text = text::all_seen(one.text);
     return look::label(words, around).text_runs(std::move(runs)).grow().min_w(px(0));
 }
 

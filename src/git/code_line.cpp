@@ -11,10 +11,10 @@ namespace guoi::git {
 
 namespace {
 
-// Each tab becomes the spaces up to its next stop.
-std::string with_spaces(std::string_view line, int from, int to) {
+// Each tab becomes the spaces up to its next stop, and what hides is seen.
+std::string for_the_eye(std::string_view line, int from, int to) {
     const std::string_view part = line.substr(static_cast<std::size_t>(from), static_cast<std::size_t>(to - from));
-    if (part.find('\t') == std::string_view::npos) return std::string(part);
+    if (part.find('\t') == std::string_view::npos) return text::all_seen(part);
     std::string out;
     for (int at = from; at < to; ++at) {
         const char sign = line[static_cast<std::size_t>(at)];
@@ -25,7 +25,7 @@ std::string with_spaces(std::string_view line, int from, int to) {
         const int cell = text::cell_of_byte(line, at, kTab);
         out.append(static_cast<std::size_t>(kTab - cell % kTab), ' ');
     }
-    return out;
+    return text::all_seen(out);
 }
 
 // Never in the middle of a character.
@@ -45,7 +45,7 @@ CodeText code_text(std::string_view line, const std::vector<syntax::Span>& colou
         out.runs.push_back({.text = std::move(text), .color = colour});
     };
     const auto add = [&](int from, int to, bamboo::Color colour) {
-        if (from < to) put(with_spaces(line, from, to), colour);
+        if (from < to) put(for_the_eye(line, from, to), colour);
     };
     int at = 0;
     for (const syntax::Span& span : colours) {

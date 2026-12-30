@@ -106,6 +106,10 @@ corners stay filled. A window that fills the screen has square ones.
 * A place in a text is a line and a byte in it, or one number of bytes. How wide
   something is on the screen (a tab is several cells, an emoji two) is known
   only to `text/columns` and `editor/line`.
+* What one sees is all there is. A sign without a shape, or one that turns the
+  rest of a line around, could hide what code does ("Trojan Source"), so it takes
+  a cell and has a picture: in the code, in the differences, in every name and
+  row (`text::is_control`, `text::all_seen`).
 * The screen thinks in rows: the lines, minus the folded ones, plus the pieces
   of long lines that go on below. `editor/layout` is the only map between them.
 * An undo step keeps the text before it and the text after it. Both share all

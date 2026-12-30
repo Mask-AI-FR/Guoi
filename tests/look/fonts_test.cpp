@@ -52,3 +52,16 @@ TEST_CASE("a computer that can not list its fonts gives none") {
     const OwnFontList broken("echo 'Fontconfig error: no such thing'; exit 1");
     CHECK(look::fonts_of_this_computer().empty());
 }
+
+TEST_CASE("no code can run from the stack") {
+    // One library that does not forbid it is enough to allow it for the whole
+    // app, and bamboui with the fonts inside it was such a one (cmake/Bamboui.cmake).
+    std::ifstream map("/proc/self/maps");
+    int stacks = 0;
+    for (std::string line; std::getline(map, line);) {
+        if (!line.ends_with("[stack]")) continue;
+        ++stacks;
+        CHECK_MESSAGE(line.find(" rw-p ") != std::string::npos, line);
+    }
+    CHECK(stacks == 1);
+}

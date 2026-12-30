@@ -28,8 +28,13 @@ struct Shown {
 };
 // `cell` is where it starts, which decides how wide a tab is.
 [[nodiscard]] Shown shown_at(std::string_view line, int column, int cell, int tab_size);
-// A sign nobody can see, such as an escape code: it takes one cell all the same.
+// A sign nobody can see, such as an escape code or one that turns the rest of the
+// line around: it takes one cell all the same, and has a picture there.
 [[nodiscard]] bool is_control(char32_t codepoint);
+[[nodiscard]] std::string picture_of(char32_t control);
+// The same words with these pictures. For everything a stranger may have written
+// or named: what is on the screen has to be all there is. Line breaks and tabs stay.
+[[nodiscard]] std::string all_seen(std::string_view words);
 
 [[nodiscard]] int utf16_of_byte(std::string_view line, int column);
 [[nodiscard]] int byte_of_utf16(std::string_view line, int units);

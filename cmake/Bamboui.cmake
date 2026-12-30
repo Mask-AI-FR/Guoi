@@ -60,6 +60,9 @@ function(guoi_build_bamboui)
             "-DBAMBOO_DAWN_ROOT=${dawn}" "-DFETCHCONTENT_SOURCE_DIR_BAMBOO_GLFW=${glfw}"
             "-DFETCHCONTENT_SOURCE_DIR_BAMBOO_FREETYPE=${freetype}" "-DFETCHCONTENT_SOURCE_DIR_BAMBOO_HARFBUZZ=${harfbuzz}"
             -DFETCHCONTENT_FULLY_DISCONNECTED=ON
+            # The files that put fonts into the library say nothing about the stack, and
+            # Ubuntu's linker then lets the whole app run code from there. The rest is as for Guoi itself.
+            -DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,noexecstack,-z,relro,-z,now
             # Only there to load fonts from the internet, which Guoi never does.
             -DCMAKE_DISABLE_FIND_PACKAGE_OpenSSL=ON
         COMMAND_ERROR_IS_FATAL ANY)

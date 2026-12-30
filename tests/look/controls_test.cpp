@@ -247,6 +247,18 @@ TEST_CASE("a name with a line break in it stays in its row") {
     CHECK(stage.place_of("in two lines.py").h == place);
 }
 
+TEST_CASE("a name cannot hide a part of itself") {
+    test::Stage stage(test::with_overlays([](bamboo::Ui& ui) {
+        bamboo::Element out = bamboo::div().flex_col().w(bamboo::px(300));
+        out.child(look::row(ui, {.words = "photo\u202Egnp.sh", .place = "in\u200Bside", .marks = {{0, 5}}}));
+        return out.child(look::label("two\u2066 lines\nof words", look::tokens().text));
+    }));
+    if (!stage.works()) return;
+    CHECK(stage.shows("photo\uFFFDgnp.sh"));
+    CHECK(stage.shows("in\uFFFDside"));
+    CHECK(stage.shows("two\uFFFD lines\nof words"));
+}
+
 TEST_CASE("an empty page keeps the room for its words when its box is low") {
     float height = 400;
     test::Stage stage([&](bamboo::Ui& ui) {

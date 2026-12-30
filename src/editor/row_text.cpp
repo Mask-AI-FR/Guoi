@@ -58,12 +58,6 @@ private:
     bool m_underline = false;
 };
 
-// An escape code or another sign without a shape gets the small picture Unicode has for it.
-std::string visible(char32_t control) {
-    if (control < 0x20) return text::encode(0x2400 + control);
-    return text::encode(control == 0x7F ? U'\u2421' : U'\uFFFD');
-}
-
 } // namespace
 
 RowText row_text(const RowSource& source, int from, int to) {
@@ -83,7 +77,7 @@ RowText row_text(const RowSource& source, int from, int to) {
         const std::string_view character = bytes.substr(static_cast<std::size_t>(column), static_cast<std::size_t>(next.next - column));
         const char32_t codepoint = text::decode(character, 0).codepoint;
         if (codepoint == U'\t') writer.write(std::string(static_cast<std::size_t>(next.cells), ' '), Kind::plain);
-        else if (text::is_control(codepoint)) writer.write(visible(codepoint), Kind::comment);
+        else if (text::is_control(codepoint)) writer.write(text::picture_of(codepoint), Kind::comment);
         else writer.write(character, kinds.at(column));
         column = next.next;
         cell += next.cells;

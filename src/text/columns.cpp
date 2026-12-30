@@ -11,6 +11,19 @@ namespace guoi::text {
 
 namespace {
 
+struct Range {
+    char32_t first, last;
+};
+
+// Signs without a shape that no writing needs. A stranger can hide with them what a
+// line does ("Trojan Source"): some turn the rest of it around, so that code
+// looks like a comment, and the others can spell a whole program nobody sees.
+// Not in here, because people do write with them: U+200C and U+200D, which part
+// or join letters and emoji, and U+FE0E and U+FE0F, which choose how an emoji looks.
+constexpr std::array<Range, 18> kHiding{{{0xAD, 0xAD}, {0x34F, 0x34F}, {0x61C, 0x61C}, {0x115F, 0x1160}, {0x17B4, 0x17B5},
+    {0x180E, 0x180E}, {0x200B, 0x200B}, {0x200E, 0x200F}, {0x2028, 0x202E}, {0x2060, 0x206F}, {0x3164, 0x3164}, {0xFE00, 0xFE0D},
+    {0xFEFF, 0xFEFF}, {0xFFA0, 0xFFA0}, {0xFFF0, 0xFFFB}, {0x1BCA0, 0x1BCA3}, {0x1D173, 0x1D17A}, {0xE0000, 0xE0FFF}}};
+
 // Asking for the width of a sign is slow, and a file uses the same ones again
 // and again. 0 = not asked yet, otherwise the width plus one.
 int columns_of(char32_t codepoint) {
@@ -74,7 +87,27 @@ std::string encode(char32_t codepoint) {
 
 bool is_control(char32_t codepoint) {
     if (codepoint == U'\t') return false;
-    return codepoint < 0x20 || (codepoint >= 0x7F && codepoint < 0xA0) || codepoint == 0x2028 || codepoint == 0x2029;
+    if (codepoint < 0x20 || (codepoint >= 0x7F && codepoint < 0xA0)) return true;
+    const auto range = std::ranges::find_if(kHiding, [codepoint](const Range& one) { return codepoint <= one.last; });
+    return range != kHiding.end() && codepoint >= range->first;
+}
+
+std::string picture_of(char32_t control) {
+    if (control < 0x20) return encode(0x2400 + control);
+    return encode(control == 0x7F ? U'\u2421' : U'\uFFFD');
+}
+
+std::string all_seen(std::string_view words) {
+    std::string out;
+    out.reserve(words.size());
+    for (std::size_t at = 0; at < words.size();) {
+        const Decoded next = decode(words, at);
+        const auto bytes = static_cast<std::size_t>(next.bytes);
+        if (is_control(next.codepoint) && next.codepoint != U'\n') out += picture_of(next.codepoint);
+        else out += words.substr(at, bytes);
+        at += bytes;
+    }
+    return out;
 }
 
 int next_character(std::string_view line, int column) {
