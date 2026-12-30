@@ -215,6 +215,7 @@ private:
         if (number(0, 1) == 0) m_hands.wait();
         if (number(0, 1) == 0) m_hands.leave_code();
         if (number(0, 1) == 0) m_hands.right_click(at());
+        if (number(0, 1) == 0) m_hands.middle_click(at());
         m_hands.wait();
     }
     void extras() {

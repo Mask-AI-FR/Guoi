@@ -12,4 +12,9 @@ void cut(Pane& pane);
 // place they come to.
 void paste(Pane& pane);
 
+// What the mouse selected last, here or in another program, is pasted with the
+// middle button, as everywhere on Linux. It is not what was copied.
+void offer_selection(const Pane& pane);
+void paste_selection(Pane& pane, text::Position place);
+
 } // namespace guoi::editor

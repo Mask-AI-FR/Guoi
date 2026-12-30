@@ -85,6 +85,13 @@ void listen(Pane& pane, Element& code) {
     code.on_pointer_move(pane.callback([](Pane& at, float x, float y) { move_pointer(at, x, y); }));
     code.on_pointer_up(pane.callback([](Pane& at, float, float) { release_pointer(at); }));
     code.on_right_click(pane.callback([](Pane& at, float x, float y) { press_right(at, x, y); }));
+    code.on_pointer_button(pane.callback([](Pane& at, int button, int action, int, float x, float y) {
+        constexpr int kMiddle = 2;
+        constexpr int kPressed = 1;
+        if (button != kMiddle) return false;
+        if (action == kPressed) press_middle(at, x, y);
+        return true; // else the window would start to scroll
+    }));
     code.on_wheel(pane.callback([](Pane& at, float dx, float dy) { return turn_wheel(at, dx, dy); }));
     code.on_hover_move(pane.callback([](Pane& at, float x, float y) { at.resting.move(at, x, y); }));
     code.on_hover_leave(pane.callback([](Pane& at) { at.resting.leave(at); }));

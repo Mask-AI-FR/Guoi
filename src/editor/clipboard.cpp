@@ -7,6 +7,8 @@
 #include "text/columns.hpp"
 #include "text/encoding.hpp"
 
+#include <bamboo/core/primary_selection.hpp>
+
 #include <algorithm>
 #include <climits>
 #include <optional>
@@ -28,6 +30,10 @@ struct Copied {
 Copied& last_copy() {
     static Copied copied;
     return copied;
+}
+
+bool any_selected(const std::vector<Cursor>& cursors) {
+    return std::any_of(cursors.begin(), cursors.end(), [](const Cursor& cursor) { return !cursor.empty(); });
 }
 
 int indent_cells(std::string_view line, int tab_size) { return text::cell_of_byte(line, static_cast<int>(indent_of(line).size()), tab_size); }
@@ -110,6 +116,26 @@ void put_lines_above(Pane& pane, const std::string& text) {
     });
 }
 
+// `own` is our note about this text, when it was copied here.
+void paste_words(Pane& pane, const std::string& bytes, const std::optional<Copied>& own) {
+    if (bytes.empty()) return;
+    const std::string text = text::cleaned(bytes);
+    const std::vector<Cursor> cursors = pane.document.cursors();
+    if (own && own->whole_lines && !any_selected(cursors)) return put_lines_above(pane, text);
+    // As many parts as cursors: each gets its own.
+    std::vector<std::string> parts = own ? own->parts : std::vector<std::string>{};
+    if (cursors.size() > 1 && parts.size() != cursors.size()) parts = lines_of(text);
+    const bool one_each = cursors.size() > 1 && parts.size() == cursors.size();
+    pane.act([&] {
+        Batch batch;
+        for (std::size_t i = 0; i < cursors.size(); ++i) {
+            const std::string& part = one_each ? parts[i] : text;
+            batch.put(cursors[i].from(), cursors[i].to() - cursors[i].from(), fitted(pane, part, cursors[i], own));
+        }
+        batch.run(pane);
+    });
+}
+
 } // namespace
 
 void copy(Pane& pane) {
@@ -132,24 +158,19 @@ void cut(Pane& pane) {
 void paste(Pane& pane) {
     if (!pane.ui) return;
     const std::string bytes = pane.ui->get_clipboard_text();
+    paste_words(pane, bytes, last_copy().text == bytes ? std::optional(last_copy()) : std::nullopt);
+}
+
+void offer_selection(const Pane& pane) {
+    if (any_selected(pane.document.cursors())) bamboo::set_primary_selection(copied_now(pane).text);
+}
+
+void paste_selection(Pane& pane, text::Position place) {
+    const std::string bytes = bamboo::primary_selection();
     if (bytes.empty()) return;
-    const std::string text = text::cleaned(bytes);
-    const std::optional<Copied> own = last_copy().text == bytes ? std::optional(last_copy()) : std::nullopt;
-    const std::vector<Cursor> cursors = pane.document.cursors();
-    const bool selected = std::any_of(cursors.begin(), cursors.end(), [](const Cursor& cursor) { return !cursor.empty(); });
-    if (own && own->whole_lines && !selected) return put_lines_above(pane, text);
-    // As many parts as cursors: each gets its own.
-    std::vector<std::string> parts = own ? own->parts : std::vector<std::string>{};
-    if (cursors.size() > 1 && parts.size() != cursors.size()) parts = lines_of(text);
-    const bool one_each = cursors.size() > 1 && parts.size() == cursors.size();
-    pane.act([&] {
-        Batch batch;
-        for (std::size_t i = 0; i < cursors.size(); ++i) {
-            const std::string& part = one_each ? parts[i] : text;
-            batch.put(cursors[i].from(), cursors[i].to() - cursors[i].from(), fitted(pane, part, cursors[i], own));
-        }
-        batch.run(pane);
-    });
+    const std::size_t at = pane.text().offset(place);
+    pane.act([&] { pane.document.set_cursors({{at, at}}); }, Screen::Reveal::none);
+    paste_words(pane, bytes, std::nullopt);
 }
 
 } // namespace guoi::editor

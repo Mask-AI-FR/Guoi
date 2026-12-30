@@ -32,6 +32,7 @@ void press_pointer(Pane& pane, float x, float y);
 void move_pointer(Pane& pane, float x, float y);
 void release_pointer(Pane& pane);
 void press_right(Pane& pane, float x, float y);
+void press_middle(Pane& pane, float x, float y);
 [[nodiscard]] bool turn_wheel(Pane& pane, float dx, float dy);
 
 // The thin bar at the bottom while some line is wider than the window. Empty

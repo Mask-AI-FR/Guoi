@@ -262,6 +262,15 @@ void Hands::right_click(At at) {
     build();
 }
 
+void Hands::middle_click(At at) {
+    const auto [x, y] = pixel(at);
+    for (const int action : {1, 0}) { // pressed, let go
+        const auto press = node("test/code").on_pointer_button;
+        CHECK(press(2, action, 0, x, y)); // else the window would start to scroll
+        build();
+    }
+}
+
 bool Hands::wheel(float dx, float dy, int mods) {
     ui.held = mods;
     const auto turn = node("test/code").on_wheel;

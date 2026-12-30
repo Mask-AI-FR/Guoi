@@ -89,6 +89,7 @@ public:
     void let_go();
     void click_pixel(float x, float y, int mods = 0);
     void right_click(At at);
+    void middle_click(At at);
     bool wheel(float dx, float dy, int mods = 0); // true when the editor took it
     void glide(float distance); // the text moves up on the screen, before it is built again
     void scroll_to(float top);  // with the scroll bar

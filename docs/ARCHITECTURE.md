@@ -103,6 +103,9 @@ only while building calls `look::hold_typing()` when it opens.
   drawing, and nobody asks for that one. The random test of the editor fails when
   the screen changes although nobody asked, and when the line somebody types in
   moves in the window.
+* The mouse offers what it selects to every program, and the middle button pastes
+  what was selected last, where it points, as in the terminal. What was copied
+  stays as it is.
 * The find bar and the cards (suggestions, help) are neighbours of the code, not
   inside it: a press inside the code takes the keyboard. Cards may hang over the
   edge of the code, so nothing around a `View` may clip. They never cover each

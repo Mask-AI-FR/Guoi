@@ -1,5 +1,6 @@
 #include "editor/hands.hpp"
 
+#include <bamboo/core/primary_selection.hpp>
 #include <doctest/doctest.h>
 
 using guoi::editor::Options;
@@ -76,6 +77,38 @@ TEST_CASE("a right click moves the caret there, but keeps a selection it hits") 
     hands.right_click({0, 10});
     CHECK(hands.shows() == "one two th¦ree");
     CHECK(menus == 2);
+}
+
+TEST_CASE("the middle button pastes what the mouse selected last, where it points") {
+    bamboo::set_primary_selection("");
+    Hands hands("one two\nthre¦e\n");
+    hands.ui.clipboard = "copied before";
+    hands.middle_click({0, 0});
+    CHECK(hands.shows() == "one two\nthre¦e\n"); // nothing was selected yet
+    hands.click({0, 5}, 0, 2);
+    hands.middle_click({1, 5});
+    CHECK(hands.shows() == "one two\nthreetwo¦\n");
+    CHECK(hands.ui.clipboard == "copied before");
+    hands.run("undo");
+    CHECK(hands.text() == "one two\nthree\n");
+    hands.click({1, 1}); // one click selects nothing, so nothing is forgotten either
+    hands.middle_click({1, 0});
+    CHECK(hands.text() == "one two\ntwothree\n");
+    hands.middle_click({0, -3}); // the line numbers are no place for words
+    CHECK(hands.text() == "one two\ntwothree\n");
+}
+
+TEST_CASE("the middle button takes words of another program, and what was dragged over goes there") {
+    bamboo::set_primary_selection("a\r\nb");
+    Hands hands("one two\nthree");
+    hands.middle_click({0, 0});
+    CHECK(hands.shows() == "a\nb¦one two\nthree");
+    hands.press(keys::kEnd, keys::kShift);
+    CHECK(bamboo::primary_selection() == "a\r\nb"); // only the mouse offers what it selects
+    hands.hold({1, 1});
+    hands.drag({2, 2});
+    hands.let_go();
+    CHECK(bamboo::primary_selection() == "one two\nth");
 }
 
 TEST_CASE("the wheel with Ctrl asks for bigger letters, alone it is for the window") {

@@ -1,6 +1,7 @@
 #include "editor/pointer.hpp"
 
 #include "editor/bars.hpp"
+#include "editor/clipboard.hpp"
 #include "editor/drawing.hpp"
 #include "editor/fold_commands.hpp"
 #include "editor/pane.hpp"
@@ -9,6 +10,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace guoi::editor {
 
@@ -180,8 +182,9 @@ void move_pointer(Pane& pane, float x, float y) {
 }
 
 void release_pointer(Pane& pane) {
-    pane.pointer.drag = Drag::none;
+    const Drag drag = std::exchange(pane.pointer.drag, Drag::none);
     ++pane.pointer.turn;
+    if (drag != Drag::none && drag != Drag::sideways) offer_selection(pane);
 }
 
 void press_right(Pane& pane, float x, float y) {
@@ -197,6 +200,12 @@ void press_right(Pane& pane, float x, float y) {
         }, Screen::Reveal::exact);
     }
     if (pane.owner.on_menu) pane.owner.on_menu(pane.screen.area().x + x, pane.screen.area().y + y);
+}
+
+void press_middle(Pane& pane, float x, float y) {
+    pane.owner.focus();
+    const bool on_the_code = x >= pane.screen.sizes().text - 4;
+    if (on_the_code) paste_selection(pane, pane.screen.place_at(x, y));
 }
 
 bool turn_wheel(Pane& pane, float dx, float dy) {
