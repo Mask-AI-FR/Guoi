@@ -135,3 +135,47 @@ TEST_CASE("a text from a run that ended badly comes back unsaved") {
     CHECK(desk.save(*file));
     CHECK(desk.folder.read("a.txt") == "one and more\n");
 }
+
+// Two windows had it open when the power went, or it was left for the next time.
+TEST_CASE("two rescued texts of one file both come back") {
+    Desk desk;
+    const std::string path = desk.folder.write("a.txt", "one\n");
+    for (const char* words : {"one, older words\n", "one, newer words\n"}) {
+        guoi::window::TextContent content;
+        content.loaded.text = guoi::text::Text(words);
+        content.stamp = platform::stamp(path);
+        desk.files.bring_back(path, {}, content);
+    }
+    std::vector<std::string> found;
+    for (const TextFile* file : desk.files.texts()) found.push_back(file->text().str());
+    std::ranges::sort(found);
+    CHECK(found == std::vector<std::string>{"one, newer words\n", "one, older words\n"});
+    CHECK(desk.folder.read("a.txt") == "one\n");
+}
+
+TEST_CASE("looking at the next file keeps the tab of one that was deleted on disk") {
+    Desk desk;
+    const std::string only = desk.folder.write("only.txt", "the only copy\n");
+    const std::string next = desk.folder.write("next.txt", "next\n");
+    desk.open(only, true);
+    std::filesystem::remove(only);
+    desk.look_at_disk();
+    desk.let_time_pass();
+    REQUIRE(desk.files.text_of(only)->gone());
+    desk.open(next, true);
+    CHECK(desk.tab_names() == Names{"only.txt", "next.txt"});
+}
+
+TEST_CASE("rescued words stay when the file is read a moment later") {
+    Desk desk;
+    const std::string path = desk.folder.write("a.txt", "one\n");
+    std::vector<guoi::window::Tab> tabs(1);
+    tabs.front().path = path;
+    desk.files.restore(std::move(tabs), 0); // the disk is asked for it now
+    guoi::window::TextContent content;
+    content.loaded.text = guoi::text::Text("one and more\n");
+    desk.files.bring_back(path, {}, content);
+    platform::settle();
+    REQUIRE(desk.files.text_of(path));
+    CHECK(desk.files.text_of(path)->text().str() == "one and more\n");
+}

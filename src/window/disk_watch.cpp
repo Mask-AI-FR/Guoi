@@ -64,6 +64,8 @@ void DiskWatch::hear(const News& news, bool second_look) {
     const auto* content = std::get_if<TextContent>(&news.content);
     if (!content) return; // no text any more, or not readable: what is here stays
     if (news.same_text && file->text().same_copy(news.known.text)) {
+        // Only its line endings or its encoding may be new. The next save keeps them.
+        file->set_format(content->loaded.format);
         file->begin_write();
         return file->wrote(news.stamp);
     }

@@ -71,9 +71,19 @@ void OpenFiles::open_new() {
 }
 
 int OpenFiles::put(Tab tab, bool focus) {
-    const int id = m_tabs.add(std::move(tab));
+    const int id = add_tab(std::move(tab));
     show(id, focus);
     return id;
+}
+
+// A guest gives its place to the next one, but not when its text is the only
+// copy left, because somebody deleted the file.
+int OpenFiles::add_tab(Tab tab) {
+    for (const Tab& one : m_tabs.all()) {
+        const TextFile* file = one.guest && one.page ? one.page->text_file() : nullptr;
+        if (file && file->unsaved()) m_tabs.keep(one.id);
+    }
+    return m_tabs.add(std::move(tab));
 }
 
 void OpenFiles::show(int id, bool focus) {
@@ -135,7 +145,7 @@ void OpenFiles::still_reading(int number) {
         tab.path = request.path;
         tab.guest = request.how.guest;
         tab.page = std::move(page);
-        request.tab = m_tabs.add(std::move(tab));
+        request.tab = add_tab(std::move(tab));
         m_hooks.shown();
     }
     m_hooks.changed();
@@ -173,8 +183,9 @@ void OpenFiles::finish(const Request& request, int number, std::shared_ptr<Page>
     const int shown = before ? before->id : 0;
     const bool newest = number == m_requests;
     int id = request.tab;
-    if (id != 0) {
-        m_tabs.find(id)->page = std::move(page);
+    if (Tab* waiting = m_tabs.find(id)) {
+        // Asked for twice, or rescued words came first: somebody may type in them already.
+        if (!waiting->page || !waiting->page->text_file()) waiting->page = std::move(page);
     } else if (Tab* same = m_tabs.find(TabKind::file, request.path)) {
         id = same->id; // asked for twice before it was there
         if (!same->page) same->page = std::move(page);
@@ -185,7 +196,7 @@ void OpenFiles::finish(const Request& request, int number, std::shared_ptr<Page>
         tab.path = request.path;
         tab.guest = request.how.guest;
         tab.page = std::move(page);
-        id = m_tabs.add(std::move(tab));
+        id = add_tab(std::move(tab));
     }
     Tab* tab = m_tabs.find(id);
     if (TextFile* file = tab->page->text_file()) {
@@ -279,9 +290,16 @@ void OpenFiles::restore(std::vector<Tab> tabs, int shown) {
 }
 
 void OpenFiles::bring_back(const std::string& path, const std::string& title, TextContent content) {
+    Tab* open = path.empty() ? nullptr : m_tabs.find(TabKind::file, path);
+    if (const TextFile* there = open && open->page ? open->page->text_file() : nullptr; there && there->unsaved()) {
+        // Two windows had this file, or an older text of it was left for later.
+        // Both hold somebody's words, so the second one is a new text.
+        if (there->text().str() == content.loaded.text.str()) return;
+        return bring_back({}, name_of(path) + ", another text", std::move(content));
+    }
     auto file = make_text(path, std::move(content));
     file->set_unsaved();
-    if (Tab* open = path.empty() ? nullptr : m_tabs.find(TabKind::file, path)) {
+    if (open) {
         open->page = std::move(file);
         m_tabs.keep(open->id);
         show(open->id);

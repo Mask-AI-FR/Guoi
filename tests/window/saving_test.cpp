@@ -75,6 +75,31 @@ TEST_CASE("a file somebody else changed is never overwritten without asking") {
     }
 }
 
+// The question comes a moment after Ctrl+S, and nobody stops typing for it.
+TEST_CASE("words typed before the question was answered go to the disk too") {
+    Desk desk;
+    TextFile& file = desk.open(desk.folder.write("menu.txt", "caf\xe9\n"));
+
+    SUBCASE("somebody else changed the file") {
+        Desk::type(file, "mine ");
+        desk.folder.write("menu.txt", "theirs\n");
+        desk.saver.save(file);
+        Desk::type(file, "and more ");
+        platform::settle();
+        desk.answer("Keep mine");
+        CHECK(desk.folder.read("menu.txt") == "mine and more caf\xe9\n");
+    }
+    SUBCASE("a sign has no place in the encoding") {
+        Desk::type(file, "日 ");
+        desk.saver.save(file);
+        Desk::type(file, "and more ");
+        platform::settle();
+        desk.answer("Save as UTF-8");
+        CHECK(desk.folder.read("menu.txt") == "日 and more café\n");
+    }
+    CHECK_FALSE(file.unsaved());
+}
+
 TEST_CASE("what could not be saved stays when the disk is looked at again") {
     Desk desk;
     const std::string path = desk.folder.write("a.txt", "one\n");
@@ -131,6 +156,18 @@ TEST_CASE("a text nobody touched follows the disk") {
     CHECK(file.view().caret() == text::Position{2, 2});
     CHECK_FALSE(file.unsaved());
     CHECK(desk.messages.empty());
+}
+
+TEST_CASE("line endings that another program changed are kept when the text is saved") {
+    Desk desk;
+    const std::string path = desk.folder.write("a.txt", "one\ntwo\n");
+    TextFile& file = desk.open(path);
+    desk.folder.write("a.txt", "one\r\ntwo\r\n");
+    desk.look_at_disk();
+    CHECK_FALSE(file.unsaved());
+    Desk::type(file, "mine ");
+    CHECK(desk.save(file));
+    CHECK(desk.folder.read("a.txt") == "mine one\r\ntwo\r\n");
 }
 
 TEST_CASE("a text with unsaved words stays when the disk changes") {

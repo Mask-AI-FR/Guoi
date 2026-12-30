@@ -80,6 +80,9 @@ void Saver::trim(TextFile& file) {
 // ── Writing ────────────────────────────────────────────────────────────────
 
 void Saver::write(TextFile& file, WriteJob job, Then then) {
+    // What counts as saved from here on has to be what goes to the disk: words
+    // may have been typed between Ctrl+S and the answer to a question.
+    job.text = file.text();
     file.begin_write();
     platform::in_background([job] { return write_text(job); },
                             m_lifetime.guard([this, file = file.weak_from_this(), number = file.number(), job, then = std::move(then)](const Written& result) {
