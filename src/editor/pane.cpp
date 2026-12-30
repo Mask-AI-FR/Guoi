@@ -1,9 +1,8 @@
 #include "editor/pane.hpp"
 
 #include "editor/places.hpp"
+#include "look/widgets.hpp"
 #include "platform/tasks.hpp"
-
-#include <bamboo/core/window_extras.hpp>
 
 #include <chrono>
 #include <optional>
@@ -25,7 +24,7 @@ void Pane::take_keyboard() {
     wants_focus = true;
     // People type on without looking. What comes before the next build would
     // still go to whoever has the keyboard now, such as the find bar.
-    if (ui) bamboo::hold_typing(*ui);
+    look::hold_typing();
     platform::repaint();
 }
 

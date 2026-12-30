@@ -39,11 +39,7 @@ Element SearchView::State::build(Ui& now) {
     ui = &now;
     follow_typing();
     follow_changes();
-    if (const auto wanted = std::exchange(wants_keyboard, std::nullopt)) {
-        const bool words = *wanted == Typing::words;
-        const std::string& typed = words ? question.wanted.words : replacement;
-        look::fill_field(now, field_key(words ? "words" : "replacement"), typed, 0, typed.size());
-    }
+    if (const auto wanted = std::exchange(wants_keyboard, std::nullopt)) write_in(*wanted);
     Element page = div().flex_col().grow().min_h(px(0)).gap(kBetween);
     page.child(words_field()).child(switches());
     if (replaces) page.child(replace_field());
@@ -235,6 +231,13 @@ void SearchView::State::show_replacing(bool shown) {
     replaces = shown;
     if (ui) ui->focus_edit(field_key(shown ? "replacement" : "words"));
     platform::repaint();
+}
+
+// The field gets the keyboard and its words are chosen: typing takes their place.
+void SearchView::State::write_in(Typing field) {
+    const bool words = field == Typing::words;
+    const std::string& typed = words ? question.wanted.words : replacement;
+    look::fill_field(*ui, field_key(words ? "words" : "replacement"), typed, 0, typed.size());
 }
 
 SearchView::SearchView(Index& index, Hooks hooks) : m_state(std::make_shared<State>(index, std::move(hooks))) {

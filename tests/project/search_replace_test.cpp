@@ -49,6 +49,29 @@ TEST_CASE("the command to replace in all files asks for what is still missing") 
     CHECK(desk.stage->shows("return pricecost * 1.2"));
 }
 
+TEST_CASE("Tab goes from the old words to the new ones, and Shift Tab back") {
+    Desk desk;
+    desk.open();
+    if (!desk.stage->works()) return;
+    desk.search->start_replacing("");
+    desk.stage->draw();
+    desk.stage->type("cart");
+    desk.stage->press(keys::kTab);
+    desk.stage->type("basket");
+    desk.stage->wait(0.5f);
+    REQUIRE(desk.sees("1 match in 1 file"));
+    CHECK(desk.stage->shows("const cartbasket = [];"));
+    desk.stage->press(keys::kTab, keys::kShift);
+    desk.stage->type("price"); // takes the place of the old words
+    desk.stage->wait(0.5f);
+    REQUIRE(desk.sees("5 matches in 3 files"));
+    CHECK(desk.stage->shows("return pricebasket * 1.2"));
+    // The new words are there already, and chosen as well.
+    desk.stage->press(keys::kTab);
+    desk.stage->type("cost");
+    CHECK(desk.stage->shows("return pricecost * 1.2"));
+}
+
 TEST_CASE("the command to replace leaves the words alone while somebody types in the search") {
     Desk desk;
     desk.open();

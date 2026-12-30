@@ -76,6 +76,7 @@ struct SearchView::State : std::enable_shared_from_this<SearchView::State> {
     [[nodiscard]] bool has_keyboard() const;
     void turn_over(bool text::SearchFor::*way);
     void show_replacing(bool shown);
+    void write_in(Typing field);
 
     // search_rows.cpp
     [[nodiscard]] bamboo::Element row(std::size_t number);
@@ -92,6 +93,7 @@ struct SearchView::State : std::enable_shared_from_this<SearchView::State> {
     // search_keys.cpp
     [[nodiscard]] bool on_key(int pressed, int action, int mods);
     [[nodiscard]] bool on_field_key(int pressed, int mods);
+    [[nodiscard]] bool tab_in_words(int mods);
     [[nodiscard]] bool on_row_key(int pressed, const Results::Row& row);
     void step_to(std::ptrdiff_t number);
     void open_or_close(std::size_t file, bool open);

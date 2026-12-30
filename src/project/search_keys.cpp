@@ -26,6 +26,7 @@ bool SearchView::State::on_field_key(int pressed, int mods) {
     if (mods == keys::kAlt && pressed == 'R') return turn_over(&text::SearchFor::pattern), true;
     if (is_replace_key(pressed, mods)) return show_replacing(!replaces), true;
     if (mods == keys::kCtrl && is_enter(pressed)) return ask_to_replace_all(), true;
+    if (pressed == keys::kTab) return tab_in_words(mods);
     if (mods != 0) return false;
     if (pressed == keys::kDown) return go_to_list(), true;
     if (!is_enter(pressed)) return false;
@@ -33,6 +34,17 @@ bool SearchView::State::on_field_key(int pressed, int mods) {
     const bool list_is_right = phase == Phase::resting && !answer.results.empty();
     if (list_is_right) go_to_list();
     else if (phase != Phase::replacing && !question.wanted.words.empty()) ask_now();
+    return true;
+}
+
+// Old words, Tab, new words, as in the find bar of a file. The switches between
+// the two fields are in nobody's way: they have keys of their own. Everywhere
+// else Tab goes on to what comes next.
+bool SearchView::State::tab_in_words(int mods) {
+    const bool back = mods == keys::kShift;
+    if (!replaces || (mods != 0 && !back)) return false;
+    if (ui->focused_edit_key() != field_key(back ? "replacement" : "words")) return false;
+    write_in(back ? Typing::words : Typing::replacement);
     return true;
 }
 
