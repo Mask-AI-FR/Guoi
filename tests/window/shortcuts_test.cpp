@@ -49,6 +49,17 @@ TEST_CASE("a command without keys can still be found by its name") {
     CHECK(window.window().tab_names() == Names{"New file"});
 }
 
+TEST_CASE("a key that is held down a little too long does not close what it opened") {
+    test::WholeWindow window({{"main.py", "print(1)\n"}});
+    if (!window.works()) return;
+    window.press('K', keys::kCtrl);
+    for (int i = 0; i < 3; ++i) window.stage().press_again('K', keys::kCtrl);
+    window.type("cake");
+    CHECK(window.shows("Search “cake” in all files"));
+    window.press('K', keys::kCtrl); // pressed anew it closes the list
+    CHECK_FALSE(window.shows("Search “cake” in all files"));
+}
+
 TEST_CASE("a mistake in the file of settings takes no shortcut away") {
     test::WholeWindow window({{"main.py", "print(1)\n"}});
     if (!window.works()) return;

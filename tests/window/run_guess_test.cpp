@@ -3,6 +3,10 @@
 
 #include <doctest/doctest.h>
 
+#include <string>
+#include <utility>
+#include <vector>
+
 using guoi::test::TemporaryFolder;
 using guoi::window::guess_run;
 using guoi::window::shell_word;
@@ -14,69 +18,35 @@ std::string best(const TemporaryFolder& folder, const std::string& file = {}) {
     return all.empty() ? "" : all.front().command;
 }
 
+struct Project {
+    std::string what;
+    std::vector<std::pair<std::string, std::string>> files; // name and words
+    std::string command;
+};
+
+const std::vector<Project> kProjects = {
+    {"npm", {{"package.json", R"({"scripts": {"start": "node .", "dev": "vite"}})"}}, "npm run dev"},
+    {"pnpm without dev", {{"package.json", R"({"scripts": {"start": "node .", "build": "tsc"}})"}, {"pnpm-lock.yaml", ""}}, "pnpm run start"},
+    {"a program in Rust", {{"Cargo.toml", "[package]\nname = \"a\"\n"}, {"src/main.rs", "fn main() {}\n"}}, "cargo run"},
+    {"a library in Rust", {{"Cargo.toml", "[package]\nname = \"a\"\n"}, {"src/lib.rs", ""}}, "cargo test"},
+    {"Go", {{"go.mod", "module a\n"}, {"main.go", "package main\n"}}, "go run ."},
+    {"Go with programs in cmd", {{"go.mod", "module a\n"}, {"cmd/server/main.go", "package main\n"}}, "go run ./cmd/server"},
+    {"make with a target", {{"Makefile", "build:\n\tcc a.c\nrun: build\n\t./a\n"}}, "make run"},
+    {"make without one", {{"Makefile", "run := 1\nall:\n\tcc a.c\n"}}, "make"},
+    {"CMake", {{"CMakeLists.txt", "project(a)\n"}}, "cmake -B build && cmake --build build"},
+    {"Python", {{"pyproject.toml", "[project]\nname = \"a\"\n"}, {"main.py", "print(1)\n"}}, "python3 main.py"},
+    {"Python with its own environment", {{"main.py", "print(1)\n"}, {".venv/bin/python", ""}}, ".venv/bin/python main.py"},
+    {"Django", {{"manage.py", ""}, {"app.py", ""}}, "python3 manage.py runserver"},
+    {"compose", {{"docker-compose.yml", "services: {}\n"}}, "docker compose up"}};
+
 } // namespace
 
 TEST_CASE("each kind of project is started its own way") {
-    const TemporaryFolder folder;
-    SUBCASE("npm") {
-        folder.write("package.json", R"({"scripts": {"start": "node .", "dev": "vite"}})");
-        CHECK(best(folder) == "npm run dev");
-    }
-    SUBCASE("pnpm without dev") {
-        folder.write("package.json", R"({"scripts": {"start": "node .", "build": "tsc"}})");
-        folder.write("pnpm-lock.yaml", "");
-        CHECK(best(folder) == "pnpm run start");
-    }
-    SUBCASE("a program in Rust") {
-        folder.write("Cargo.toml", "[package]\nname = \"a\"\n");
-        folder.write("src/main.rs", "fn main() {}\n");
-        CHECK(best(folder) == "cargo run");
-    }
-    SUBCASE("a library in Rust") {
-        folder.write("Cargo.toml", "[package]\nname = \"a\"\n");
-        folder.write("src/lib.rs", "");
-        CHECK(best(folder) == "cargo test");
-    }
-    SUBCASE("Go") {
-        folder.write("go.mod", "module a\n");
-        folder.write("main.go", "package main\n");
-        CHECK(best(folder) == "go run .");
-    }
-    SUBCASE("Go with programs in cmd") {
-        folder.write("go.mod", "module a\n");
-        folder.write("cmd/server/main.go", "package main\n");
-        CHECK(best(folder) == "go run ./cmd/server");
-    }
-    SUBCASE("make with a target") {
-        folder.write("Makefile", "build:\n\tcc a.c\nrun: build\n\t./a\n");
-        CHECK(best(folder) == "make run");
-    }
-    SUBCASE("make without one") {
-        folder.write("Makefile", "run := 1\nall:\n\tcc a.c\n");
-        CHECK(best(folder) == "make");
-    }
-    SUBCASE("CMake") {
-        folder.write("CMakeLists.txt", "project(a)\n");
-        CHECK(best(folder) == "cmake -B build && cmake --build build");
-    }
-    SUBCASE("Python") {
-        folder.write("pyproject.toml", "[project]\nname = \"a\"\n");
-        folder.write("main.py", "print(1)\n");
-        CHECK(best(folder) == "python3 main.py");
-    }
-    SUBCASE("Python with its own environment") {
-        folder.write("main.py", "print(1)\n");
-        folder.write(".venv/bin/python", "");
-        CHECK(best(folder) == ".venv/bin/python main.py");
-    }
-    SUBCASE("Django") {
-        folder.write("manage.py", "");
-        folder.write("app.py", "");
-        CHECK(best(folder) == "python3 manage.py runserver");
-    }
-    SUBCASE("compose") {
-        folder.write("docker-compose.yml", "services: {}\n");
-        CHECK(best(folder) == "docker compose up");
+    for (const Project& project : kProjects) {
+        CAPTURE(project.what);
+        const TemporaryFolder folder;
+        for (const auto& [name, words] : project.files) folder.write(name, words);
+        CHECK(best(folder) == project.command);
     }
 }
 

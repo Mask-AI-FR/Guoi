@@ -74,6 +74,7 @@ private:
         int tab = 0; // the tab that waits for it; 0: it gets one when it is there
     };
     int add_tab(Tab tab);
+    [[nodiscard]] int tab_with(const Request& request, int number, std::shared_ptr<Page> page);
     void read(Request request, std::uintmax_t largest = kAskFrom);
     void still_reading(int request);
     void arrived(int number, Content content);

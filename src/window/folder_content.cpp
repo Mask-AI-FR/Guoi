@@ -27,21 +27,24 @@ std::string small(std::string_view words) {
     return out;
 }
 
+bool is_digit(char c) { return c >= '0' && c <= '9'; }
+
+// The number that begins at `at`, without the zeros in front. `at` is behind it then.
+std::string number_from(const std::string& text, std::size_t& at) {
+    while (at < text.size() && text[at] == '0') ++at;
+    const std::size_t from = at;
+    while (at < text.size() && is_digit(text[at])) ++at;
+    return text.substr(from, at - from);
+}
+
 // "part 2" before "part 10", as people count.
 bool comes_before(const std::string& a, const std::string& b) {
     std::size_t i = 0;
     std::size_t j = 0;
-    const auto is_digit = [](char c) { return c >= '0' && c <= '9'; };
     while (i < a.size() && j < b.size()) {
         if (is_digit(a[i]) && is_digit(b[j])) {
-            const auto number = [&is_digit](const std::string& text, std::size_t& at) {
-                while (at < text.size() && text[at] == '0') ++at;
-                const std::size_t from = at;
-                while (at < text.size() && is_digit(text[at])) ++at;
-                return text.substr(from, at - from);
-            };
-            const std::string left = number(a, i);
-            const std::string right = number(b, j);
+            const std::string left = number_from(a, i);
+            const std::string right = number_from(b, j);
             if (left.size() != right.size()) return left.size() < right.size();
             if (left != right) return left < right;
             continue;

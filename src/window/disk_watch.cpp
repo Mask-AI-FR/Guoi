@@ -52,10 +52,13 @@ void DiskWatch::ask_disk(std::vector<Known> known, bool second_look) {
                             }));
 }
 
+bool DiskWatch::is_old(const Known& known, const TextFile& file) {
+    return file.writing() || file.stamp() != known.stamp || file.gone() != known.gone;
+}
+
 void DiskWatch::hear(const News& news, bool second_look) {
     TextFile* file = m_hooks.text_of(news.known.path);
-    // Saved or read again since the question was asked: what we heard is old.
-    if (!file || file->writing() || file->stamp() != news.known.stamp || file->gone() != news.known.gone) return;
+    if (!file || is_old(news.known, *file)) return;
     if (news.stamp == 0) {
         if (second_look) return file->set_gone(true);
         const auto again = m_lifetime.guard([this, known = news.known] { ask_disk({known}, true); });

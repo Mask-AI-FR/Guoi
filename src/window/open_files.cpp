@@ -186,28 +186,33 @@ void OpenFiles::give_up(const Request& request, const std::string& reason) {
     m_hooks.say("Could not open " + name_of(request.path) + ". " + reason, true);
 }
 
+// Puts the page into the tab that waits for it, or into a new one. 0: nobody
+// wants to see it any more.
+int OpenFiles::tab_with(const Request& request, int number, std::shared_ptr<Page> page) {
+    if (Tab* waiting = m_tabs.find(request.tab)) {
+        // Asked for twice, or rescued words came first: somebody may type in them already.
+        if (!waiting->page || !waiting->page->text_file()) waiting->page = std::move(page);
+        return waiting->id;
+    }
+    if (Tab* same = m_tabs.find(TabKind::file, request.path)) { // asked for twice before it was there
+        if (!request.how.guest) m_tabs.keep(same->id);
+        if (!same->page || !same->page->text_file()) same->page = std::move(page);
+        return same->id;
+    }
+    if (request.how.guest && number != m_requests) return 0; // somebody clicked on and looks at another file now
+    Tab tab;
+    tab.path = request.path;
+    tab.guest = request.how.guest;
+    tab.page = std::move(page);
+    return add_tab(std::move(tab));
+}
+
 void OpenFiles::finish(const Request& request, int number, std::shared_ptr<Page> page) {
     const Tab* before = m_tabs.current();
     const int shown = before ? before->id : 0;
     const bool newest = number == m_requests;
-    int id = request.tab;
-    if (Tab* waiting = m_tabs.find(id)) {
-        // Asked for twice, or rescued words came first: somebody may type in them already.
-        if (!waiting->page || !waiting->page->text_file()) waiting->page = std::move(page);
-    } else if (Tab* same = m_tabs.find(TabKind::file, request.path)) {
-        id = same->id; // asked for twice before it was there
-        if (!request.how.guest) m_tabs.keep(id);
-        if (!same->page || !same->page->text_file()) same->page = std::move(page);
-    } else if (request.how.guest && !newest) {
-        return; // somebody clicked on and looks at another file now
-    } else {
-        Tab tab;
-        tab.path = request.path;
-        tab.guest = request.how.guest;
-        tab.page = std::move(page);
-        id = add_tab(std::move(tab));
-    }
-    Tab* tab = m_tabs.find(id);
+    Tab* tab = m_tabs.find(tab_with(request, number, std::move(page)));
+    if (!tab) return;
     if (TextFile* file = tab->page->text_file()) {
         file->go_to(request.how.at.value_or(tab->at));
         if (!request.how.at && tab->top >= 0) file->view().scroll_to_line(tab->top);

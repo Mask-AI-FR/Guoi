@@ -40,6 +40,8 @@ private:
         Content content;
     };
     [[nodiscard]] static std::vector<News> compare(const std::vector<Known>& all); // blocks
+    // Saved or read again since the disk was asked: what it said is old.
+    [[nodiscard]] static bool is_old(const Known& known, const TextFile& file);
     void ask_disk(std::vector<Known> known, bool second_look);
     void hear(const News& news, bool second_look);
 

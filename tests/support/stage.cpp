@@ -84,12 +84,23 @@ bool StageUi::scroll_into_view(std::string_view key, float margin) {
 
 // ── The keyboard ───────────────────────────────────────────────────────────
 
-bool Stage::State::take_global(int key, int mods, char32_t label) {
+bool Stage::State::take_global(const bamboo::GlobalKeyEvent& event) {
     const auto handlers = ui.handlers; // one may take itself out
     for (const auto& [id, handler] : handlers) {
-        if (handler({.key = key, .mods = mods, .label = label}).handled) return true;
+        if (handler(event).handled) return true;
     }
     return false;
+}
+
+void Stage::State::press(bamboo::GlobalKeyEvent event) {
+    const bool letter = event.key >= 'A' && event.key <= 'Z';
+    const bool sign = event.key > ' ' && event.key < 128;
+    event.label = static_cast<char32_t>(letter ? event.key + 32 : sign ? event.key : 0);
+    if (!take_global(event)) {
+        if (!ui.surface.empty()) static_cast<void>(in_surface(event.key, event.mods));
+        else if (!ui.field.empty()) in_field(event.key, event.mods);
+    }
+    draw();
 }
 
 bool Stage::State::in_surface(int key, int mods) {
@@ -172,22 +183,14 @@ bamboo::Rect Stage::place_of(std::string_view words) const {
     return part == texts.rend() ? bamboo::Rect{} : frame().node(part->id).rect;
 }
 
-void Stage::press(int key, int mods) {
-    State& now = *m_state;
-    const bool letter = key > ' ' && key < 128;
-    const char32_t label = letter && key >= 'A' && key <= 'Z' ? static_cast<char32_t>(key + 32) : static_cast<char32_t>(letter ? key : 0);
-    if (!now.take_global(key, mods, label)) {
-        if (!now.ui.surface.empty()) static_cast<void>(now.in_surface(key, mods));
-        else if (!now.ui.field.empty()) now.in_field(key, mods);
-    }
-    now.draw();
-}
+void Stage::press(int key, int mods) { m_state->press({.key = key, .mods = mods}); }
+void Stage::press_again(int key, int mods) { m_state->press({.key = key, .action = static_cast<int>(bamboo::KeyAction::Repeat), .mods = mods}); }
 
 void Stage::type(std::string_view text) {
     State& now = *m_state;
     for (const char sign : text) {
         const int key = sign >= 'a' && sign <= 'z' ? sign - 32 : sign;
-        if (now.take_global(key, 0, static_cast<char32_t>(static_cast<unsigned char>(sign)))) {
+        if (now.take_global({.key = key, .label = static_cast<char32_t>(static_cast<unsigned char>(sign))})) {
             now.draw();
             continue;
         }

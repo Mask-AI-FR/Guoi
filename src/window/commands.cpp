@@ -25,6 +25,7 @@ public:
 
     using Task = void (*)(WindowState&);
     using Test = bool (*)(WindowState&);
+    // Five words, because each call is one row of a table.
     keys::Command& add(std::string_view id, std::string_view title, std::initializer_list<std::string_view> chords, Task task, Test enabled = nullptr) {
         keys::Command command;
         command.id = id;
@@ -139,6 +140,26 @@ bool may_repeat(std::string_view id) {
     return id.starts_with("editor.") || std::ranges::find(kSteps, id) != kSteps.end();
 }
 
+// Plain keys only type, so nobody looks through a list for each letter.
+bool only_types(const bamboo::GlobalKeyEvent& event) {
+    const bool plain = (event.mods & (keys::kCtrl | keys::kAlt | keys::kSuper)) == 0;
+    return plain && (event.key < keys::kF1 || event.key > keys::kF12);
+}
+
+// The palette and the dialog for places have the keyboard for themselves.
+bool works_now(WindowState& state, std::string_view id) {
+    if (id == "window.close") return true;
+    if (state.palette.is_open()) return id == "go.anything" || id == "go.command";
+    return !state.place_dialog.is_open();
+}
+
+// The keys of the palette mean something else while it is open.
+void carry_out(WindowState& state, const keys::Command& command) {
+    if (state.palette.is_open() && command.id == "go.anything") return state.palette.close();
+    if (state.palette.is_open() && command.id == "go.command") return state.palette.open(">");
+    command.run();
+}
+
 } // namespace
 
 std::vector<keys::Command> commands_with_usual_keys(WindowState& state, Page* page) {
@@ -158,17 +179,11 @@ std::vector<keys::Command> commands_now(WindowState& state) {
 }
 
 bamboo::KeyResult key_pressed(WindowState& state, const bamboo::GlobalKeyEvent& event) {
-    // Plain keys only type, so nobody looks through a list for each letter.
-    const bool plain = (event.mods & (keys::kCtrl | keys::kAlt | keys::kSuper)) == 0;
-    if ((plain && (event.key < keys::kF1 || event.key > keys::kF12)) || look::overlay_open()) return {};
+    if (only_types(event) || look::overlay_open()) return {};
     const std::vector<keys::Command> commands = commands_now(state);
     const keys::Command* command = keys::find(commands, event, holder(state));
-    if (!command) return {};
-    const bool floating = state.palette.is_open() || state.place_dialog.is_open();
-    if (state.palette.is_open() && command->id == "go.anything") state.palette.close();
-    else if (state.palette.is_open() && command->id == "go.command") state.palette.open(">");
-    else if (floating && command->id != "window.close") return {};
-    else if (!event.repeat() || may_repeat(command->id)) command->run();
+    if (!command || !works_now(state, command->id)) return {};
+    if (!event.repeat() || may_repeat(command->id)) carry_out(state, *command);
     // People type on without looking. What the command opened gets the keyboard
     // when it is drawn, and the letters typed until then belong in there.
     if (!event.repeat()) look::hold_typing();

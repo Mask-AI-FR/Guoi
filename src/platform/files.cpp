@@ -10,7 +10,6 @@
 #include <atomic>
 #include <cctype>
 #include <cerrno>
-#include <cstdlib>
 #include <cstring>
 #include <ctime>
 #include <system_error>
@@ -59,11 +58,6 @@ bool write_all(int handle, std::string_view bytes) {
         bytes.remove_prefix(static_cast<std::size_t>(written));
     }
     return true;
-}
-
-fs::path from_environment(const char* name, const fs::path& fallback) {
-    const char* value = std::getenv(name);
-    return value && *value == '/' ? fs::path(value) : fallback;
 }
 
 // The plain way, for files that must stay the same file on disk. Takes the room
@@ -128,7 +122,7 @@ struct Trash {
     fs::path top; // of another disk: its notes tell the way from here. Empty for the one at home
 };
 
-Trash trash_at_home() { return {from_environment("XDG_DATA_HOME", home_folder() / ".local/share") / "Trash", {}}; }
+Trash trash_at_home() { return {data_folder().parent_path() / "Trash", {}}; }
 
 // A file can only be moved within its disk, so every other disk has a trash at
 // its top. File managers look for it there too.
@@ -220,26 +214,56 @@ void make_private_folder(const fs::path& path) {
     ::mkdir(path.c_str(), 0700);
 }
 
-// `rights` are for a file that is not there yet; the folder is.
-Result<Done> write(const fs::path& path, std::string_view bytes, mode_t rights) {
-    using Out = Result<Done>;
+// The file before it is written. Behind a link it is the one the link points to.
+struct OldFile {
+    fs::path path;
+    struct stat info {};
+    bool exists = false;
+    bool stays = false; // a new file in its place would lose something
+};
+
+Result<OldFile> old_file(const fs::path& path) {
+    using Out = Result<OldFile>;
     std::error_code error;
-    fs::path target = path;
+    OldFile out;
+    out.path = path;
     if (fs::is_symlink(fs::symlink_status(path, error))) {
-        target = fs::canonical(path, error);
+        out.path = fs::canonical(path, error);
         if (error) return Out::failed("This link points to a file that does not exist");
     }
-    struct stat before {};
-    const bool exists = ::stat(target.c_str(), &before) == 0;
-    if (exists && ::access(target.c_str(), W_OK) != 0) return Out::failed(reason_of(errno, kMayNotChange));
+    out.exists = ::stat(out.path.c_str(), &out.info) == 0;
+    if (!out.exists) return out;
+    if (::access(out.path.c_str(), W_OK) != 0) return Out::failed(reason_of(errno, kMayNotChange));
     // A new file would lose another owner and extras, and split a file with several names.
-    bool same_file = exists && (before.st_uid != ::geteuid() || before.st_nlink > 1 || has_extras(target));
+    out.stays = out.info.st_uid != ::geteuid() || out.info.st_nlink > 1 || has_extras(out.path);
+    return out;
+}
 
+// In the same folder, because only there one step puts it in place of the file.
+std::string name_beside(const fs::path& file) {
     static std::atomic<unsigned> counter = 0;
     const std::string ending = ".guoi-" + std::to_string(::getpid()) + "-" + std::to_string(++counter);
-    const std::string name = (target.parent_path() / (with_room(target.filename().string()) + ending)).string();
-    const FileHandle file(::open(name.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, exists ? 0600 : rights));
-    if (file.get() < 0) return exists && errno == EACCES ? write_over(target, bytes) : Out::failed(reason_of(errno, kMayNotAdd));
+    return (file.parent_path() / (with_room(file.filename().string()) + ending)).string();
+}
+
+// Gives the new file the group and the rights of the old one. False when they
+// are not the same then.
+bool takes_rights_of(const OldFile& old, const FileHandle& file, const std::string& name) {
+    return !has_extras(name) && ::fchown(file.get(), static_cast<uid_t>(-1), old.info.st_gid) == 0 && ::fchmod(file.get(), old.info.st_mode & 07777) == 0;
+}
+
+// `rights` are for a file that is not there yet; the folder is. The order of the
+// steps is what makes a save safe: the old file stays as it is until all of the
+// new text is on the disk beside it. Only where nothing may be put beside it, it
+// is written over at once.
+Result<Done> write(const fs::path& path, std::string_view bytes, mode_t rights) {
+    using Out = Result<Done>;
+    const Result<OldFile> found = old_file(path);
+    if (!found) return Out::failed(found.reason());
+    const OldFile& old = *found;
+    const std::string name = name_beside(old.path);
+    const FileHandle file(::open(name.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, old.exists ? 0600 : rights));
+    if (file.get() < 0) return old.exists && errno == EACCES ? write_over(old.path, bytes) : Out::failed(reason_of(errno, kMayNotAdd));
     const auto give_up = [&name](int code) {
         ::unlink(name.c_str());
         return Out::failed(reason_of(code));
@@ -248,16 +272,16 @@ Result<Done> write(const fs::path& path, std::string_view bytes, mode_t rights) 
     // Fails open: who may not give a file to its group, or uses a disk that keeps
     // no rights, still saves. The old file stays then, and is written over. So it is
     // where the folder lets more people into every new file: the old one kept them out.
-    if (exists && !same_file) same_file = has_extras(name) || ::fchown(file.get(), static_cast<uid_t>(-1), before.st_gid) != 0 || ::fchmod(file.get(), before.st_mode & 07777) != 0;
+    const bool same_file = old.stays || (old.exists && !takes_rights_of(old, file, name));
     if (::fsync(file.get()) != 0) return give_up(errno);
     if (same_file) {
         // Until all of it is written, the new text is safe in the file beside it.
-        const Result<Done> over = write_over(target, bytes);
+        const Result<Done> over = write_over(old.path, bytes);
         if (!over) return Out::failed(over.reason() + ". The whole text is in " + fs::path(name).filename().string());
         ::unlink(name.c_str());
         return over;
     }
-    if (::rename(name.c_str(), target.c_str()) != 0) return give_up(errno);
+    if (::rename(name.c_str(), old.path.c_str()) != 0) return give_up(errno);
     return Done{};
 }
 
@@ -344,32 +368,6 @@ Result<Done> copy_to_trash(const fs::path& path) {
     fs::remove(place->file, ignored);
     fs::remove(place->note, ignored);
     return Result<Done>::failed("No copy could be put into the trash: " + error.message());
-}
-
-fs::path home_folder() { return from_environment("HOME", "/"); }
-fs::path config_folder() { return from_environment("XDG_CONFIG_HOME", home_folder() / ".config") / "guoi"; }
-fs::path data_folder() { return from_environment("XDG_DATA_HOME", home_folder() / ".local/share") / "guoi"; }
-fs::path state_folder() { return from_environment("XDG_STATE_HOME", home_folder() / ".local/state") / "guoi"; }
-fs::path cache_folder() { return from_environment("XDG_CACHE_HOME", home_folder() / ".cache") / "guoi"; }
-
-fs::path resource_folder() {
-    if (const char* chosen = std::getenv("GUOI_RESOURCES"); chosen && *chosen) return chosen;
-    std::error_code error;
-    const fs::path program = fs::read_symlink("/proc/self/exe", error);
-    for (const char* place : {"resources", "../share/guoi"}) {
-        fs::path candidate = (program.parent_path() / place).lexically_normal();
-        if (fs::is_directory(candidate, error)) return candidate;
-    }
-    return program.parent_path() / "resources";
-}
-
-std::string shown(const fs::path& path) {
-    const std::string full = path.string();
-    const std::string home = home_folder().string();
-    if (home.size() > 1 && full.starts_with(home) && (full.size() == home.size() || full[home.size()] == '/')) {
-        return "~" + full.substr(home.size());
-    }
-    return full;
 }
 
 } // namespace guoi::platform

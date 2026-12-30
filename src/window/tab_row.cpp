@@ -69,6 +69,28 @@ Element cross(Ui& ui, bamboo::Color below, std::function<void()> close) {
 // A press alone is no drag yet, it may become a click.
 bool is_dragging() { return bamboo::dragdrop::active() && std::fabs(bamboo::dragdrop::dx()) > bamboo::DragSession::kThreshold; }
 
+bool is_dragged(const Tab& tab) { return is_dragging() && bamboo::dragdrop::item() == key_of(tab.id); }
+// Another one is held over it and would come to stand beside it.
+bool takes_dragged(const Tab& tab) { return is_dragging() && !is_dragged(tab) && bamboo::dragdrop::target() == key_of(tab.id); }
+
+// Nothing of a dragged tab may stand between the pointer and the tabs below it,
+// or none of them would know that it can land there.
+Element part_of(const Tab& tab, Element element) { return is_dragged(tab) ? Element(element.ignore_pointer()) : element; }
+
+// The name with its picture and its signs.
+Element words_of(const Tab& tab, const TabName& name, bool chosen) {
+    // A guest is a little paler: the next click in the tree takes its place.
+    const bamboo::Color shown = tab.guest ? tokens().soft : tokens().text;
+    const bamboo::Color colour = is_gone(tab) ? tokens().error : chosen ? shown : tokens().faint;
+    Element out = part_of(tab, div().flex_row().items_center().gap(8).h(px(28)).shrink(0));
+    out.child(part_of(tab, icon_of(tab, name.name)));
+    out.child(part_of(tab, look::label_up_to(kLongestName, name.name, colour)));
+    if (!name.folder.empty()) out.child(part_of(tab, look::label_up_to(kLongestFolder, name.folder, tokens().faint, look::kSmallText)));
+    if (is_gone(tab)) out.child(part_of(tab, look::label("deleted", tokens().error, look::kSmallText)));
+    if (is_unsaved(tab)) out.child(part_of(tab, div().w(px(7)).h(px(7)).rounded(3.5f).mx(1).shrink(0).bg(tokens().soft)));
+    return out;
+}
+
 // Where a dragged tab would land.
 Element landing_line(bool before) {
     Element out = div().absolute().top(4).w(px(2)).h(px(20)).rounded(1).bg(tokens().here).allow_overlap().ignore_pointer();
@@ -80,33 +102,19 @@ Element landing_line(bool before) {
 } // namespace
 
 Element TabRow::one(Ui& ui, const Tab& tab, const TabName& name, bool chosen) {
-    // A guest is a little paler: the next click in the tree takes its place.
-    const bamboo::Color shown = tab.guest ? tokens().soft : tokens().text;
-    const bamboo::Color colour = is_gone(tab) ? tokens().error : chosen ? shown : tokens().faint;
-    const bool dragged = is_dragging() && bamboo::dragdrop::item() == key_of(tab.id);
-    // Nothing of a dragged tab may stand between the pointer and the tabs
-    // below it, or none of them would know that it can land there.
-    const auto part = [dragged](Element element) { return dragged ? Element(element.ignore_pointer()) : element; };
-
-    Element words = part(div().flex_row().items_center().gap(8).h(px(28)).shrink(0));
-    words.child(part(icon_of(tab, name.name)));
-    words.child(part(look::label_up_to(kLongestName, name.name, colour)));
-    if (!name.folder.empty()) words.child(part(look::label_up_to(kLongestFolder, name.folder, tokens().faint, look::kSmallText)));
-    if (is_gone(tab)) words.child(part(look::label("deleted", tokens().error, look::kSmallText)));
-    if (is_unsaved(tab)) words.child(part(div().w(px(7)).h(px(7)).rounded(3.5f).mx(1).shrink(0).bg(tokens().soft)));
+    const bool dragged = is_dragged(tab);
+    Element words = words_of(tab, name, chosen);
     // On the words and not on the tab, which watches the pointer for its cross.
     if (!tab.path.empty() && !is_dragging()) look::tip(ui, words, platform::shown(tab.path));
 
-    Element out = part(div().key(key_of(tab.id)).flex_row().items_center().h(px(28)).px(10).rounded(7).shrink(0));
+    Element out = part_of(tab, div().key(key_of(tab.id)).flex_row().items_center().h(px(28)).px(10).rounded(7).shrink(0));
     const bamboo::Color below = chosen || dragged ? tokens().raise : bamboo::mix(tokens().slab, tokens().raise, 0.6f);
     if (chosen || dragged) out.bg(below);
     else hover_colour(out, below);
     if (dragged) out.index(kDragged);
     out.child(std::move(words));
     if (m_under_pointer == tab.id && !is_dragging()) out.child(cross(ui, below, [this, id = tab.id] { m_hooks.close(id); }));
-    if (is_dragging() && !dragged && bamboo::dragdrop::target() == key_of(tab.id)) {
-        out.child(landing_line(bamboo::dragdrop::side() == bamboo::DropSide::Before));
-    }
+    if (takes_dragged(tab)) out.child(landing_line(bamboo::dragdrop::side() == bamboo::DropSide::Before));
     add_pointer(ui, out, tab.id);
     return out;
 }

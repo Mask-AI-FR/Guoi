@@ -57,6 +57,9 @@ public:
     // One key: keys::kEnter, 'A' ... It goes the way of a real one: first the
     // handlers of the whole window, then what has the keyboard.
     void press(int key, int mods = 0);
+    // The key is still down, and the keyboard sends it again. Only the handlers
+    // of the whole window are told that it is no new press.
+    void press_again(int key, int mods = 0);
     void type(std::string_view text);
     // Lets time pass for platform::after(). No real waiting.
     void wait(float seconds);

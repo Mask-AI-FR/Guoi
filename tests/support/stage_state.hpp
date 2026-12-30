@@ -58,7 +58,8 @@ struct Stage::State {
     bool in_surface(int key, int mods);
     void in_field(int key, int mods);
     void put(std::string_view words);
-    [[nodiscard]] bool take_global(int key, int mods, char32_t label);
+    [[nodiscard]] bool take_global(const bamboo::GlobalKeyEvent& event);
+    void press(bamboo::GlobalKeyEvent event);
 };
 
 } // namespace guoi::test

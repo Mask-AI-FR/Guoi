@@ -24,11 +24,18 @@ void open(test::WholeWindow& window, std::string_view typed) {
     window.press(keys::kEnter);
 }
 
-void all(const std::string& folder, const std::string& name, int width, int height, settings::Theme theme) {
-    test::WholeWindow window(kFiles, width, height);
+struct Screen {
+    std::string name;
+    int width;
+    int height;
+    settings::Theme theme;
+};
+
+void all(const std::string& folder, const Screen& screen) {
+    test::WholeWindow window(kFiles, screen.width, screen.height);
     if (!window.works()) return;
-    settings::change([theme](settings::Settings& now) { now.theme = theme; });
-    const auto save = [&](const char* what) { CHECK(window.stage().save(folder + "/" + name + "-" + what + ".png")); };
+    settings::change([&screen](settings::Settings& now) { now.theme = screen.theme; });
+    const auto save = [&](const char* what) { CHECK(window.stage().save(folder + "/" + screen.name + "-" + what + ".png")); };
     window.settle();
     save("empty");
     open(window, "prices");
@@ -60,8 +67,8 @@ void all(const std::string& folder, const std::string& name, int width, int heig
 TEST_CASE("pictures of the window" * doctest::skip()) {
     const char* folder = std::getenv("GUOI_PICTURES");
     if (!folder) return;
-    all(folder, "dark", 1280, 800, settings::Theme::dark);
-    all(folder, "light", 1280, 800, settings::Theme::light);
-    all(folder, "small", 900, 600, settings::Theme::dark);
-    all(folder, "tiny", 480, 320, settings::Theme::light);
+    all(folder, {"dark", 1280, 800, settings::Theme::dark});
+    all(folder, {"light", 1280, 800, settings::Theme::light});
+    all(folder, {"small", 900, 600, settings::Theme::dark});
+    all(folder, {"tiny", 480, 320, settings::Theme::light});
 }
