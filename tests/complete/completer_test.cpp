@@ -4,9 +4,11 @@
 
 #include <doctest/doctest.h>
 
+#include <initializer_list>
 #include <map>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace guoi;
@@ -29,6 +31,20 @@ struct KnownNames final : Source {
         else answer(item);
     }
     [[nodiscard]] std::string triggers(const syntax::Language&) const override { return ". "; }
+};
+
+// A server that answers when the test says so, and has more to tell after each letter.
+struct Thinker final : Source {
+    std::function<void(Answer)> waiting;
+    void ask(const Question&, std::function<void(Answer)> answer) override { waiting = std::move(answer); }
+    void complete_item(const Item& item, std::function<void(Item)> answer) override { answer(item); }
+    [[nodiscard]] std::string triggers(const syntax::Language&) const override { return {}; }
+    void tell(std::initializer_list<const char*> labels) {
+        Answer answer;
+        answer.partial = true;
+        for (const char* label : labels) answer.items.emplace_back().label = label;
+        std::exchange(waiting, {})(std::move(answer));
+    }
 };
 
 syntax::Language language_with(const std::string& id) {
@@ -59,13 +75,17 @@ struct Typist {
 
     void type(std::string_view letters) {
         for (const char letter : letters) {
-            std::vector<text::Edit> edits;
-            for (const editor::Cursor& cursor : document.cursors()) edits.push_back({cursor.from(), cursor.to() - cursor.from(), std::string(1, letter)});
-            document.apply(std::move(edits));
-            completer.on_typed(std::string_view(&letter, 1));
-            completer.on_moved();
+            type_quickly(letter);
             platform::settle();
         }
+    }
+    // The next letter comes before any time has passed.
+    void type_quickly(char letter) {
+        std::vector<text::Edit> edits;
+        for (const editor::Cursor& cursor : document.cursors()) edits.push_back({cursor.from(), cursor.to() - cursor.from(), std::string(1, letter)});
+        document.apply(std::move(edits));
+        completer.on_typed(std::string_view(&letter, 1));
+        completer.on_moved();
     }
     void backspace() {
         const std::size_t at = document.cursors().back().head;
@@ -277,4 +297,21 @@ TEST_CASE("a word of the text is not offered for itself, and Enter after it stil
     typist.type(" + order");
     REQUIRE(typist.key(keys::kTab));
     CHECK(typist.text() == "order = orders\norder + orders");
+}
+
+TEST_CASE("a quick second letter: one server answers, the other still thinks, and every row is there") {
+    Typist typist;
+    const auto quick = std::make_shared<Thinker>();
+    const auto slow = std::make_shared<Thinker>();
+    typist.completer.add(quick);
+    typist.completer.add(slow);
+    typist.type_quickly('w');
+    quick->tell({"walk", "whale"});
+    slow->tell({"wind"});
+    REQUIRE(typist.completer.is_open());
+    typist.type_quickly('h');
+    quick->tell({"whale"});
+    REQUIRE(slow->waiting);
+    CHECK(typist.key(keys::kTab));
+    CHECK(typist.text() == "whale");
 }

@@ -189,7 +189,7 @@ TEST_CASE("the help text of a row is asked for once") {
     CHECK(f.sources[0]->looked_up == std::vector<std::string>{"walk"});
     CHECK(f.session->rows()[0].candidate->item.about == "All about walk");
     // Our own words have nobody to ask.
-    f.session->ask_about(*rows.back().candidate, [&told] { ++told; });
+    f.session->ask_about(*f.session->rows().back().candidate, [&told] { ++told; });
     CHECK(told == 1);
 }
 

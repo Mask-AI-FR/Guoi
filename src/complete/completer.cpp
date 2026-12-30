@@ -129,7 +129,9 @@ struct Completer::State : std::enable_shared_from_this<Completer::State> {
     // `typed`: a letter came or went, so the best row is chosen again.
     // Otherwise another source answered, and then what one has read stays.
     void refresh(bool typed) {
-        if (!session || dismissed || (patient && session->waiting())) return;
+        // The first list waits for everybody. One that is shown never does: an
+        // answer takes the place of the one before, and the rows point into it.
+        if (!session || dismissed || (patient && !shown && session->waiting())) return;
         const bool hold = shown && !list.rows.empty() && (touched || (settled && !typed));
         const Item kept = hold ? chosen().candidate->item : Item{};
         const float width = list.width;
