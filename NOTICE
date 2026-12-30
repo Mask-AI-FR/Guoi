@@ -12,6 +12,7 @@ In the program
   Dawn                 the graphics card (WebGPU)                BSD-3-Clause
                        with Abseil and SPIRV-Tools inside        Apache-2.0
   GLFW 3.4             window, keyboard, mouse                   Zlib
+                       changed for Guoi: see cmake/glfw-see-through.patch
   FreeType 2.13.2      letters. Portions of this software are copyright
                        (c) 2023 The FreeType Project (www.freetype.org).
                        All rights reserved.                      FTL

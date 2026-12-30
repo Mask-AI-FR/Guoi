@@ -4,20 +4,26 @@
 set(GUOI_BAMBOUI_DIR "${CMAKE_BINARY_DIR}/bamboui" CACHE PATH "Built bamboui (include/, lib/ and fonts/)")
 file(GLOB guoi_bamboui_patches CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/patches/bamboui/*.patch")
 list(SORT guoi_bamboui_patches)
+set(guoi_glfw_patch "${CMAKE_SOURCE_DIR}/cmake/glfw-see-through.patch")
+
+# Without the ceiling, git finds the repository around the build folder, takes
+# the paths for files of that one, and changes nothing at all.
+function(guoi_patch folder patch)
+    find_package(Git REQUIRED)
+    cmake_path(GET folder PARENT_PATH above)
+    execute_process(
+        COMMAND "${CMAKE_COMMAND}" -E env "GIT_CEILING_DIRECTORIES=${above}" "${GIT_EXECUTABLE}" apply "${patch}"
+        WORKING_DIRECTORY "${folder}" COMMAND_ERROR_IS_FATAL ANY)
+endfunction()
 
 # Unpacks bamboui with our patches into <work> and sets <out> to its folder.
 function(guoi_unpack_bamboui out work)
-    find_package(Git REQUIRED)
     guoi_download(archive "${GUOI_BAMBOUI_URL}" "${GUOI_BAMBOUI_SHA256}" "bamboui-ed4e365.tar.gz")
     set(source "${work}/bamboui-${GUOI_BAMBOUI_COMMIT}")
     file(REMOVE_RECURSE "${source}")
     file(ARCHIVE_EXTRACT INPUT "${archive}" DESTINATION "${work}")
     foreach(patch IN LISTS guoi_bamboui_patches)
-        # Without the ceiling, git finds the repository around the build folder,
-        # takes the paths for files of that one, and changes nothing at all.
-        execute_process(
-            COMMAND "${CMAKE_COMMAND}" -E env "GIT_CEILING_DIRECTORIES=${work}" "${GIT_EXECUTABLE}" apply "${patch}"
-            WORKING_DIRECTORY "${source}" COMMAND_ERROR_IS_FATAL ANY)
+        guoi_patch("${source}" "${patch}")
     endforeach()
     guoi_fetch_archive(parser "${GUOI_BAMBOUI_CPP_PARSER_URL}" "${GUOI_BAMBOUI_CPP_PARSER_SHA256}" "tree-sitter-cpp-0.23.4.tar.gz")
     file(COPY "${GUOI_TREE_SITTER_DIR}/" DESTINATION "${source}/third_party/tree-sitter")
@@ -29,7 +35,12 @@ function(guoi_build_bamboui)
     set(work "${CMAKE_BINARY_DIR}/bamboui-work")
     guoi_unpack_bamboui(source "${work}")
     guoi_fetch_archive(dawn "${GUOI_DAWN_URL}" "${GUOI_DAWN_SHA256}" "dawn-${GUOI_DAWN_TAG}.tar.gz")
-    guoi_fetch_archive(glfw "${GUOI_GLFW_URL}" "${GUOI_GLFW_SHA256}" "glfw-3.4.zip")
+    guoi_fetch_archive(glfw_as_it_comes "${GUOI_GLFW_URL}" "${GUOI_GLFW_SHA256}" "glfw-3.4.zip")
+    # A copy, new each time, because a patch can not be applied twice.
+    set(glfw "${work}/glfw")
+    file(REMOVE_RECURSE "${glfw}")
+    file(COPY "${glfw_as_it_comes}/" DESTINATION "${glfw}")
+    guoi_patch("${glfw}" "${guoi_glfw_patch}")
     guoi_fetch_archive(freetype "${GUOI_FREETYPE_URL}" "${GUOI_FREETYPE_SHA256}" "freetype-2.13.2.tar.gz")
     guoi_fetch_archive(harfbuzz "${GUOI_HARFBUZZ_URL}" "${GUOI_HARFBUZZ_SHA256}" "harfbuzz-8.5.0.tar.xz")
     # bamboui turns its shaders into machine code with a program it only looks
@@ -83,7 +94,7 @@ endfunction()
 function(guoi_bamboui_fingerprint out)
     set(all "${GUOI_BAMBOUI_SHA256}")
     foreach(part IN LISTS guoi_bamboui_patches ITEMS
-            "${CMAKE_CURRENT_FUNCTION_LIST_FILE}" "${CMAKE_SOURCE_DIR}/cmake/Versions.cmake")
+            "${guoi_glfw_patch}" "${CMAKE_CURRENT_FUNCTION_LIST_FILE}" "${CMAKE_SOURCE_DIR}/cmake/Versions.cmake")
         file(SHA256 "${part}" print)
         string(APPEND all "${print}")
     endforeach()

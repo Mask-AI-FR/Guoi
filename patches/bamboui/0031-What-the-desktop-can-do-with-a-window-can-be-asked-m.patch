@@ -1,0 +1,95 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Guoi builder <builder@guoi.invalid>
+Date: Wed, 30 Dec 2026 22:12:06 +0100
+Subject: [PATCH] What the desktop can do with a window can be asked: minimise
+ and maxim
+
+What the desktop can do with a window can be asked: minimise and maximise do nothing for X11 programs under niri, and a button for them would be dead there
+
+diff --git a/include/bamboo/core/window_extras.hpp b/include/bamboo/core/window_extras.hpp
+index be5652b..a636f53 100644
+--- a/include/bamboo/core/window_extras.hpp
++++ b/include/bamboo/core/window_extras.hpp
+@@ -19,6 +19,16 @@ void set_window_title(Ui& ui, const std::string& title);
+ void toggle_fullscreen(Ui& ui);
+ [[nodiscard]] bool is_fullscreen(const Ui& ui);
+ 
++/** What the desktop can do with a window. Tiling desktops often know nothing
++    like minimising, and niri does not let X11 programs fill the screen in the
++    usual way: a button for it would do nothing there. Everything is true when
++    the desktop says nothing about it. */
++struct WindowAbilities {
++    bool minimize = true;
++    bool maximize = true;
++};
++[[nodiscard]] WindowAbilities window_abilities(const Ui& ui);
++
+ /** Runs once at the end, after the window went from the screen and while Ui can
+     still be used: the moment to destroy what holds on to it. After App::run
+     there is no Ui any more. */
+diff --git a/src/core/app.cpp b/src/core/app.cpp
+index 7a563f9..bef8f49 100644
+--- a/src/core/app.cpp
++++ b/src/core/app.cpp
+@@ -735,6 +735,47 @@ struct AppState final : Ui {
+         if (ok && flush) flush(m_x11_display);
+         return ok != 0;
+     }
++
++    // What the window manager lists on the root window (_NET_SUPPORTED, EWMH).
++    // Asked once: a question to the X server in every build would let the
++    // window wait for the answer.
++    mutable std::optional<WindowAbilities> m_abilities;
++    [[nodiscard]] WindowAbilities x11_abilities() const {
++        if (!m_x11_display) return {};
++        if (!m_abilities) m_abilities = ask_x11_abilities();
++        return *m_abilities;
++    }
++    [[nodiscard]] WindowAbilities ask_x11_abilities() const {
++        using AtomFn = unsigned long (*)(void*, const char*, int);
++        using RootFn = unsigned long (*)(void*);
++        using PropertyFn = int (*)(void*, unsigned long, unsigned long, long, long, int,
++                                   unsigned long, unsigned long*, int*, unsigned long*,
++                                   unsigned long*, unsigned char**);
++        using FreeFn = int (*)(void*);
++        const auto intern = reinterpret_cast<AtomFn>(x11_symbol("XInternAtom"));
++        const auto root = reinterpret_cast<RootFn>(x11_symbol("XDefaultRootWindow"));
++        const auto property = reinterpret_cast<PropertyFn>(x11_symbol("XGetWindowProperty"));
++        const auto release = reinterpret_cast<FreeFn>(x11_symbol("XFree"));
++        if (!intern || !root || !property || !release) return {};
++        const auto atom = [&](const char* name) { return intern(m_x11_display, name, 0); };
++        constexpr long most = 4096;
++        unsigned long type = 0, count = 0, left = 0;
++        int format = 0;
++        unsigned char* data = nullptr;
++        const int failed = property(m_x11_display, root(m_x11_display), atom("_NET_SUPPORTED"), 0,
++                                    most, 0, atom("ATOM"), &type, &format, &count, &left, &data);
++        WindowAbilities out;
++        if (!failed && data && format == 32 && count > 0) {
++            const auto* first = reinterpret_cast<const unsigned long*>(data);
++            const auto knows = [&](const char* name) {
++                return std::find(first, first + count, atom(name)) != first + count;
++            };
++            out.minimize = knows("_NET_WM_STATE_HIDDEN") || knows("_NET_WM_ACTION_MINIMIZE");
++            out.maximize = knows("_NET_WM_STATE_MAXIMIZED_VERT") && knows("_NET_WM_STATE_MAXIMIZED_HORZ");
++        }
++        if (data) release(data);
++        return out;
++    }
+ #endif
+ 
+     void window_start_drag() override {
+@@ -6794,6 +6835,13 @@ bool is_fullscreen(const Ui& ui) {
+     return window && glfwGetWindowMonitor(window);
+ }
+ 
++WindowAbilities window_abilities([[maybe_unused]] const Ui& ui) {
++#if defined(__linux__)
++    if (const auto* state = dynamic_cast<const AppState*>(&ui)) return state->x11_abilities();
++#endif
++    return {};
++}
++
+ void toggle_fullscreen(Ui& ui) {
+     GLFWwindow* window = window_of(ui);
+     if (!window) return;

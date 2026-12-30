@@ -1,0 +1,351 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Guoi builder <builder@guoi.invalid>
+Date: Wed, 30 Dec 2026 22:21:53 +0100
+Subject: [PATCH] Round window corners can be cut out, so one sees what is
+ behind the wi
+
+Round window corners can be cut out, so one sees what is behind the window there and not a filled square: cut_window_corners() in window_corners.hpp. Linux with X11, as the last step before a frame is shown; menus, partial frames and pictures of the window know nothing about it
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index f74a900..fb41ee4 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -375,6 +375,7 @@ set(BAMBOO_CORE_SOURCES
+     src/hot/supervisor.cpp
+     src/hot/watch.cpp
+     src/gpu/dawn/context.cpp
++    src/gpu/dawn/window_corners.cpp
+     src/gpu/dawn/adapter_select.cpp
+     src/gpu/dawn/vulkan_icd.cpp
+     src/gpu/dawn/offscreen.cpp
+diff --git a/include/bamboo/core/window_corners.hpp b/include/bamboo/core/window_corners.hpp
+new file mode 100644
+index 0000000..c97e8a7
+--- /dev/null
++++ b/include/bamboo/core/window_corners.hpp
+@@ -0,0 +1,15 @@
++#pragma once
++
++namespace bamboo {
++
++class Ui;
++
++/** Round corners of a window that has no title bar of the desktop: what lies
++    outside of them is taken away, and one sees what is behind the window. Has to
++    be the radius the root itself is drawn with; 0 is a full rectangle, for a
++    window that fills the screen. Call it whenever the window is built.
++    Linux with X11, where the desktop blends windows. Everywhere else, and with
++    a Ui that is no desktop window, it does nothing. */
++void cut_window_corners(Ui& ui, float radius);
++
++} // namespace bamboo
+diff --git a/src/core/app.cpp b/src/core/app.cpp
+index bef8f49..81b4e9c 100644
+--- a/src/core/app.cpp
++++ b/src/core/app.cpp
+@@ -15,6 +15,7 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ #include <bamboo/core/app.hpp>
++#include <bamboo/core/window_corners.hpp>
+ #include <bamboo/core/window_extras.hpp>
+ 
+ #include <bamboo/anim/CssEffect.hpp>
+@@ -1032,6 +1033,7 @@ struct AppState final : Ui {
+     bool m_pointer_inside = true;
+     float m_window_steps = 1.0f; // see window_steps()
+     float m_scale = 1.0f;
++    float m_corner_radius = 0; // see cut_window_corners()
+     float m_logical_w = 0.0f;
+     float m_logical_h = 0.0f;
+     int m_fb_w = 0;
+@@ -3949,6 +3951,7 @@ void draw_frame(AppState& state, bool allow_partial = true,
+                          std::chrono::duration<double, std::milli>(t1 - t0).count(),
+                          (c1 - c0) * 1000.0);
+         }
++        state.m_gpu.corner_radius = state.m_corner_radius * state.m_scale;
+         state.m_gpu.end_frame();
+     }
+ }
+@@ -4323,6 +4326,10 @@ int App::run(const WindowOptions& options, const Theme& theme,
+     glfwWindowHint(GLFW_SCALE_TO_MONITOR, GLFW_TRUE);
+     glfwWindowHint(GLFW_RESIZABLE, GLFW_TRUE);
+     glfwWindowHint(GLFW_DECORATED, options.native_titlebar ? GLFW_TRUE : GLFW_FALSE);
++#if defined(__linux__)
++    // For cut_window_corners(). Every other pixel is drawn opaque.
++    glfwWindowHint(GLFW_TRANSPARENT_FRAMEBUFFER, options.native_titlebar ? GLFW_FALSE : GLFW_TRUE);
++#endif
+     // Build, lay out and present the first frame before the window is mapped.
+     // Otherwise the compositor can briefly show an empty/transparent surface.
+     glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
+@@ -6830,6 +6837,10 @@ void set_window_title(Ui& ui, const std::string& title) {
+     if (GLFWwindow* window = window_of(ui)) glfwSetWindowTitle(window, title.c_str());
+ }
+ 
++void cut_window_corners(Ui& ui, float radius) {
++    if (auto* state = dynamic_cast<AppState*>(&ui)) state->m_corner_radius = radius;
++}
++
+ bool is_fullscreen(const Ui& ui) {
+     GLFWwindow* window = window_of(ui);
+     return window && glfwGetWindowMonitor(window);
+diff --git a/src/gpu/dawn/context.cpp b/src/gpu/dawn/context.cpp
+index cf0c13a..0c9d955 100644
+--- a/src/gpu/dawn/context.cpp
++++ b/src/gpu/dawn/context.cpp
+@@ -320,6 +320,7 @@ bool Context::capture_native(GLFWwindow* window, NativeSurface& out) {
+ #error "BamboUI: unsupported platform for the Dawn surface"
+ #endif
+ 
++    out.see_through = glfwGetWindowAttrib(window, GLFW_TRANSPARENT_FRAMEBUFFER) == GLFW_TRUE;
+     int fb_w = 0, fb_h = 0;
+     glfwGetFramebufferSize(window, &fb_w, &fb_h);
+     out.width = fb_w > 0 ? fb_w : 1;
+@@ -375,6 +376,14 @@ bool Context::create_surface(const NativeSurface& native) {
+     if ((caps.usages & wgpu::TextureUsage::CopyDst) != wgpu::TextureUsage::None)
+         surface_usage |= wgpu::TextureUsage::CopyDst;
+ 
++    // Not every driver names it: NVIDIA only says "opaque" on X11 and passes the
++    // see-through pixels on all the same.
++    m_see_through = native.see_through;
++    m_alpha_mode = wgpu::CompositeAlphaMode::Auto;
++    for (size_t i = 0; m_see_through && i < caps.alphaModeCount; ++i) {
++        if (caps.alphaModes[i] == wgpu::CompositeAlphaMode::Premultiplied) m_alpha_mode = caps.alphaModes[i];
++    }
++
+     present_mode = wgpu::PresentMode::Fifo;
+     if (std::getenv("BAMBOO_SCROLL_TRACE")) {
+         std::fprintf(stderr, "[present] vsync=%d mailbox_available=%d\n", int(vsync),
+@@ -417,7 +426,7 @@ bool Context::configure(int w, int h) {
+     config.usage = surface_usage;
+     config.width = uint32_t(w);
+     config.height = uint32_t(h);
+-    config.alphaMode = wgpu::CompositeAlphaMode::Auto;
++    config.alphaMode = m_alpha_mode;
+     config.presentMode = present_mode;
+ 
+     surface.Configure(&config);
+@@ -446,6 +455,9 @@ wgpu::TextureView Context::begin_frame() {
+ 
+ void Context::end_frame() {
+     if (!surface) return;
++    if (m_see_through && corner_radius > 0 && m_view) {
++        m_corners.cut(device, m_view, format, {float(width), float(height), corner_radius});
++    }
+     const auto present_begin = std::chrono::steady_clock::now();
+     surface.Present();
+     bench::counters().present_ms +=
+diff --git a/src/gpu/dawn/context.hpp b/src/gpu/dawn/context.hpp
+index ee27450..72a8b71 100644
+--- a/src/gpu/dawn/context.hpp
++++ b/src/gpu/dawn/context.hpp
+@@ -15,6 +15,7 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ #pragma once
++#include "gpu/dawn/window_corners.hpp"
+ #include <dawn/webgpu_cpp.h>
+ #include <cstdint>
+ 
+@@ -34,6 +35,7 @@ public:
+         void* handle = nullptr;
+         uint64_t x11_window = 0;
+         bool wayland = false;
++        bool see_through = false; // the desktop blends what is not opaque
+         int width = 1;
+         int height = 1;
+     };
+@@ -73,6 +75,8 @@ public:
+     int width = 0;
+     int height = 0;
+     bool vsync = true;
++    // Of round window corners, in pixels. Only where the window is see-through.
++    float corner_radius = 0;
+ 
+ private:
+     // Guards configure() until the worker has a surface; the UI thread still
+@@ -80,6 +84,9 @@ private:
+     bool m_initialized = false;
+     wgpu::TextureView m_view;
+     wgpu::Texture m_current_texture;
++    bool m_see_through = false;
++    wgpu::CompositeAlphaMode m_alpha_mode = wgpu::CompositeAlphaMode::Auto;
++    WindowCorners m_corners;
+ };
+ 
+ } // namespace bamboo::gpu
+diff --git a/src/gpu/dawn/window_corners.cpp b/src/gpu/dawn/window_corners.cpp
+new file mode 100644
+index 0000000..10d282b
+--- /dev/null
++++ b/src/gpu/dawn/window_corners.cpp
+@@ -0,0 +1,119 @@
++// Copyright 2026 BamboUI Contributors
++//
++// Licensed under the Apache License, Version 2.0 (the "License");
++// you may not use this file except in compliance with the License.
++// You may obtain a copy of the License at
++//
++//     http://www.apache.org/licenses/LICENSE-2.0
++//
++// Unless required by applicable law or agreed to in writing, software
++// distributed under the License is distributed on an "AS IS" BASIS,
++// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++// See the License for the specific language governing permissions and
++// limitations under the License.
++//
++// SPDX-License-Identifier: Apache-2.0
++
++#include "gpu/dawn/window_corners.hpp"
++
++namespace bamboo::gpu {
++
++namespace {
++
++// Four small squares, one in each corner. What is there already is multiplied
++// by how much of a pixel lies inside of the round corner.
++constexpr const char* kShader = R"(
++struct Shape { size: vec2f, radius: f32, unused: f32 };
++@group(0) @binding(0) var<uniform> shape: Shape;
++
++struct Point { @builtin(position) position: vec4f, @location(0) at: vec2f };
++
++@vertex fn vs_main(@builtin(vertex_index) vertex: u32, @builtin(instance_index) corner: u32) -> Point {
++    var square = array<vec2f, 6>(vec2f(0, 0), vec2f(1, 0), vec2f(0, 1), vec2f(0, 1), vec2f(1, 0), vec2f(1, 1));
++    let side = vec2f(f32(corner & 1u), f32(corner >> 1u));
++    let at = side * (shape.size - shape.radius) + square[vertex] * shape.radius;
++    let clip = at / shape.size * 2.0 - 1.0;
++    return Point(vec4f(clip.x, -clip.y, 0.0, 1.0), at);
++}
++
++@fragment fn fs_main(point: Point) -> @location(0) vec4f {
++    let centre = clamp(point.at, vec2f(shape.radius), shape.size - shape.radius);
++    return vec4f(clamp(shape.radius - distance(point.at, centre) + 0.5, 0.0, 1.0));
++}
++)";
++
++wgpu::RenderPipeline make_pipeline(const wgpu::Device& device, wgpu::TextureFormat format) {
++    wgpu::ShaderSourceWGSL code{};
++    code.code = kShader;
++    wgpu::ShaderModuleDescriptor about{};
++    about.nextInChain = &code;
++    about.label = "bamboo window corners";
++    const wgpu::ShaderModule shader = device.CreateShaderModule(&about);
++
++    wgpu::BlendState blend{};
++    blend.color.srcFactor = blend.alpha.srcFactor = wgpu::BlendFactor::Zero;
++    blend.color.dstFactor = blend.alpha.dstFactor = wgpu::BlendFactor::SrcAlpha;
++    wgpu::ColorTargetState target{};
++    target.format = format;
++    target.blend = &blend;
++    wgpu::FragmentState fragment{};
++    fragment.module = shader;
++    fragment.entryPoint = "fs_main";
++    fragment.targetCount = 1;
++    fragment.targets = &target;
++    wgpu::RenderPipelineDescriptor desc{};
++    desc.label = "bamboo window corners";
++    desc.vertex.module = shader;
++    desc.vertex.entryPoint = "vs_main";
++    desc.primitive.topology = wgpu::PrimitiveTopology::TriangleList;
++    desc.fragment = &fragment;
++    return device.CreateRenderPipeline(&desc);
++}
++
++} // namespace
++
++void WindowCorners::prepare(const wgpu::Device& device, wgpu::TextureFormat format) {
++    if (m_pipeline) return;
++    m_pipeline = make_pipeline(device, format);
++    wgpu::BufferDescriptor about{};
++    about.label = "bamboo window corners";
++    about.usage = wgpu::BufferUsage::Uniform | wgpu::BufferUsage::CopyDst;
++    about.size = 4 * sizeof(float);
++    m_uniform = device.CreateBuffer(&about);
++    wgpu::BindGroupEntry entry{};
++    entry.binding = 0;
++    entry.buffer = m_uniform;
++    entry.size = about.size;
++    wgpu::BindGroupDescriptor group{};
++    group.layout = m_pipeline.GetBindGroupLayout(0);
++    group.entryCount = 1;
++    group.entries = &entry;
++    m_group = device.CreateBindGroup(&group);
++}
++
++void WindowCorners::cut(const wgpu::Device& device, const wgpu::TextureView& picture, wgpu::TextureFormat format, const Shape& shape) {
++    prepare(device, format);
++    const wgpu::Queue queue = device.GetQueue();
++    if (shape != m_known) {
++        const float values[4] = {shape.width, shape.height, shape.radius, 0};
++        queue.WriteBuffer(m_uniform, 0, values, sizeof(values));
++        m_known = shape;
++    }
++    wgpu::RenderPassColorAttachment on{};
++    on.view = picture;
++    on.loadOp = wgpu::LoadOp::Load;
++    on.storeOp = wgpu::StoreOp::Store;
++    wgpu::RenderPassDescriptor about{};
++    about.colorAttachmentCount = 1;
++    about.colorAttachments = &on;
++    const wgpu::CommandEncoder encoder = device.CreateCommandEncoder();
++    const wgpu::RenderPassEncoder pass = encoder.BeginRenderPass(&about);
++    pass.SetPipeline(m_pipeline);
++    pass.SetBindGroup(0, m_group);
++    pass.Draw(6, 4);
++    pass.End();
++    const wgpu::CommandBuffer commands = encoder.Finish();
++    queue.Submit(1, &commands);
++}
++
++} // namespace bamboo::gpu
+diff --git a/src/gpu/dawn/window_corners.hpp b/src/gpu/dawn/window_corners.hpp
+new file mode 100644
+index 0000000..3b43c51
+--- /dev/null
++++ b/src/gpu/dawn/window_corners.hpp
+@@ -0,0 +1,44 @@
++// Copyright 2026 BamboUI Contributors
++//
++// Licensed under the Apache License, Version 2.0 (the "License");
++// you may not use this file except in compliance with the License.
++// You may obtain a copy of the License at
++//
++//     http://www.apache.org/licenses/LICENSE-2.0
++//
++// Unless required by applicable law or agreed to in writing, software
++// distributed under the License is distributed on an "AS IS" BASIS,
++// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++// See the License for the specific language governing permissions and
++// limitations under the License.
++//
++// SPDX-License-Identifier: Apache-2.0
++
++#pragma once
++#include <dawn/webgpu_cpp.h>
++
++namespace bamboo::gpu {
++
++// Takes away what lies outside of round window corners, as the last step before
++// a frame is shown. Everything before it (partial frames, effects, pictures of
++// the window) goes on with a full rectangle and knows nothing about it.
++class WindowCorners {
++public:
++    struct Shape {
++        float width = 0; // all three in pixels of the picture
++        float height = 0;
++        float radius = 0;
++        bool operator==(const Shape&) const = default;
++    };
++    void cut(const wgpu::Device& device, const wgpu::TextureView& picture, wgpu::TextureFormat format, const Shape& shape);
++
++private:
++    void prepare(const wgpu::Device& device, wgpu::TextureFormat format);
++
++    wgpu::RenderPipeline m_pipeline;
++    wgpu::Buffer m_uniform;
++    wgpu::BindGroup m_group;
++    Shape m_known; // what the uniform holds now
++};
++
++} // namespace bamboo::gpu

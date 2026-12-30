@@ -1,0 +1,46 @@
+--- a/src/x11_window.c
++++ b/src/x11_window.c
+@@ -1875,6 +1875,33 @@
+     return pf && pf->direct.alphaMask;
+ }
+ 
++// Changed for Guoi: a window without OpenGL can be transparent too. It needs a
++// visual with an alpha channel then; the default one has none.
++//
++static void chooseTransparentVisual(Visual** visual, int* depth)
++{
++    XVisualInfo desired = {0};
++    desired.screen = _glfw.x11.screen;
++    desired.depth = 32;
++    desired.class = TrueColor;
++
++    int count = 0;
++    XVisualInfo* found = XGetVisualInfo(_glfw.x11.display,
++                                        VisualScreenMask | VisualDepthMask | VisualClassMask,
++                                        &desired, &count);
++    for (int i = 0;  i < count && !*visual;  i++)
++    {
++        if (_glfwIsVisualTransparentX11(found[i].visual))
++        {
++            *visual = found[i].visual;
++            *depth = found[i].depth;
++        }
++    }
++
++    if (found)
++        XFree(found);
++}
++
+ // Push contents of our selection to clipboard manager
+ //
+ void _glfwPushSelectionToManagerX11(void)
+@@ -1987,6 +2014,9 @@
+         }
+     }
+ 
++    if (!visual && fbconfig->transparent)
++        chooseTransparentVisual(&visual, &depth);
++
+     if (!visual)
+     {
+         visual = DefaultVisual(_glfw.x11.display, _glfw.x11.screen);

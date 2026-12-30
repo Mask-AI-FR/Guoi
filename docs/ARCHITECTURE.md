@@ -51,6 +51,13 @@ after the shortcut that opens it. Keys therefore wait after `focus_edit()`,
 `fill_field()` and `request_focus()` until the keyboard is there. Who asks for it
 only while building calls `look::hold_typing()` when it opens.
 
+The desktop draws no title bar and no edge, so the round corners are our own.
+`bamboo::cut_window_corners()` takes away what lies outside of them, as the last
+step before a frame is shown, and one sees what is behind the window there. It
+needs a desktop on X11 that blends windows, and a window with see-through pixels,
+which GLFW only makes with `cmake/glfw-see-through.patch`. Without these the
+corners stay filled. A window that fills the screen has square ones.
+
 ## The window
 
 | Class | Job |
