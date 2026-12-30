@@ -215,6 +215,24 @@ TEST_CASE("a folder with a short name is shown") {
     }
 }
 
+TEST_CASE("what is laid over a row starts at its corner, and the ring of the keyboard moves nothing") {
+    bool keyboard = false;
+    test::Stage stage([&](bamboo::Ui& ui) {
+        bamboo::Element row = look::row(ui, {.words = "shop", .note = "12", .keyboard = keyboard});
+        bamboo::Element tick = bamboo::div().absolute().left(0).top(0).h(bamboo::px(look::kRow)).flex_row().items_center();
+        return bamboo::div().flex_col().w(bamboo::px(300)).child(row.child(tick.child(look::label("tick", look::tokens().text))));
+    });
+    if (!stage.works()) return;
+    const auto places = [&] { return std::vector{stage.place_of("shop").x, stage.place_of("shop").y, stage.place_of("12").x, stage.place_of("tick").x, stage.place_of("tick").y}; };
+    const std::vector<float> before = places();
+    CHECK(stage.place_of("shop").x == look::kRowRoom);
+    CHECK(stage.place_of("tick").x == 0);
+    CHECK(stage.place_of("tick").y == stage.place_of("shop").y);
+    keyboard = true;
+    stage.draw();
+    CHECK(places() == before);
+}
+
 TEST_CASE("a name with a line break in it stays in its row") {
     std::string words = "two lines.py";
     test::Stage stage(test::with_overlays([&words](bamboo::Ui& ui) {

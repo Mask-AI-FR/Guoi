@@ -60,14 +60,22 @@ Element words_of_place(const Row& row, Color colour) {
     return out.child(label(place, colour, kSmallText).min_w(px(std::min(whole, kShortestPlace))));
 }
 
+// Lies over the row. As a border of the row itself it would move what others
+// lay there: the arrow of a folder and the tick of a change hung lower than
+// the words beside them.
+Element keyboard_ring(float corners) {
+    return div().absolute().left(0).top(0).right(0).bottom(0).rounded(corners).border(kFocusBorder, tokens().here).ignore_pointer();
+}
+
 } // namespace
 
 Element row(Ui& ui, const Row& row) {
     const Tokens& t = tokens();
     const Color chosen = row.raised ? t.pick : t.raise;
-    const Color behind = row.chosen ? chosen : bamboo::with_alpha(chosen, 0);
-    Element out = div().flex_row().items_center().gap(row.strong ? 6 : 8).h(px(kRow)).shrink(0).rounded(row.raised ? 6 : 7);
-    out.pl(row.indent - kFocusBorder).pr(kRowRoom - kFocusBorder).bg(behind).border(kFocusBorder, row.keyboard ? t.here : behind);
+    const float corners = row.raised ? 6 : 7;
+    Element out = div().flex_row().items_center().gap(row.strong ? 6 : 8).h(px(kRow)).shrink(0).rounded(corners);
+    out.pl(row.indent).pr(kRowRoom).bg(row.chosen ? chosen : bamboo::with_alpha(chosen, 0));
+    if (row.keyboard) out.child(keyboard_ring(corners));
     const Color words = row.chosen || row.strong || row.raised ? t.text : t.soft;
     const Color weak = row.chosen || row.raised ? t.soft : t.faint; // faint is too weak on a raised surface
     if (!row.icon.empty()) out.child(icon(row.icon, 15, row.chosen ? t.text : t.soft).shrink(0));
