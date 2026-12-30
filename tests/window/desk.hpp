@@ -52,7 +52,8 @@ struct Desk {
     window::DiskWatch disk{{.texts = [this] { return files.texts(); },
                             .text_of = [this](const std::string& path) { return files.text_of(path); },
                             .say = [this](std::string words, bool) { messages.push_back(std::move(words)); },
-                            .changed = [] {}}};
+                            .changed = [] {},
+                            .only_copy = [](window::TextFile&) {}}};
 
     explicit Desk(std::vector<lsp::Recipe> smart_help = {}) : recipes(std::move(smart_help)) {
         platform::set_window_hooks({[] {}, [] {}, [this](float, std::function<void()> task) { timers.push_back(std::move(task)); }});

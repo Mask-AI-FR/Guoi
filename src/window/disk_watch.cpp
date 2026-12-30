@@ -59,21 +59,27 @@ bool DiskWatch::is_old(const Known& known, const TextFile& file) {
 void DiskWatch::hear(const News& news, bool second_look) {
     TextFile* file = m_hooks.text_of(news.known.path);
     if (!file || is_old(news.known, *file)) return;
+    const bool was_unsaved = file->unsaved();
+    take_news(*file, news, second_look);
+    if (file->unsaved() != was_unsaved) m_hooks.only_copy(*file);
+}
+
+void DiskWatch::take_news(TextFile& file, const News& news, bool second_look) {
     if (news.stamp == 0) {
-        if (second_look) return file->set_gone(true);
+        if (second_look) return file.set_gone(true);
         const auto again = m_lifetime.guard([this, known = news.known] { ask_disk({known}, true); });
         return platform::after(kMayComeBack, again);
     }
     const auto* content = std::get_if<TextContent>(&news.content);
     if (!content) return; // no text any more, or not readable: what is here stays
-    if (news.same_text && file->text().same_copy(news.known.text)) {
+    if (news.same_text && file.text().same_copy(news.known.text)) {
         // Only its line endings or its encoding may be new. The next save keeps them.
-        file->set_format(content->loaded.format);
-        file->begin_write();
-        return file->wrote(news.stamp);
+        file.set_format(content->loaded.format);
+        file.begin_write();
+        return file.wrote(news.stamp);
     }
-    if (!file->touched()) return file->take_in(*content);
-    file->set_gone(false);
+    if (!file.touched()) return file.take_in(*content);
+    file.set_gone(false);
     // The old stamp stays, so saving finds the difference and asks.
     if (std::exchange(m_told[news.known.path], news.stamp) == news.stamp) return;
     const std::string name = std::filesystem::path(news.known.path).filename().string();

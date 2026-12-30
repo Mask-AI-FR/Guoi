@@ -20,6 +20,7 @@ public:
         std::function<TextFile*(const std::string& path)> text_of;
         std::function<void(std::string words, bool problem)> say;
         std::function<void()> changed; // a tab looks different now
+        std::function<void(TextFile&)> only_copy; // the text here became one, or is one no longer
     };
     explicit DiskWatch(Hooks hooks) : m_hooks(std::move(hooks)) {}
 
@@ -44,6 +45,7 @@ private:
     [[nodiscard]] static bool is_old(const Known& known, const TextFile& file);
     void ask_disk(std::vector<Known> known, bool second_look);
     void hear(const News& news, bool second_look);
+    void take_news(TextFile& file, const News& news, bool second_look);
 
     Hooks m_hooks;
     std::map<std::string, std::uint64_t> m_told; // so each change is told once

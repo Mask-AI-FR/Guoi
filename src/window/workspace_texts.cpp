@@ -33,7 +33,8 @@ DiskWatch::Hooks Workspace::disk_hooks() {
     return {.texts = [this] { return m_files->texts(); },
             .text_of = [this](const std::string& path) { return m_files->text_of(path); },
             .say = look::say,
-            .changed = [this] { tabs_changed(); }};
+            .changed = [this] { tabs_changed(); },
+            .only_copy = [this](TextFile& file) { keep_note(file); }};
 }
 
 void Workspace::tabs_changed() {
