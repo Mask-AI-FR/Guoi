@@ -302,7 +302,10 @@ stopped (`MERGE_HEAD` and the like). Without it, every changed file is copied.
 
 ## Rules for files and programs
 
-* Saving writes a new file and swaps it with the old one.
+* Saving writes a new file and swaps it with the old one. A file with two names
+  or another owner has to stay the same file, so it is written over, and the new
+  text stays in a file beside it until that is done: a full disk or a crash never
+  takes a text away.
 * Deleting moves to the trash. A file on another disk than the home folder goes
   to the trash at the top of that disk, as other programs do it.
 * Other programs get their arguments as a list, never through a shell. The

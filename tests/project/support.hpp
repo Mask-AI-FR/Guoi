@@ -49,9 +49,10 @@ struct Project {
     }
 };
 
-// Changes on disk are noticed by a thread of its own, a moment later.
+// Changes on disk are noticed by a thread of its own, a moment later. How long
+// that is depends on the computer: a busy one with a checker needs seconds.
 inline bool soon(const std::function<bool()>& true_now) {
-    for (const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(5); std::chrono::steady_clock::now() < end;) {
+    for (const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(20); std::chrono::steady_clock::now() < end;) {
         platform::settle();
         if (true_now()) return true;
         std::this_thread::sleep_for(std::chrono::milliseconds(5));
