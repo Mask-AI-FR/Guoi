@@ -1,5 +1,7 @@
 # Every push builds the whole app, runs every test and leaves the finished app
-# as a download: at the bottom of the run's page, for three days.
+# as a download: at the bottom of the run's page, for three days. At the same
+# time the tests run with two checkers: one finds wrong use of memory, one finds
+# two threads that touch the same thing at the same moment.
 name: Build
 
 on:
@@ -12,9 +14,30 @@ on:
 # No rights by default: each job asks for its own.
 permissions: {}
 
+# Pushes can come faster than builds end. One build runs and only the newest
+# push waits: it contains the work of those between. The other repositories of
+# the organisation share GitHub's machines with this one and keep their part.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   app:
-    name: App and tests
+    name: ${{ matrix.name }}
+    strategy:
+      # One run shows everything that is wrong, not only the first thing.
+      fail-fast: false
+      matrix:
+        include:
+          - name: App and tests
+            kind: app
+            settings: -DCMAKE_BUILD_TYPE=Release
+          - name: Memory check
+            kind: memory
+            settings: -DCMAKE_BUILD_TYPE=Debug -DGUOI_SANITIZE=memory
+          - name: Thread check
+            kind: threads
+            settings: -DCMAKE_BUILD_TYPE=Debug -DGUOI_SANITIZE=threads
     # The oldest system bamboui is made for: what is built here also starts on newer ones.
     runs-on: ubuntu-24.04
     timeout-minutes: 120
@@ -40,7 +63,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends \
             pkg-config ccache \
-            libx11-dev libxext-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev \
+            libx11-dev libxext-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl-dev \
             libfreetype-dev libicu-dev libglib2.0-dev libpcre2-dev
 
       # Downloads, bamboui and the language parsers. Each piece carries the
@@ -58,12 +81,12 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/compiled
-          key: compiled-ubuntu-24.04-gcc-14-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: compiled-ubuntu-24.04-gcc-14-
+          key: compiled-${{ matrix.kind }}-ubuntu-24.04-gcc-14-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: compiled-${{ matrix.kind }}-ubuntu-24.04-gcc-14-
 
       - name: Configure, with bamboui
         run: |
-          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+          cmake -S . -B build -G Ninja ${{ matrix.settings }} \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             -DGUOI_DOWNLOADS="$HOME/parts/downloads" \
             -DGUOI_BAMBOUI_DIR="$HOME/parts/bamboui" \
@@ -73,7 +96,7 @@ jobs:
         run: cmake --build build --target guoi_parsers
 
       - name: Keep the parts
-        if: steps.parts.outputs.cache-hit != 'true'
+        if: matrix.kind == 'app' && steps.parts.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/parts
@@ -89,12 +112,18 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/compiled
-          key: compiled-ubuntu-24.04-gcc-14-${{ github.run_id }}-${{ github.run_attempt }}
+          key: compiled-${{ matrix.kind }}-ubuntu-24.04-gcc-14-${{ github.run_id }}-${{ github.run_attempt }}
 
+      # The settings only count for the checkers: the first mistake ends a test.
       - name: Tests
         run: ctest --test-dir build --output-on-failure
+        env:
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+          TSAN_OPTIONS: halt_on_error=1:second_deadlock_stack=1
 
       - name: Pack the finished app
+        if: matrix.kind == 'app'
         run: |
           version=$(sed -n 's/^project(guoi VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
           folder="guoi-$version-linux-x64"
@@ -110,6 +139,7 @@ jobs:
 
       # The archive keeps which files are programs; a plain zip would lose that.
       - name: Leave it as a download
+        if: matrix.kind == 'app'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: guoi-linux-x64

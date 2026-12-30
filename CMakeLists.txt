@@ -15,7 +15,9 @@ if(NOT CMAKE_BUILD_TYPE)
 endif()
 
 option(GUOI_TESTS "Build the tests" ON)
-option(GUOI_SANITIZE "Build with the address and undefined behaviour checkers" OFF)
+# Slower programs that stop at the first mistake: "memory" finds wrong use of
+# memory and numbers, "threads" finds two threads at the same thing at once.
+set(GUOI_SANITIZE "" CACHE STRING "Build with checkers: memory or threads (empty: none)")
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(Versions)
