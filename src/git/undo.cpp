@@ -22,13 +22,25 @@ Words with_path(std::vector<std::string> words, const std::string& path) {
     return {.words = std::move(words), .input = path_list({path})};
 }
 
+// Git does not follow a link to a folder, so what lies behind one is not the file
+// it speaks of. It can be one of yours, outside of the project.
+bool behind_a_link(const std::string& root, const std::string& path) {
+    fs::path place = root;
+    std::error_code error;
+    for (const fs::path& part : fs::path(path).parent_path()) {
+        place /= part;
+        if (fs::is_symlink(fs::symlink_status(place, error))) return true;
+    }
+    return false;
+}
+
 // Puts one path back as the last commit has it, or takes it away when that has
 // none. What is on disk goes to the trash first; without that nothing happens.
 Outcome put_back(const std::string& root, const std::string& path, bool known_to_git) {
     const fs::path place = fs::path(root) / path;
     const bool saved = in_last_commit(root, path);
     std::error_code error;
-    const bool there = fs::exists(fs::symlink_status(place, error));
+    const bool there = fs::exists(fs::symlink_status(place, error)) && !behind_a_link(root, path);
     if (there) {
         const auto kept = saved ? platform::copy_to_trash(place) : platform::move_to_trash(place);
         if (!kept) return {false, file_name(path) + " stays as it is. " + kept.reason() + "."};

@@ -143,7 +143,9 @@ Fresh ask_listing(const std::string& root, Environment environment) {
 std::unordered_map<std::string, Numbers> ask_numbers(const std::string& root, const Listing& listing, Environment environment) {
     const bool any_known = std::any_of(listing.entries.begin(), listing.entries.end(), [](const Entry& entry) { return !entry.untracked; });
     if (!any_known || listing.commit.empty()) return {};
-    const Reply reply = look(root, {.words = {"diff", "--numstat", "-z", "--no-ext-diff", "--no-textconv", "--ignore-submodules=dirty", "--find-renames", "HEAD", "--"},
+    // Git would also write the new dates of files into its list, although a look may
+    // not: that takes the lock from a command in a terminal, and starts a hook.
+    const Reply reply = look(root, {.words = {"-c", "diff.autoRefreshIndex=false", "diff", "--numstat", "-z", "--no-ext-diff", "--no-textconv", "--ignore-submodules=dirty", "--find-renames", "HEAD", "--"},
                                     .environment = std::move(environment)});
     // The list is right without the numbers too, so a failure only leaves them out.
     return good(reply) ? parse_numbers(reply.output) : std::unordered_map<std::string, Numbers>();

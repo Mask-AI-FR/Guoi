@@ -28,6 +28,17 @@ const std::vector<std::string>& names_to_hide() {
     return names;
 }
 
+// Git may not look for a repository above this place. When the `.git` of a folder
+// is broken, or only looks like one, it would take the repository around it: then
+// files of another project are shown, undone and committed as if they were here.
+std::string border_of(const std::string& root) {
+    std::error_code error;
+    const std::string around = fs::canonical(root, error).parent_path().string();
+    // Git reads this as a list with ":" between. A path with that sign in it is
+    // said in another way: the folder above the one where Git runs.
+    return around.find(':') == std::string::npos ? around : "/proc/self/cwd/..";
+}
+
 Reply run_git(const std::string& root, std::vector<std::string> first, Words words) {
     platform::Command command;
     command.words = std::move(first);
@@ -35,6 +46,7 @@ Reply run_git(const std::string& root, std::vector<std::string> first, Words wor
     command.folder = root;
     command.input = std::move(words.input);
     command.environment = std::move(words.environment);
+    command.environment.emplace_back("GIT_CEILING_DIRECTORIES", border_of(root));
     for (const std::string& name : names_to_hide()) {
         const bool wanted = std::any_of(command.environment.begin(), command.environment.end(), [&name](const auto& pair) { return pair.first == name; });
         if (!wanted) command.hidden.push_back(name);
@@ -60,13 +72,23 @@ bool is_known_filter(std::string_view key, std::string_view value) {
     return std::find(kKnown.begin(), kKnown.end(), std::pair{key, value}) != kKnown.end();
 }
 
+// Git LFS starts more programs before it takes a file in, when the settings name
+// them. It does not tell big letters from small ones, so neither do we.
+bool adds_program_to_lfs(std::string_view key) {
+    constexpr std::string_view kStart = "lfs.extension.";
+    return key.size() > kStart.size() && std::equal(kStart.begin(), kStart.end(), key.begin(), [](char a, char b) { return a == (b >= 'A' && b <= 'Z' ? b - 'A' + 'a' : b); });
+}
+
 } // namespace
 
 bool good(const Reply& reply) { return reply.started && !reply.timed_out && reply.code == 0; }
 
 Reply look(const std::string& root, Words words) {
+    // Hooks are files in a folder. A newer Git also takes them from the settings, and
+    // those need a switch of their own. This is the only one that a look can start.
     std::vector<std::string> first = {"git", "--no-optional-locks", "--no-pager",
-                                      "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "core.quotePath=false"};
+                                      "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "hook.post-index-change.enabled=false",
+                                      "-c", "core.quotePath=false"};
     // Added at the end: when a name is there twice, the first one counts, and
     // that is the caller's.
     words.environment.insert(words.environment.end(), {
@@ -191,7 +213,9 @@ bool Settings::knows_author() const {
 Environment Settings::without_own_filters() const {
     std::set<std::string> names;
     for (const Entry& entry : m_entries) {
-        if (entry.own && !is_known_filter(entry.key, entry.value)) names.insert(filter_name(entry.key));
+        if (!entry.own) continue;
+        if (!is_known_filter(entry.key, entry.value)) names.insert(filter_name(entry.key));
+        if (adds_program_to_lfs(entry.key)) names.insert("lfs");
     }
     names.erase(std::string());
     Environment out;
