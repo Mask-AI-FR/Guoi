@@ -125,6 +125,18 @@ TEST_CASE("notes are written after typing stops and go when the text is saved") 
     CHECK(notes_in(folder) == 0);
 }
 
+TEST_CASE("somebody who types without a pause has a copy after two seconds") {
+    const TemporaryFolder folder;
+    Clockwork clock;
+    Recovery recovery(folder.path() + "/unsaved", [](const std::string&, bool) { FAIL("writing should work"); });
+    for (int i = 0; i < 22; ++i) {
+        recovery.typed(1, note("/p/a.py", "words"));
+        ::usleep(100'000);
+        clock.ring();
+    }
+    CHECK(notes_in(folder) == 1);
+}
+
 TEST_CASE("the note of a small text does not wait for a big one") {
     const TemporaryFolder folder;
     Clockwork clock;

@@ -37,6 +37,7 @@ private:
     void typed(const std::string& text);   // by hand
     void suggest(const std::string& text); // into the field, a new name ready to be typed over
     void fill(const std::string& text, std::size_t chosen_from); // into the field, chosen up to the suggested ending
+    void go_on_typing(); // after something else had the keyboard
     void show(const std::string& text);    // the folder and the rows that belong to it
     void go_into(const std::string& folder);
     void go_up() { go_into(folder_above(m_typed.folder)); }

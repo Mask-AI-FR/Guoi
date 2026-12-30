@@ -121,6 +121,17 @@ void give_keyboard_back() {
     put_keyboard(*window(), now.place);
 }
 
+void keep_keyboard(Ui& ui, std::string_view own, const std::function<void()>& take) {
+    const Place now = place_now(ui);
+    // Tab leads to buttons, and a question over this one ends first.
+    if (now.key == own || is_control(now.key)) return;
+    Held& before = held();
+    if (!now.key.empty()) before.place = now;
+    before.held = true;
+    before.on_its_way = false;
+    take();
+}
+
 void keyboard_arrived() { held().on_its_way = false; }
 
 void move_keyboard(Ui& ui, std::string_view area, bool back) {

@@ -80,14 +80,17 @@ corners stay filled. A window that fills the screen has square ones.
   is there, so nothing blinks. Pictures are unpacked there as well.
 * **Saving never loses words.** A text counts as saved only once the new file is
   in its place. Before that, the file is compared with how it was last read or
-  written (`write_text`): when somebody else changed it, the user decides. A
-  file that changed on disk replaces only a text that nobody touched here. When a
-  text is saved over a file that is open with unsaved words, those become a new
-  text.
+  written (`write_text`), and once more when all of the new text is on the disk
+  beside it (`platform::replace_file`), since that can take a while: when somebody
+  else changed it, the user decides. A file that changed on disk replaces only a
+  text that nobody touched here. When a text is saved over a file that is open
+  with unsaved words, those become a new text.
 * Words that are not saved are on the disk too, a second after the last letter,
-  in `~/.local/state/guoi/unsaved/` (`Recovery`). Each window has a folder there
+  and every two seconds for somebody who never stops, in
+  `~/.local/state/guoi/unsaved/` (`Recovery`). Each window has a folder there
   with a lock. The system lets go of the lock however the program ends, so the
-  next start knows which texts to offer again. What it cannot read stays there.
+  next start knows which texts to offer again. What is in its file already is not
+  offered, and what it cannot read stays there.
 * **Run starts nothing out of a folder before somebody has seen the command.**
   What was chosen is kept with the tabs of that folder in Guoi's own state
   folder, never in the project, so nothing from outside can put a command there.

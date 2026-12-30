@@ -132,8 +132,9 @@ ReplacePlan plan_replace(const ReplaceOrder& order, const text::SearchFor& wante
 }
 
 platform::Result<platform::Done> write_plan(const ReplacePlan& plan) {
-    if (platform::stamp(plan.path) != plan.stamp) return platform::Result<platform::Done>::failed(kChanged);
-    return platform::write_file(plan.path, plan.bytes);
+    const platform::Result<std::uint64_t> written = platform::replace_file(plan.path, plan.bytes, plan.stamp);
+    if (written && *written != 0) return platform::Done{};
+    return platform::Result<platform::Done>::failed(written ? kChanged : written.reason());
 }
 
 } // namespace guoi::project

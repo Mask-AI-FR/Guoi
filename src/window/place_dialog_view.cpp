@@ -109,6 +109,7 @@ Element PlaceDialog::last_line(Ui& ui) {
 
 Element PlaceDialog::build(Ui& ui) {
     if (!std::exchange(m_placed, true)) look::hold_keyboard();
+    else look::keep_keyboard(ui, kField, [this] { go_on_typing(); });
     const float width = std::min(kWide, ui.width() - 32);
     const float height = std::min(kHigh, ui.height() - 32);
     Element card = look::floating_box(width, 12).bg(tokens().frame).h(px(height)).p(kInside).gap(12);

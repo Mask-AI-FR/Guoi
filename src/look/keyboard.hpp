@@ -4,6 +4,7 @@
 
 #include <bamboo/core/app.hpp>
 
+#include <functional>
 #include <string>
 #include <string_view>
 
@@ -20,6 +21,10 @@ void forget_window();
 // Asked twice, the first answer stays: a menu may open a question.
 void hold_keyboard();
 void give_keyboard_back();
+// For what lies over the window and has the letters for itself, at every build. A
+// file that is read at last takes the keyboard, and a question that closes gives
+// it to the code: then `take` puts it back, and they get it when this closes.
+void keep_keyboard(bamboo::Ui& ui, std::string_view own, const std::function<void()>& take);
 // The window was built again: a keyboard given back has arrived.
 void keyboard_arrived();
 

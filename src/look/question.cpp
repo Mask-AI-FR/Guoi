@@ -69,12 +69,18 @@ std::size_t length_of_name(const std::string& text) {
     return dot == std::string::npos || dot == 0 ? text.size() : dot;
 }
 
+// A name nobody touched is ready to be typed over, any other goes on at its end.
+void put_keyboard_here(Ui& ui) {
+    if (!open_one()->question.wants_text) return ui.request_focus(std::string(kQuestionArea));
+    const std::size_t end = length_of_name(text_now());
+    fill_field(ui, kFieldKey, text_now(), text_now() == open_one()->first_text ? 0 : end, end);
+}
+
 void take_keyboard(Ui& ui) {
     open_one()->placed = true;
     hold_keyboard();
     lead_by_keys(false);
-    if (!open_one()->question.wants_text) return ui.request_focus(std::string(kQuestionArea));
-    fill_field(ui, kFieldKey, text_now(), 0, length_of_name(text_now()));
+    put_keyboard_here(ui);
 }
 
 Element sentence(const std::string& words, Color colour, float size, float width) {
@@ -153,6 +159,7 @@ bool key_in_question(const Ui& ui, int key, int mods) {
 
 Element question_view(Ui& ui) {
     if (!open_one()->placed) take_keyboard(ui);
+    else keep_keyboard(ui, kQuestionArea, [&ui] { put_keyboard_here(ui); });
     const Tokens& t = tokens();
     const Question& question = open_one()->question;
     const std::string wrong = complaint();

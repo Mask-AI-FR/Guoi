@@ -5,6 +5,9 @@
 #include <unistd.h>
 
 #include <filesystem>
+#include <iterator>
+#include <stop_token>
+#include <thread>
 
 using guoi::test::Desk;
 using guoi::window::TextFile;
@@ -299,6 +302,24 @@ TEST_CASE("whoever waits for a save shares the answer to its question, and is fo
         CHECK(desk.folder.read("a.txt") == "mine one\n");
         CHECK(told == 0);
     }
+}
+
+TEST_CASE("what another program writes while a big text goes to the disk stays") {
+    const guoi::test::TemporaryFolder folder;
+    guoi::window::WriteJob job;
+    job.path = folder.write("a.txt", "one\n");
+    job.text = text::Text(std::string(50'000'000, 'x'));
+    job.stamp = platform::stamp(job.path);
+    std::jthread other([&](const std::stop_token& stop) {
+        const auto alone = [&] { return std::distance(std::filesystem::directory_iterator(folder.path()), {}) == 1; };
+        while (alone() && !stop.stop_requested()) std::this_thread::yield();
+        folder.write("a.txt", "theirs\n"); // the new text is beside it, and not all of it
+    });
+    const guoi::window::Written written = write_text(job);
+    other.request_stop();
+    other.join();
+    CHECK(folder.read("a.txt") == "theirs\n");
+    CHECK(written.stamp != platform::stamp(job.path));
 }
 
 TEST_CASE("closing right after saving waits for the disk and does not ask") {

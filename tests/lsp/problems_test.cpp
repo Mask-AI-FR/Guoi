@@ -129,6 +129,25 @@ TEST_CASE("the list of problems works with the keyboard alone" * kSkip) {
     CHECK(shop.stage->shows("bad"));
 }
 
+TEST_CASE("a list that was scrolled to its end is full again when most problems are gone" * kSkip) {
+    Shop shop("wait", 260, 900); // it is asked again after a change
+    if (!shop.stage->works()) return;
+    std::string many;
+    for (int i = 0; i < 400; ++i) many += "wrong\n";
+    const text::Text before(many);
+    shop.servers->opened(shop.file("a.py"), shop.python, before);
+    REQUIRE(shop.sees("400 errors"));
+    shop.stage->press(keys::kTab);
+    shop.stage->press(keys::kEnd);
+    REQUIRE(shop.stage->shows("400"));
+    const auto [now, change] = before.apply({many.size() / 400 * 60, many.size(), ""});
+    shop.servers->changed(shop.file("a.py"), now, {change});
+    REQUIRE(shop.sees("60 errors"));
+    CHECK(shop.stage->shows("60"));
+    CHECK(shop.stage->shows("40")); // twenty rows above it, and in sight
+    shop.stage->press(keys::kHome); // the next list in this window begins there
+}
+
 TEST_CASE("a long message can be read in a narrow list, and clicks still hit" * kSkip) {
     Shop shop("wordy");
     if (!shop.stage->works()) return;

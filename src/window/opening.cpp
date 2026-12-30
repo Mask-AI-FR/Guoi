@@ -112,6 +112,15 @@ void leave(WindowState& state, const std::function<void()>& then) {
     state.workspace->closing().leave([&state, then] { ask_about_programs(state, then); });
 }
 
+// The end came right behind a save: the words are safe, only their copy was still
+// there. Asking for them would say that something is missing.
+bool is_on_disk(const Note& note) {
+    int lost = 0;
+    const std::string bytes = text::to_bytes(note.text, note.format, &lost);
+    const platform::Result<std::string> there = platform::read_file(note.path);
+    return lost == 0 && there && *there == bytes;
+}
+
 struct LeftBehind {
     std::vector<Note> notes;
     std::vector<std::unique_ptr<NoteFolder>> folders;
@@ -120,7 +129,11 @@ LeftBehind find_left_behind() {
     LeftBehind out;
     for (auto& folder : NoteFolder::left_behind(platform::state_folder() / "unsaved")) {
         std::vector<Note> notes = folder->read();
-        if (notes.empty()) continue;
+        std::erase_if(notes, is_on_disk);
+        if (notes.empty()) {
+            folder->remove_read();
+            continue;
+        }
         std::ranges::move(notes, std::back_inserter(out.notes));
         out.folders.push_back(std::move(folder));
     }

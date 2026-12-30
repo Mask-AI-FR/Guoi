@@ -4,6 +4,7 @@
 #include "text/encoding.hpp"
 
 #include <algorithm>
+#include <cstdint>
 #include <filesystem>
 #include <tuple>
 #include <utility>
@@ -13,6 +14,7 @@ namespace guoi::window {
 namespace {
 
 bool edit_one(const lsp::FileEdit& edit) {
+    const std::uint64_t stamp = platform::stamp(edit.path); // first: who writes after this is noticed
     const platform::Result<std::string> bytes = platform::read_file(edit.path);
     if (!bytes) return false;
     text::Loaded loaded = text::from_bytes(*bytes);
@@ -30,7 +32,9 @@ bool edit_one(const lsp::FileEdit& edit) {
     }
     int lost = 0;
     const std::string out = text::to_bytes(loaded.text, loaded.format, &lost);
-    return lost == 0 && platform::write_file(edit.path, out);
+    if (lost > 0) return false;
+    const platform::Result<std::uint64_t> written = platform::replace_file(edit.path, out, stamp);
+    return written && *written != 0;
 }
 
 } // namespace

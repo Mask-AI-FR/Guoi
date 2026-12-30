@@ -62,6 +62,12 @@ void PlaceDialog::fill(const std::string& text, std::size_t chosen_from) {
     show(text);
 }
 
+// A name nobody touched is ready to be typed over again.
+void PlaceDialog::go_on_typing() {
+    if (m_typed.name == m_wish.name) return suggest(m_text);
+    fill(m_text, m_text.size() - m_ending.size());
+}
+
 void PlaceDialog::typed(const std::string& text) {
     std::string meant = from_last_beginning(text);
     if (has_own_ending(m_typed.name, meant.substr(meant.rfind('/') + 1), m_ending)) meant.resize(meant.size() - std::exchange(m_ending, {}).size());

@@ -6,6 +6,7 @@
 
 #include <functional>
 #include <string>
+#include <utility>
 
 using namespace guoi;
 
@@ -107,6 +108,36 @@ TEST_CASE("the keyboard goes back to where it was") {
     CHECK(stage.keyboard() == "name");
     stage.type("!");
     CHECK(page.name == "notes!");
+}
+
+TEST_CASE("what is ready only now takes no letters from a question, and has the keyboard after it") {
+    Page page;
+    std::string wants;
+    test::Stage stage(test::with_overlays([&](bamboo::Ui& ui) {
+        if (!wants.empty()) ui.request_focus(std::exchange(wants, {}));
+        return page.build(ui).child(bamboo::div().key("late").focusable().w(bamboo::px(20)).h(bamboo::px(20)));
+    }));
+    if (!stage.works()) return;
+    look::ask(page.rename());
+    stage.draw();
+    stage.type("ba");
+    wants = "late";
+    stage.draw();
+    CHECK(stage.keyboard() == "look/question/text");
+    stage.type("g");
+    CHECK(look::answer_text() == "bag.py");
+    stage.press(keys::kEnter);
+    CHECK(page.given == "bag.py");
+    CHECK(stage.keyboard() == "late");
+
+    stage.click("notes");
+    look::ask(page.remove());
+    stage.draw();
+    wants = "late";
+    stage.draw();
+    CHECK(stage.keyboard() == "look/question");
+    stage.press(keys::kEscape);
+    CHECK(stage.keyboard() == "late");
 }
 
 TEST_CASE("a question for a name has its first part selected, ready to be typed over") {

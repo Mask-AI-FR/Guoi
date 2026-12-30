@@ -10,8 +10,10 @@ namespace guoi::window {
 namespace {
 
 constexpr float kPause = 1;
-// Somebody who never stops typing is safe too.
-constexpr float kLongestWait = 10;
+// Somebody who never stops typing is safe too: this much is lost at most.
+constexpr float kLongestWait = 2;
+// A big text goes to disk less often.
+constexpr float kWaitOfBig = 10;
 constexpr std::size_t kBig = 5u << 20;
 
 } // namespace
@@ -55,9 +57,8 @@ void Recovery::look() {
         Waiting& waiting = entry->second;
         const float quiet = std::chrono::duration<float>(now - waiting.last).count();
         const float whole = std::chrono::duration<float>(now - waiting.first).count();
-        // A big text goes to disk less often.
-        const float pause = waiting.note.text.size() > kBig ? kLongestWait : kPause;
-        const float left = std::min(pause - quiet, kLongestWait - whole);
+        const bool big = waiting.note.text.size() > kBig;
+        const float left = big ? kWaitOfBig - whole : std::min(kPause - quiet, kLongestWait - whole);
         if (left <= 0.02f) {
             write(entry->first, std::move(waiting.note));
             entry = m_waiting.erase(entry);

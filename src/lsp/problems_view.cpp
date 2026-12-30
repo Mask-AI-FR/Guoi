@@ -221,7 +221,8 @@ struct ProblemsView::State : std::enable_shared_from_this<ProblemsView::State> {
     Element list(Ui& ui) {
         const int all = static_cast<int>(rows.size());
         const float height = area.h > 0 ? area.h : ui.height();
-        const float seen = ui.scroll_offset(kList);
+        // Where this was scrolled to can be behind the end now: there were more problems.
+        const float seen = std::min(ui.scroll_offset(kList), std::max(0.0f, bottom - height));
         const int first = std::max(0, row_at(seen) - kSpare);
         const int last = std::min(all, row_at(seen + height) + 1 + kSpare);
         Element out = look::scroll_area(kList).key(kList).focusable();

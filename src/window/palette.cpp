@@ -261,6 +261,8 @@ Element Palette::build(Ui& ui, float left) {
         look::hold_keyboard();
         static_cast<void>(m_pointer.moved(ui)); // where it was when the list opened
         look::fill_field(ui, kField, m_text, m_text.size(), m_text.size());
+    } else {
+        look::keep_keyboard(ui, kField, [this, &ui] { look::fill_field(ui, kField, m_text, m_text.size(), m_text.size()); });
     }
     // The field covers the search box, as if the box itself had grown. In a
     // narrow window it grows over the whole width: to one side it would only

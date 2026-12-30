@@ -219,6 +219,8 @@ Element MainWindow::State::build() {
     root.child(div().h(px(1)).shrink(0).bg(tokens().line));
     root.child(status_bar(now.ui, status_now(now)));
     add_strips(root, layout);
+    // Only one of them can have the keyboard, and the dialog waits for an answer.
+    if (now.place_dialog.is_open()) now.palette.close();
     if (now.palette.is_open()) root.child(now.palette.build(now.ui, bar.room.name).index(kFloatingLayer));
     if (now.place_dialog.is_open()) root.child(now.place_dialog.build(now.ui).index(kFloatingLayer));
     root.child(look::overlays(now.ui));

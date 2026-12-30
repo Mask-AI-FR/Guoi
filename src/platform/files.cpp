@@ -60,18 +60,28 @@ bool write_all(int handle, std::string_view bytes) {
     return true;
 }
 
+std::uint64_t stamp_of(const struct stat& info) {
+    std::uint64_t value = static_cast<std::uint64_t>(info.st_mtim.tv_sec) * 1000000007ull;
+    value ^= static_cast<std::uint64_t>(info.st_mtim.tv_nsec) * 31;
+    value ^= static_cast<std::uint64_t>(info.st_size) << 32 ^ static_cast<std::uint64_t>(info.st_ino);
+    return value == 0 ? 1 : value;
+}
+
 // The plain way, for files that must stay the same file on disk. Takes the room
 // before it changes anything, as far as the disk can promise it (Btrfs can not):
-// a disk that is full in the middle of it leaves half a file.
-Result<Done> write_over(const fs::path& target, std::string_view bytes) {
+// a disk that is full in the middle of it leaves half a file. Gives its stamp from
+// before the slow part: who writes to the file during that is somebody else.
+Result<std::uint64_t> write_over(const fs::path& target, std::string_view bytes) {
+    using Out = Result<std::uint64_t>;
     const FileHandle file(::open(target.c_str(), O_WRONLY | O_CLOEXEC));
-    if (file.get() < 0) return Result<Done>::failed(reason_of(errno, kMayNotChange));
+    if (file.get() < 0) return Out::failed(reason_of(errno, kMayNotChange));
     const auto size = static_cast<off_t>(bytes.size());
     const bool full = ::fallocate(file.get(), FALLOC_FL_KEEP_SIZE, 0, size) != 0 && (errno == ENOSPC || errno == EDQUOT);
-    if (full || !write_all(file.get(), bytes) || ::ftruncate(file.get(), size) != 0 || ::fsync(file.get()) != 0) {
-        return Result<Done>::failed(reason_of(errno));
+    struct stat info {};
+    if (full || !write_all(file.get(), bytes) || ::ftruncate(file.get(), size) != 0 || ::fstat(file.get(), &info) != 0 || ::fsync(file.get()) != 0) {
+        return Out::failed(reason_of(errno));
     }
-    return Done{};
+    return stamp_of(info);
 }
 
 // Rights for single people, and notes other programs put on a file. What the
@@ -255,9 +265,9 @@ bool takes_rights_of(const OldFile& old, const FileHandle& file, const std::stri
 // `rights` are for a file that is not there yet; the folder is. The order of the
 // steps is what makes a save safe: the old file stays as it is until all of the
 // new text is on the disk beside it. Only where nothing may be put beside it, it
-// is written over at once.
-Result<Done> write(const fs::path& path, std::string_view bytes, mode_t rights) {
-    using Out = Result<Done>;
+// is written over at once. `known` and what comes back: see replace_file().
+Result<std::uint64_t> write(const fs::path& path, std::string_view bytes, mode_t rights, std::optional<std::uint64_t> known = {}) {
+    using Out = Result<std::uint64_t>;
     const Result<OldFile> found = old_file(path);
     if (!found) return Out::failed(found.reason());
     const OldFile& old = *found;
@@ -273,16 +283,28 @@ Result<Done> write(const fs::path& path, std::string_view bytes, mode_t rights) 
     // no rights, still saves. The old file stays then, and is written over. So it is
     // where the folder lets more people into every new file: the old one kept them out.
     const bool same_file = old.stays || (old.exists && !takes_rights_of(old, file, name));
-    if (::fsync(file.get()) != 0) return give_up(errno);
+    struct stat info {};
+    if (::fsync(file.get()) != 0 || ::fstat(file.get(), &info) != 0) return give_up(errno);
+    if (known && stamp(old.path) != *known) {
+        ::unlink(name.c_str());
+        return std::uint64_t{0};
+    }
     if (same_file) {
         // Until all of it is written, the new text is safe in the file beside it.
-        const Result<Done> over = write_over(old.path, bytes);
+        const Out over = write_over(old.path, bytes);
         if (!over) return Out::failed(over.reason() + ". The whole text is in " + fs::path(name).filename().string());
         ::unlink(name.c_str());
         return over;
     }
     if (::rename(name.c_str(), old.path.c_str()) != 0) return give_up(errno);
-    return Done{};
+    return stamp_of(info);
+}
+
+Result<Done> without_stamp(const Result<std::uint64_t>& written) { return written ? Result<Done>(Done{}) : Result<Done>::failed(written.reason()); }
+
+void make_folder_for(const fs::path& file) {
+    std::error_code error; // then the file says why it cannot be written
+    if (file.has_parent_path()) fs::create_directories(file.parent_path(), error);
 }
 
 } // namespace
@@ -314,14 +336,18 @@ Result<std::string> read_start(const fs::path& path, std::size_t most) {
 }
 
 Result<Done> write_file(const fs::path& path, std::string_view bytes) {
-    std::error_code error; // then the file says why it cannot be written
-    if (path.has_parent_path()) fs::create_directories(path.parent_path(), error);
-    return write(path, bytes, 0666);
+    make_folder_for(path);
+    return without_stamp(write(path, bytes, 0666));
+}
+
+Result<std::uint64_t> replace_file(const fs::path& path, std::string_view bytes, std::optional<std::uint64_t> known) {
+    make_folder_for(path);
+    return write(path, bytes, 0666, known);
 }
 
 Result<Done> write_private_file(const fs::path& path, std::string_view bytes) {
     make_private_folder(path.parent_path());
-    return write(path, bytes, 0600);
+    return without_stamp(write(path, bytes, 0600));
 }
 
 std::vector<fs::directory_entry> entries_in(const fs::path& folder) {
@@ -335,11 +361,7 @@ std::vector<fs::directory_entry> entries_in(const fs::path& folder) {
 
 std::uint64_t stamp(const fs::path& path) {
     struct stat info {};
-    if (::stat(path.c_str(), &info) != 0) return 0;
-    std::uint64_t value = static_cast<std::uint64_t>(info.st_mtim.tv_sec) * 1000000007ull;
-    value ^= static_cast<std::uint64_t>(info.st_mtim.tv_nsec) * 31;
-    value ^= static_cast<std::uint64_t>(info.st_size) << 32 ^ static_cast<std::uint64_t>(info.st_ino);
-    return value == 0 ? 1 : value;
+    return ::stat(path.c_str(), &info) == 0 ? stamp_of(info) : 0;
 }
 
 Result<Done> move_to_trash(const fs::path& path) {

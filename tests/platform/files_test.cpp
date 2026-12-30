@@ -160,6 +160,34 @@ TEST_CASE("a save lets nobody in who was kept out before") {
     CHECK(std::distance(fs::directory_iterator(folder.path), fs::directory_iterator()) == 1);
 }
 
+TEST_CASE("only the file somebody knows is replaced, and what comes after it has another stamp") {
+    const Folder folder;
+    const fs::path file = folder.path / "orders.txt";
+    const auto first = replace_file(file, "first", 0);
+    REQUIRE(first);
+    CHECK(*first == stamp(file));
+    std::ofstream(file) << "somebody else";
+    CHECK(*first != stamp(file));
+    const auto late = replace_file(file, "second", *first);
+    REQUIRE(late);
+    CHECK(*late == 0);
+    CHECK(*replace_file(file, "second", 0) == 0); // for whom there was none
+    CHECK(*read_file(file) == "somebody else");
+    CHECK(std::distance(fs::directory_iterator(folder.path), fs::directory_iterator()) == 1);
+
+    fs::create_hard_link(file, folder.path / "same.txt");
+    const auto over = replace_file(file, "third", stamp(file));
+    REQUIRE(over);
+    CHECK(*over == stamp(file));
+    CHECK(*read_file(folder.path / "same.txt") == "third");
+    const auto any = replace_file(file, "fourth", {}); // whatever is there
+    REQUIRE(any);
+    CHECK(*any == stamp(file));
+    fs::remove(file);
+    CHECK(*replace_file(file, "fifth", *over) == 0); // deleted, and so it stays
+    CHECK_FALSE(fs::exists(file));
+}
+
 TEST_CASE("what the app keeps for itself is only for the user") {
     const Folder folder;
     const fs::path file = folder.path / "state/sessions/bakery.json";

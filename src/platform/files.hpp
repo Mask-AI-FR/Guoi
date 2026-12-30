@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -26,6 +27,12 @@ inline constexpr std::uintmax_t kLargestFile = 512ull * 1024 * 1024;
 // its owner or a second name, the old one is written over once the new text is
 // safe beside it. Makes missing folders.
 [[nodiscard]] Result<Done> write_file(const fs::path& path, std::string_view bytes);
+// The same for the files people work on, where another program may write at any
+// moment. With `known` only the file that has this stamp is replaced (0: none may
+// be there). That is looked at right before, since a busy disk takes long to get
+// the new text safe. Gives the stamp of what was written here, so whatever comes a
+// moment later has another one. 0: it was not that file, and it stays as it is.
+[[nodiscard]] Result<std::uint64_t> replace_file(const fs::path& path, std::string_view bytes, std::optional<std::uint64_t> known);
 // The same for what the app keeps for itself, such as the names of the user's
 // projects: new files and folders can only be read by the user. Many computers
 // let everybody look into a home folder.
