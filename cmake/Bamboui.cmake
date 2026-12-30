@@ -32,6 +32,9 @@ function(guoi_build_bamboui)
     guoi_fetch_archive(glfw "${GUOI_GLFW_URL}" "${GUOI_GLFW_SHA256}" "glfw-3.4.zip")
     guoi_fetch_archive(freetype "${GUOI_FREETYPE_URL}" "${GUOI_FREETYPE_SHA256}" "freetype-2.13.2.tar.gz")
     guoi_fetch_archive(harfbuzz "${GUOI_HARFBUZZ_URL}" "${GUOI_HARFBUZZ_SHA256}" "harfbuzz-8.5.0.tar.xz")
+    # bamboui turns its shaders into machine code with a program it only looks
+    # for in its own folder, wherever it is told that Dawn is.
+    file(COPY "${dawn}/bin/tint" DESTINATION "${source}/third_party/dawn/bin")
     message(STATUS "Building bamboui. This takes some minutes, and happens once.")
     # The parts left out are under a licence with a commercial limit, and unused.
     set(left_out aurora count_up dot_grid particles shiny_text spotlight_card tilted_card waves)
