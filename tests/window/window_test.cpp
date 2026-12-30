@@ -64,6 +64,21 @@ TEST_CASE("Ctrl+K finds a file, Enter opens it and the keyboard is in the text")
     CHECK(window.shows("Line 1, column 2"));
 }
 
+TEST_CASE("the list that finds everything opens over the search box, in a narrow window over the whole width") {
+    const auto starts_at = [](int width) {
+        test::WholeWindow window({{"main.py", "print(1)\n"}}, width, 800);
+        if (!window.works()) return -1.0F;
+        window.press('K', keys::kCtrl);
+        return window.stage().place_of("Type a few letters of a file, a command or some text").x;
+    };
+    const float in_half_a_screen = starts_at(954);
+    if (in_half_a_screen < 0) return;
+    CHECK(in_half_a_screen > 240);
+    const float in_a_third = starts_at(634);
+    CHECK(in_a_third > 0);
+    CHECK(in_a_third < 40);
+}
+
 TEST_CASE("a line after the name opens the file there, and : goes to a line") {
     test::WholeWindow window(kBakery);
     if (!window.works()) return;

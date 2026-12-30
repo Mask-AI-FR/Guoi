@@ -22,6 +22,7 @@ using look::tokens;
 
 constexpr const char* kField = "palette";
 constexpr float kWide = 560;
+constexpr float kNarrow = 700; // a window below it has no room for anything useful beside the list
 constexpr float kInside = 6;
 constexpr float kFieldHeight = 29;
 constexpr float kAway = 8;     // from the edges of the window
@@ -261,8 +262,10 @@ Element Palette::build(Ui& ui, float left) {
         static_cast<void>(m_pointer.moved(ui)); // where it was when the list opened
         look::fill_field(ui, kField, m_text, m_text.size(), m_text.size());
     }
-    const float width = std::min(kWide, ui.width() - 2 * kAway);
-    // The field covers the search box, as if the box itself had grown.
+    // The field covers the search box, as if the box itself had grown. In a
+    // narrow window it grows over the whole width: to one side it would only
+    // cut the name of the folder in half.
+    const float width = ui.width() < kNarrow ? ui.width() - 2 * kAway : kWide;
     const float around = kInside + 1;
     const float top = (look::kTitleBar - kFieldHeight) / 2 - around;
     Element box = look::floating_box(width, 12).absolute().top(top).p(kInside).gap(kInside);
