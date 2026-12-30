@@ -23,6 +23,7 @@ In the program
   stb                  pictures                                  MIT or public domain
   PCRE2                searching with patterns                   BSD-3-Clause
   tree-sitter 0.25.10  reading code                              MIT
+                       changed for Guoi: see cmake/tree-sitter.patch
 
 Pictures and fonts
 
@@ -35,7 +36,8 @@ Language parsers
 
   One small tree-sitter library for each language, made by many people and
   downloaded while Guoi is built. Their addresses and exact versions are in
-  cmake/ParserVersions.cmake. The full text of each licence is installed as
+  cmake/ParserVersions.cmake. Mistakes in some of them are corrected for Guoi:
+  see cmake/parsers. The full text of each licence is installed as
   share/guoi/licences/tree-sitter-<name>.txt.
 
   clojure                                                        CC0-1.0

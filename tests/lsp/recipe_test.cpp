@@ -37,6 +37,16 @@ void write_program(const fs::path& path) {
     fs::permissions(path, fs::perms::owner_all);
 }
 
+// True for every server of the list, whatever it is for.
+void check_recipe(const Recipe& recipe) {
+    CAPTURE(recipe.id);
+    CHECK((recipe.can_install() || !recipe.elsewhere.empty())); // there is always something to say
+    // A command to copy has no full stop.
+    CHECK((recipe.elsewhere.empty() || recipe.elsewhere.ends_with('.') || recipe.elsewhere.find(" with: ") != std::string::npos));
+    if (recipe.can_install()) CHECK((!recipe.version.empty() && !recipe.from.empty() && recipe.version.find("latest") == std::string::npos));
+    if (!recipe.downloads.empty()) CHECK(recipe.own.size() >= 1);
+}
+
 } // namespace
 
 TEST_CASE("every server of the list that comes with Guoi can be used") {
@@ -48,13 +58,8 @@ TEST_CASE("every server of the list that comes with Guoi can be used") {
     CHECK(recipes().size() == (*all)["servers"].items().size()); // none was left out
     std::map<std::string, std::string> server_of;
     for (const Recipe& recipe : recipes()) {
-        CAPTURE(recipe.id);
+        check_recipe(recipe);
         for (const std::string& language : recipe.languages) CHECK_MESSAGE(server_of.emplace(language, recipe.id).second, language << " has two servers");
-        CHECK((recipe.can_install() || !recipe.elsewhere.empty())); // there is always something to say
-        // A command to copy has no full stop.
-        CHECK((recipe.elsewhere.empty() || recipe.elsewhere.ends_with('.') || recipe.elsewhere.find(" with: ") != std::string::npos));
-        if (recipe.can_install()) CHECK((!recipe.version.empty() && !recipe.from.empty() && recipe.version.find("latest") == std::string::npos));
-        if (!recipe.downloads.empty()) CHECK(recipe.own.size() >= 1);
     }
     for (const char* id : {"python", "typescript", "javascript", "typescriptreact", "go", "rust", "c", "cpp", "html", "css", "scss", "json", "shellscript"}) {
         const Recipe* recipe = recipe_for(recipes(), syntax::language_by_id(id));

@@ -87,6 +87,8 @@ text::Position place_of(const text::Text& text, std::string_view words) {
 
 } // namespace
 
+// Longer than usual: the server needs seconds to start, so it starts once and is
+// asked everything one after the other.
 TEST_CASE("gopls finds problems, suggests, explains, finds definitions, renames and formats" * doctest::skip(platform::find_program("gopls").empty() || platform::find_program("go").empty())) {
     test::WindowLoop loop;
     const Workshop shop;
