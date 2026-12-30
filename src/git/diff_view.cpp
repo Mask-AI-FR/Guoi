@@ -11,6 +11,7 @@
 #include "look/widgets.hpp"
 #include "platform/files.hpp"
 #include "platform/tasks.hpp"
+#include "settings/settings.hpp"
 
 #include <algorithm>
 #include <array>
@@ -34,10 +35,12 @@ constexpr float kSlow = 0.4f;         // seconds after which waiting is worth a 
 constexpr float kRoomForTwo = 1100;   // pixels from which on two columns are easier to read than one
 constexpr float kSideways = 45;       // pixels for one turn of the wheel or one arrow key
 
-// Who prefers one column wants it for the next file too.
-bool& two_columns_wanted() {
-    static bool wanted = true;
-    return wanted;
+// Who prefers one column wants it for the next file too, and after a restart.
+bool two_columns_wanted() { return settings::remembered().changes_side_by_side; }
+void want_two_columns(bool wanted) {
+    if (two_columns_wanted() == wanted) return;
+    settings::remembered().changes_side_by_side = wanted;
+    settings::save_remembered();
 }
 
 bool is_picture(const std::string& path) {
@@ -148,7 +151,7 @@ struct DiffView::State : std::enable_shared_from_this<DiffView::State> {
     }
 
     void show_side_by_side(bool wanted) {
-        two_columns_wanted() = wanted;
+        want_two_columns(wanted);
         keep_top = true;
         make_rows();
         platform::repaint();

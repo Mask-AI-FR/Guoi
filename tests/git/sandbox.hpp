@@ -6,6 +6,7 @@
 #include "platform/files.hpp"
 #include "platform/process.hpp"
 #include "platform/tasks.hpp"
+#include "settings/settings.hpp"
 
 #include <doctest/doctest.h>
 #include <unistd.h>
@@ -30,11 +31,13 @@ struct Sandbox {
         ::setenv("HOME", (path / "home").c_str(), 1);
         ::setenv("XDG_DATA_HOME", (path / "data").c_str(), 1);
         ::setenv("XDG_CONFIG_HOME", (path / "config").c_str(), 1);
+        ::setenv("XDG_STATE_HOME", (path / "state").c_str(), 1);
         ::setenv("GIT_CONFIG_GLOBAL", (path / "gitconfig").c_str(), 1);
         ::setenv("GIT_CONFIG_NOSYSTEM", "1", 1);
         write(path / "gitconfig", "[init]\n\tdefaultBranch = main\n");
     }
     ~Sandbox() {
+        settings::finish_remembered();
         platform::settle();
         fs::remove_all(path);
     }

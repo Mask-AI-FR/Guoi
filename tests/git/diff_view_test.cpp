@@ -174,6 +174,20 @@ TEST_CASE("who prefers one column gets it with one press, for the next file too"
     CHECK(next.stage.shows("Last commit"));
 }
 
+TEST_CASE("one column stays the choice after a restart") {
+    const Sandbox box;
+    const fs::path remembered = box.path / "state/guoi/remembered.json";
+    fs::create_directories(remembered.parent_path());
+    Sandbox::write(remembered, R"({"changes_side_by_side": false})"); // from yesterday
+    Seen seen(make_bakery(box), "shop/prices.py", 1300);
+    if (!seen.stage.works()) return;
+    CHECK_FALSE(seen.stage.shows("Last commit"));
+    seen.press_side_by_side(1300);
+    CHECK(seen.stage.shows("Last commit"));
+    settings::finish_remembered();
+    CHECK(Sandbox::read(remembered).find("\"changes_side_by_side\": true") != std::string::npos);
+}
+
 TEST_CASE("a new file has nothing to stand beside, so it takes the whole width") {
     const Sandbox box;
     const std::string root = make_bakery(box);

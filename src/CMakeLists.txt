@@ -12,7 +12,7 @@ guoi_module(editor USES text syntax look keys platform bamboui)
 guoi_module(complete USES editor syntax json look)
 guoi_module(lsp USES text json platform syntax complete editor look)
 guoi_module(project USES text platform look PkgConfig::PCRE2)
-guoi_module(git USES text platform syntax editor look project)
+guoi_module(git USES text platform syntax editor look project settings)
 guoi_module(terminal USES platform look bamboui)
 guoi_module(window USES editor complete lsp project git terminal settings look keys)
 
