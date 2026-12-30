@@ -153,6 +153,14 @@ TEST_CASE("a long message can be read in a narrow list, and clicks still hit" * 
     CHECK((shop.opened[2].range.start.line > 25 && shop.opened[2].range.start.line < 38));
 }
 
+TEST_CASE("a message full of signs that nobody can see gets the lines their pictures need" * kSkip) {
+    Shop shop("unseen");
+    if (!shop.stage->works()) return;
+    shop.servers->opened(shop.file("a.py"), shop.python, text::Text("wrong\nwrong\n"));
+    REQUIRE(shop.sees("2 errors"));
+    CHECK(shop.stage->place_of("2").y - shop.stage->place_of("1").y > look::kRow);
+}
+
 TEST_CASE("when nobody looks for problems in a language the list says so" * kSkip) {
     Shop shop;
     if (!shop.stage->works()) return;

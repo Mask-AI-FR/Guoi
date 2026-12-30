@@ -164,6 +164,17 @@ TEST_CASE("a sign that nobody can see has a picture in explanations and argument
     CHECK(stage.shows("pay(to\uFFFD: str, much: int)"));
 }
 
+TEST_CASE("a card is wide enough for the pictures in a problem") {
+    test::Stage stage([](bamboo::Ui&) { return bamboo::div(); });
+    if (!stage.works()) return;
+    const auto wide = [](const std::string& message) {
+        Explained explained;
+        explained.problems.push_back({.message = message});
+        return width_of(explained);
+    };
+    CHECK(wide("bread\u200B\u200B\u200B\u200B is not known here") == wide("bread\uFFFD\uFFFD\uFFFD\uFFFD is not known here"));
+}
+
 TEST_CASE("long sentences keep a card as narrow as is good to read") {
     std::string much;
     for (int i = 0; i < 60; ++i) much += "a word and another one ";

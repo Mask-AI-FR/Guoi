@@ -187,7 +187,7 @@ Element draw_problem(bamboo::Ui& ui, const editor::Mark& mark) {
 float width_of(const editor::Mark& mark) {
     constexpr float kAround = kIcon + 9 + 9 + kButton; // the icon, the button and what is between
     float widest = 0;
-    const auto measured = [](std::string_view words, float size) { return bamboo::txt::api::measure(words, size, 0, look::kTextFont, FontWeight::Regular, false).width; };
+    const auto measured = [](std::string_view words, float size) { return bamboo::txt::api::measure(text::all_seen(words), size, 0, look::kTextFont, FontWeight::Regular, false).width; };
     for (std::string_view rest = mark.message; !rest.empty();) {
         const std::size_t end = std::min(rest.find('\n'), rest.size());
         widest = std::max(widest, measured(rest.substr(0, end), look::kTextSize));

@@ -70,7 +70,8 @@ if mode == "clever": abilities.update({"referencesProvider": True, "documentForm
 if mode == "folders": abilities["workspace"] = {"workspaceFolders": {"supported": True, "changeNotifications": True}}
 if mode in ("wait", "both", "later", "twice"): abilities["diagnosticProvider"] = {"identifier": "fake", "interFileDependencies": True, "workspaceDiagnostics": False}
 
-said = "This is a word, but the price of a loaf has to be a number that is above zero and below ten" if mode == "wordy" else "bad"
+said = {"wordy": "This is a word, but the price of a loaf has to be a number that is above zero and below ten",
+        "unseen": "bread" + 12 * " \u200b\u200b\u200b\u200b"}.get(mode, "bad")
 def bad_lines(uri, word):
     return [{"range": {"start": {"line": n, "character": 0}, "end": {"line": n, "character": len(w)}}, "message": said, "severity": 1}
             for n, w in enumerate(texts[uri].split("\n")) if w == word]

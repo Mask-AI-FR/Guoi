@@ -1,9 +1,11 @@
 #include "look/stage_page.hpp"
 
 #include "keys/keys.hpp"
+#include "look/messages.hpp"
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -270,6 +272,32 @@ TEST_CASE("a name cannot hide a part of itself") {
     CHECK(stage.shows("photo\uFFFDgnp.sh"));
     CHECK(stage.shows("in\uFFFDside"));
     CHECK(stage.shows("two\uFFFD lines\nof words"));
+}
+
+// The end of a name says what kind of file it is, so it must not be the part that is cut.
+TEST_CASE("the picture of a sign that nobody can see gets its room in tabs, menus and messages") {
+    const std::string seen = "a quite long name for a small photo\uFFFDgnp.sh";
+    std::string name = seen;
+    test::Stage stage(test::with_overlays([&name](bamboo::Ui&) { return look::label_up_to(400, name, look::tokens().text); }));
+    if (!stage.works()) return;
+    const auto rooms = [&](const std::string& words) {
+        name = words;
+        stage.draw();
+        std::vector<float> out{stage.place_of(seen).w};
+        name = "beside";
+        look::open_menu(20, 60, {{.words = words, .run = [] {}}});
+        stage.draw();
+        out.push_back(stage.place_of(seen).w);
+        look::close_overlays();
+        look::say(words);
+        stage.draw();
+        out.push_back(stage.place_of(seen).w);
+        look::close_messages();
+        return out;
+    };
+    const std::vector<float> with_pictures = rooms(seen);
+    CHECK(*std::ranges::min_element(with_pictures) > 200);
+    CHECK(rooms("a quite long name for a small photo\u202Egnp.sh") == with_pictures);
 }
 
 TEST_CASE("an empty page keeps the room for its words when its box is low") {

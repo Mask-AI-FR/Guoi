@@ -49,7 +49,9 @@ Element label(std::string_view words, Color colour, float size) {
 }
 
 Element label_up_to(float most, std::string_view words, Color colour, float size) {
-    const float width = std::ceil(bamboo::txt::api::measure(words, size).width) + 1;
+    // What label() shows, and not the words themselves: the picture of a sign that
+    // nobody can see takes room, and without it the end of the name was cut.
+    const float width = std::ceil(bamboo::txt::api::measure(text::all_seen(words), size).width) + 1;
     return label(words, colour, size).w(px(std::min(width, most))).shrink(0);
 }
 

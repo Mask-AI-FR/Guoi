@@ -5,6 +5,7 @@
 #include "lsp/problems_order.hpp"
 #include "look/widgets.hpp"
 #include "platform/tasks.hpp"
+#include "text/columns.hpp"
 
 #include <bamboo/components/text/TextApi.hpp>
 
@@ -52,7 +53,7 @@ std::string all_of(const editor::Mark& mark) {
 }
 
 bamboo::txt::Metrics measured(std::string_view words, float size, float width) {
-    return bamboo::txt::api::measure(words, size, width, look::kTextFont, bamboo::FontWeight::Regular, false);
+    return bamboo::txt::api::measure(text::all_seen(words), size, width, look::kTextFont, bamboo::FontWeight::Regular, false);
 }
 
 } // namespace
