@@ -50,6 +50,19 @@ TEST_CASE("a line after the name opens the file there, and : goes to a line") {
     CHECK(window.shows("Line 1, column 1"));
 }
 
+TEST_CASE("the column counts what a person sees as one sign") {
+    test::WholeWindow window({{"words.txt", "cre\u0301me \u2764\uFE0F 😀 x"}});
+    if (!window.works()) return;
+    open(window, "words");
+    window.press(keys::kEnd);
+    CHECK(window.shows("Line 1, column 12"));
+    window.press(keys::kLeft);
+    CHECK(window.shows("Line 1, column 11"));
+    window.press(keys::kHome);
+    for (int i = 0; i < 3; ++i) window.press(keys::kRight);
+    CHECK(window.shows("Line 1, column 4"));
+}
+
 TEST_CASE("Escape closes the list and gives the keyboard back to the text") {
     test::WholeWindow window(kBakery);
     if (!window.works()) return;

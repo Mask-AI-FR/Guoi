@@ -298,7 +298,7 @@ void OpenFiles::bring_back(const std::string& path, const std::string& title, Te
         return bring_back({}, name_of(path) + ", another text", std::move(content));
     }
     auto file = make_text(path, std::move(content));
-    file->set_unsaved();
+    file->set_rescued();
     if (open) {
         open->page = std::move(file);
         m_tabs.keep(open->id);

@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <tuple>
 #include <utility>
 
 namespace guoi::window {
@@ -17,8 +18,10 @@ bool edit_one(const lsp::FileEdit& edit) {
     text::Loaded loaded = text::from_bytes(*bytes);
     if (loaded.binary) return false;
     auto edits = edit.edits;
-    // From the end to the start, so the places before stay right.
-    std::ranges::stable_sort(edits, [](const auto& a, const auto& b) { return a.first.start > b.first.start; });
+    // From the end to the start, so the places before stay right. What goes in at
+    // one place keeps its order that way, and stands before what is replaced there.
+    std::ranges::reverse(edits);
+    std::ranges::stable_sort(edits, [](const auto& a, const auto& b) { return std::tie(a.first.start, a.first.end) > std::tie(b.first.start, b.first.end); });
     for (const auto& [range, words] : edits) {
         const std::size_t from = loaded.text.offset(range.start);
         const std::size_t to = loaded.text.offset(range.end);

@@ -79,7 +79,7 @@ public:
     void set_format(text::Format format);
     [[nodiscard]] std::uint64_t stamp() const { return m_stamp; } // 0: no file yet
     [[nodiscard]] bool gone() const { return m_gone; }
-    void set_unsaved(); // the disk does not have this text
+    void set_rescued(); // typed before a crash, and never written
     // Somebody deleted the file: the text here is now the only one. Or it is back.
     void set_gone(bool gone);
     // From here on the text counts as saved, but only when wrote() says so too.
@@ -116,7 +116,7 @@ private:
     text::Format m_format;
     std::uint64_t m_stamp;
     bool m_missing_on_disk = false;
-    bool m_not_written = false; // something typed here was in a save that did not work
+    bool m_not_written = false; // something typed here was in a save that did not work, or a crash came first
     bool m_writing = false;
     bool m_gone = false;
     bool m_had_keyboard = false; // when it was drawn the last time

@@ -72,3 +72,29 @@ TEST_CASE("speed: a letter in the whole window" * doctest::skip()) {
     std::ranges::sort(times);
     std::printf("a letter until it is drawn: usually %.1f ms, at most %.1f ms\n", times[times.size() / 2], times.back());
 }
+
+// Code that was made small for the web, or data: one line, and no end of it.
+TEST_CASE("speed: the caret at the end of one line of 5 MB" * doctest::skip()) {
+    std::string line = "const breads = [";
+    while (line.size() < 5'000'000) line += "{\"price\": 3, \"name\": \"bread\"}, ";
+    test::WholeWindow window({{"breads.js", line + "];"}});
+    if (!window.works()) return;
+    window.click_in_side_bar("breads.js");
+    window.press('1', keys::kCtrl);
+    window.press(keys::kEnd);
+    const auto usual = [&](auto&& what) {
+        std::vector<float> times;
+        for (int i = 0; i < 15; ++i) {
+            const auto start = Clock::now();
+            what();
+            times.push_back(milliseconds_since(start));
+        }
+        std::ranges::sort(times);
+        return times[times.size() / 2];
+    };
+    const float blink = usual([&] { window.stage().draw(); });
+    const float letter = usual([&] { window.stage().type("a"); });
+    std::printf("at the end of a line of 5 MB: a blink of the caret %.1f ms, a letter %.1f ms\n", blink, letter);
+    CHECK(blink < 25);
+    CHECK(letter < 100);
+}

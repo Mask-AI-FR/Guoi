@@ -143,6 +143,8 @@ void SearchView::State::apply(std::vector<ReplacePlan> plans, const std::vector<
             const auto now = hooks.open_text(plan.path);
             if (!now || !now->same_copy(*seen)) plan.trouble = "It changed after the search";
         }
+        // Planned from the disk: words typed since then are only here.
+        if (!seen && plan.trouble.empty() && hooks.open_text && hooks.open_text(plan.path)) plan.trouble = "It changed after the search";
         if (!plan.trouble.empty()) work->left_alone.emplace_back(plan.path, plan.trouble);
         else if (hooks.replace && hooks.replace(plan.path, plan.edits)) count_replaced(plan);
         else if (seen) work->left_alone.emplace_back(plan.path, "It was closed in the meantime");

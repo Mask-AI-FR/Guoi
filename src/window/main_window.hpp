@@ -11,6 +11,8 @@
 
 namespace guoi::window {
 
+class TextFile;
+
 class MainWindow {
 public:
     explicit MainWindow(bamboo::Ui& ui);
@@ -29,6 +31,7 @@ public:
     // What the tabs say, for tests.
     [[nodiscard]] std::vector<std::string> tab_names() const;
     [[nodiscard]] std::string shown_name() const;
+    [[nodiscard]] std::vector<TextFile*> texts() const;
 
 private:
     struct State;

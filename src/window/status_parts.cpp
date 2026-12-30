@@ -11,11 +11,18 @@ namespace guoi::window {
 
 namespace {
 
-// People count signs; the text counts bytes.
+// People count signs; the text counts bytes. Asked for each picture, also in a
+// line of some megabytes: so only what is no plain letter gets a closer look.
 int column_for_people(const text::Text& text, text::Position at) {
-    const std::string line(text.line(at.line));
+    const std::size_t start = text.line_start(at.line);
+    const std::string before = text.slice(start, start + static_cast<std::size_t>(at.column));
+    const auto plain = [&before](std::size_t byte) { return byte >= before.size() || static_cast<unsigned char>(before[byte]) < 0x80; };
     int column = 1;
-    for (int byte = 0; byte < at.column; byte = text::next_character(line, byte)) ++column;
+    for (std::size_t byte = 0; byte < before.size(); ++column) {
+        // With another plain one behind it, a letter carries no accent.
+        if (plain(byte) && plain(byte + 1)) ++byte;
+        else byte = static_cast<std::size_t>(text::next_character(before, static_cast<int>(byte)));
+    }
     return column;
 }
 

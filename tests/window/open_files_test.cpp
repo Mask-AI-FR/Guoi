@@ -153,6 +153,24 @@ TEST_CASE("two rescued texts of one file both come back") {
     CHECK(desk.folder.read("a.txt") == "one\n");
 }
 
+// Between the crash and the next start, or while the window was open before it.
+TEST_CASE("rescued words stay when another program has changed the file") {
+    Desk desk;
+    const std::string path = desk.folder.write("a.txt", "one\n");
+    guoi::window::TextContent content;
+    content.loaded.text = guoi::text::Text("one and more\n");
+    content.stamp = platform::stamp(path);
+    desk.folder.write("a.txt", "theirs\n");
+    desk.files.bring_back(path, {}, content);
+    desk.look_at_disk();
+    TextFile& file = *desk.files.text_of(path);
+    CHECK(file.text().str() == "one and more\n");
+    CHECK_FALSE(desk.save(file)); // it asks which text to keep
+    CHECK(desk.folder.read("a.txt") == "theirs\n");
+    desk.answer("Keep mine");
+    CHECK(desk.folder.read("a.txt") == "one and more\n");
+}
+
 TEST_CASE("looking at the next file keeps the tab of one that was deleted on disk") {
     Desk desk;
     const std::string only = desk.folder.write("only.txt", "the only copy\n");

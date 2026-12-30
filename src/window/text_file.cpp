@@ -153,16 +153,21 @@ void TextFile::apply_settings() {
 
 void TextFile::go_to(text::Range range) { m_tools->view.select(range); }
 
-void TextFile::set_unsaved() { m_missing_on_disk = true; }
+// The file may have changed since the crash. A text that looks as if nobody
+// touched it would give way to what the disk has now.
+void TextFile::set_rescued() {
+    m_not_written = true;
+    m_missing_on_disk = true;
+}
 
 void TextFile::set_format(text::Format format) {
     m_format = format;
-    set_unsaved();
+    m_missing_on_disk = true;
 }
 
 void TextFile::set_gone(bool gone) {
     m_gone = gone;
-    if (gone) set_unsaved();
+    if (gone) m_missing_on_disk = true;
 }
 
 void TextFile::begin_write() {

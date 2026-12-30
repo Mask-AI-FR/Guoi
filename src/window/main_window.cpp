@@ -255,6 +255,8 @@ std::vector<std::string> MainWindow::tab_names() const {
     return out;
 }
 
+std::vector<TextFile*> MainWindow::texts() const { return m_state->now.workspace->files().texts(); }
+
 std::string MainWindow::shown_name() const {
     Tabs& tabs = m_state->now.workspace->files().tabs();
     const std::vector<std::string> names = tab_names();

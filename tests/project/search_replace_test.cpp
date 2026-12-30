@@ -4,6 +4,7 @@
 
 #include <doctest/doctest.h>
 
+#include <latch>
 #include <string>
 
 using namespace guoi;
@@ -222,6 +223,29 @@ TEST_CASE("a file that changed meanwhile is left alone and named") {
     desk.bakery.write("last.txt", "one more price\n");
     CHECK(desk.sees("2 matches in 2 files"));
     CHECK(desk.stage->shows("1 file was left alone"));
+}
+
+TEST_CASE("a letter typed while the replacing is worked out does not move it to other words") {
+    Desk desk;
+    desk.open();
+    if (!desk.stage->works()) return;
+    const std::string prices = desk.bakery.full("shop/prices.py");
+    desk.open_files[prices] = {text::Text(desk.bakery.text("shop/prices.py")), false};
+    desk.look_for("price");
+    REQUIRE(desk.sees("5 matches in 3 files"));
+    desk.stage->press('H', keys::kCtrl | keys::kShift);
+    desk.stage->type("cost");
+    desk.stage->press(keys::kEnter, keys::kCtrl);
+    REQUIRE(desk.sees("Replace 5 matches in 3 files?"));
+    // Every helper thread is busy until the letter is there.
+    std::latch typed(1);
+    for (int i = 0; i < 6; ++i) platform::in_background([&typed] { typed.wait(); });
+    desk.stage->press(keys::kEnter);
+    desk.type_in("shop/prices.py", "# PRICE = 3\n");
+    typed.count_down();
+    CHECK(desk.sees("Replaced 4 matches in 2 files. prices.py was left alone: It changed after the search"));
+    CHECK(desk.open_files[prices].text.str() == "# PRICE = 3\n");
+    CHECK(desk.bakery.text("shop/prices.py") == "PRICE = 3\n");
 }
 
 TEST_CASE("the keyboard goes back to the field when the last result is replaced") {
