@@ -3,6 +3,7 @@
 #include "editor/screen.hpp"
 #include "editor/view.hpp"
 #include "look/tokens.hpp"
+#include "platform/tasks.hpp"
 #include "support/picture.hpp"
 
 #include <bamboo/platform/desktop/IconImage.hpp>
@@ -37,6 +38,7 @@ int drawn(const bamboo::desktop::IconBitmap& picture, const Area& area) {
 
 std::optional<bamboo::desktop::IconBitmap> picture_of(editor::View& view) {
     look::load_fonts();
+    platform::settle(); // the list of fonts reads the environment, and a graphics driver changes it while it starts
     look::choose(look::Shade::dark, look::Accent::green);
     const std::filesystem::path file = std::filesystem::temp_directory_path() / ("guoi-editor-" + std::to_string(::getpid()) + ".png");
     bamboo::desktop::IconBitmap picture;

@@ -134,11 +134,12 @@ const Query& Grammar::symbols() const {
 
 std::shared_ptr<const Grammar> grammar(const std::string& parser) {
     static std::mutex mutex;
-    static std::map<std::string, Loaded> all;
+    // Never destroyed: a helper thread may still load one while the app closes.
+    static auto* const all = new std::map<std::string, Loaded>;
     Loaded* loaded = nullptr;
     {
         const std::lock_guard lock(mutex);
-        loaded = &all[parser];
+        loaded = &(*all)[parser];
     }
     std::call_once(loaded->once, [&] { loaded->grammar = load(parser); });
     return loaded->grammar;

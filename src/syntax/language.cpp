@@ -200,8 +200,9 @@ const Language* by_first_line(std::string_view first_line) {
 } // namespace
 
 const std::vector<Language>& languages() {
-    static const std::vector<Language> all = read_languages();
-    return all;
+    // Never destroyed: a helper thread may still read a file while the app closes.
+    static const auto* const all = new std::vector<Language>(read_languages());
+    return *all;
 }
 
 const Language& plain_text() { return languages().front(); }
