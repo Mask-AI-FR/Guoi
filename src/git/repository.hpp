@@ -86,6 +86,9 @@ public:
     [[nodiscard]] const FileChange* change_of(const std::string& path) const;
 
     using Answer = std::function<void(Outcome)>;
+    // The commands below that let Git start programs ask first when this folder
+    // brought some along, once for each folder. After "Not now" no answer comes, and
+    // everything is as if nobody had pressed the button.
     void versions(const std::string& path, std::function<void(Versions)> answer);
     // Commits these files as they are on disk, new and deleted ones included.
     // What else was prepared for a commit stays as it is. While a merge is not

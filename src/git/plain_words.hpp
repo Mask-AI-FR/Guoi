@@ -34,6 +34,8 @@ enum class Doing { looking, committing, undoing, switching, branching, pushing, 
 [[nodiscard]] std::string count(int number, std::string_view one, std::string_view many);
 // "a.py", "a.py and b.py", "a.py, b.py and 3 more"
 [[nodiscard]] std::string names(const std::vector<std::string>& paths);
+// What a button says that undoes this change.
+[[nodiscard]] std::string words_for_undo(What what);
 // For files in conflict: "Open it, choose what stays, then commit."
 [[nodiscard]] std::string how_to_solve(const std::vector<std::string>& paths, std::string_view then);
 

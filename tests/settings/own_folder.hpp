@@ -1,4 +1,4 @@
-// Every test here gets settings and state folders of its own, never the user's.
+// Every test here gets settings, state and data folders of its own, never the user's.
 #pragma once
 
 #include "platform/files.hpp"
@@ -26,6 +26,7 @@ public:
         std::filesystem::create_directories(m_path);
         ::setenv("XDG_CONFIG_HOME", (m_path / "config").c_str(), 1);
         ::setenv("XDG_STATE_HOME", (m_path / "state").c_str(), 1);
+        ::setenv("XDG_DATA_HOME", (m_path / "data").c_str(), 1);
         // The desktop of this computer must not decide how a test ends.
         ::setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nowhere", 1);
         settings::load();
@@ -38,6 +39,7 @@ public:
     OwnFolder(const OwnFolder&) = delete;
     OwnFolder& operator=(const OwnFolder&) = delete;
 
+    [[nodiscard]] const std::filesystem::path& path() const { return m_path; }
     void write(const std::string& text) const { put(settings::file_path(), text); }
     [[nodiscard]] std::string text() const {
         settings::finish();

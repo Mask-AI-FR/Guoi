@@ -4,6 +4,7 @@
 #include "git/changes_state.hpp"
 #include "git/plain_words.hpp"
 #include "open_folder.hpp"
+#include "settings/trust.hpp"
 
 using namespace guoi;
 using namespace guoi::git;
@@ -340,6 +341,7 @@ TEST_CASE("what went wrong stays on the screen until the next try") {
     const std::string root = make_bakery(box);
     Sandbox::write(root + "/.git/hooks/pre-commit", "#!/bin/sh\necho 'the oven is still cold' >&2\nexit 1\n");
     std::filesystem::permissions(root + "/.git/hooks/pre-commit", std::filesystem::perms::owner_all);
+    REQUIRE(settings::trust(root)); // so nobody is asked whether that may run
     OpenFolder open(root);
     if (!open.stage.works()) return;
     open.write_message("Round the prices");

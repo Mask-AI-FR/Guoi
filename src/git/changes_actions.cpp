@@ -193,8 +193,7 @@ void ChangesState::open_menu(bamboo::Ui& ui, const Owner& repository, int row, f
         items.push_back({.words = "Choose no file", .run = [self, repository] { self->choose_all(*repository, false); }});
     }
     items.push_back({});
-    const std::string undo = deleted ? "Bring back" : change.what == What::added ? "Move to the trash" : "Undo changes";
-    items.push_back({.words = undo, .shortcut = "Del", .icon = "ArrowUndo", .enabled = !change.own_project, .risky = !deleted, .run = [repository, change] { ask_to_undo(repository, change); }});
+    items.push_back({.words = words_for_undo(change.what), .shortcut = "Del", .icon = "ArrowUndo", .enabled = !change.own_project, .risky = !deleted, .run = [repository, change] { ask_to_undo(repository, change); }});
     look::open_menu(x, y, std::move(items));
 }
 

@@ -28,7 +28,7 @@ void ask_to_undo(const std::shared_ptr<Repository>& repository, const FileChange
     question.title = fresh ? "Move " + name + " to the trash?" : "Undo your changes in " + name + "?";
     question.body = fresh ? "It is new, so there is no older version to go back to. You can take it back from the trash."
                           : "The file goes back to your last commit. Your version goes to the trash, where you can find it again.";
-    look::Button go{.words = fresh ? "Move to the trash" : "Undo changes", .main = true};
+    look::Button go{.words = words_for_undo(change.what), .main = true};
     go.click = [repository, path = change.path] { undo(repository, path); };
     question.answers = {{.words = "Cancel"}, std::move(go)};
     look::ask(std::move(question));

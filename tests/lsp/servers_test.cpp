@@ -5,6 +5,7 @@
 #include "lsp/own_folder.hpp"
 #include "lsp/recipe.hpp"
 #include "lsp/window_loop.hpp"
+#include "settings/trust.hpp"
 
 #include <doctest/doctest.h>
 
@@ -120,6 +121,19 @@ TEST_CASE("a server that runs parts of a project waits for one yes per folder" *
     const auto other = shop.open((shop.own.path() / "project two").string());
     other->opened((shop.own.path() / "project two" / "a.rs").string(), shop.rust, text::Text("x"));
     CHECK(shop.reaches(*other, shop.rust, State::asks)); // "project" is only the start of its name
+}
+
+TEST_CASE("a yes that Git got for this folder starts the waiting server too" * kSkip) {
+    Shop shop;
+    shop.add("careful", "rust").runs = "build.rs";
+    const auto servers = shop.open(shop.project());
+    servers->opened(shop.file("a.rs"), shop.rust, text::Text("wrong"));
+    REQUIRE(shop.reaches(*servers, shop.rust, State::asks));
+    REQUIRE(settings::trust(shop.own.path() / "elsewhere")); // a yes for another folder changes nothing
+    shop.loop.pass(0.05);
+    CHECK(shop.reaches(*servers, shop.rust, State::asks));
+    REQUIRE(settings::trust(shop.project()));
+    CHECK(shop.reaches(*servers, shop.rust, State::ready));
 }
 
 TEST_CASE("one server is started for each language, with the files of that language" * kSkip) {

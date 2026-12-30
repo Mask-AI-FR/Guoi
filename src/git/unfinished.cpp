@@ -98,7 +98,9 @@ Outcome finish_started(const std::string& root) {
 }
 
 Outcome make_repository(const std::string& folder) {
-    std::vector<std::string> words = {"init", "--quiet"};
+    // The folder can have a part of a `.git` already, with hooks in it. Nobody was asked
+    // about those yet.
+    std::vector<std::string> words = {"-c", "core.hooksPath=/dev/null", "-c", "hook.reference-transaction.enabled=false", "init", "--quiet"};
     if (Settings::of(folder).value("init.defaultbranch").empty()) words.emplace_back("--initial-branch=main");
     const Reply reply = tell(folder, {.words = std::move(words)});
     if (!good(reply)) return failure(reply, Doing::creating);

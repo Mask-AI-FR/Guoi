@@ -1,18 +1,20 @@
-#include "lsp/trust.hpp"
+#include "settings/trust.hpp"
 
 #include "json/json.hpp"
 #include "platform/files.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <mutex>
 
-namespace guoi::lsp {
+namespace guoi::settings {
 
 namespace fs = std::filesystem;
 
 namespace {
 
 std::mutex g_file; // two answers at the same moment must not lose one
+std::atomic<int> g_yes_count = 0;
 
 fs::path list_file() { return platform::data_folder() / "trusted_folders.json"; }
 
@@ -48,7 +50,13 @@ platform::Result<platform::Done> trust(const fs::path& folder) {
     const std::lock_guard lock(g_file);
     json::Value folders = trusted_folders();
     folders.push(real(folder).string());
-    return platform::write_private_file(list_file(), json::dump(json::Value::object({{"folders", std::move(folders)}})));
+    auto written = platform::write_private_file(list_file(), json::dump(json::Value::object({{"folders", std::move(folders)}})));
+    if (written) ++g_yes_count;
+    return written;
 }
 
-} // namespace guoi::lsp
+bool holds_home(const fs::path& folder) { return is_inside(real(platform::home_folder()), real(folder)); }
+
+int yes_count() { return g_yes_count; }
+
+} // namespace guoi::settings

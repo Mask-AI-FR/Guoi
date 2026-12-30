@@ -25,6 +25,7 @@ struct Servers::Impl : std::enable_shared_from_this<Servers::Impl> {
         std::optional<Launch> launch;
         std::string lacks; // the program it needs that is not there
         std::string asks;  // the folder somebody has to trust before it starts
+        int yes_count = 0; // settings::yes_count() at that look
         std::shared_ptr<Client> client;
         bool installing = false;
         std::string detail; // how far the installation is, or why it failed
@@ -40,6 +41,7 @@ struct Servers::Impl : std::enable_shared_from_this<Servers::Impl> {
         std::optional<Launch> launch;
         std::string lacks;
         std::string asks;
+        int yes_count = 0;
         std::string folder;
         json::Value options;
         json::Value settings;

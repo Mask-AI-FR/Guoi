@@ -62,16 +62,6 @@ std::string filter_name(std::string_view key) {
     return std::string(key.substr(kStart.size(), end - kStart.size()));
 }
 
-// Git LFS writes these four lines into a folder's settings itself. They run
-// only a program the user installed.
-bool is_known_filter(std::string_view key, std::string_view value) {
-    constexpr std::array<std::pair<std::string_view, std::string_view>, 6> kKnown = {{
-        {"filter.lfs.clean", "git-lfs clean -- %f"}, {"filter.lfs.smudge", "git-lfs smudge -- %f"},
-        {"filter.lfs.smudge", "git-lfs smudge --skip -- %f"}, {"filter.lfs.process", "git-lfs filter-process"},
-        {"filter.lfs.process", "git-lfs filter-process --skip"}, {"filter.lfs.required", "true"}}};
-    return std::find(kKnown.begin(), kKnown.end(), std::pair{key, value}) != kKnown.end();
-}
-
 // Git LFS starts more programs before it takes a file in, when the settings name
 // them. It does not tell big letters from small ones, so neither do we.
 bool adds_program_to_lfs(std::string_view key) {
@@ -105,20 +95,33 @@ Reply tell(const std::string& root, Words words) {
     words.environment.insert(words.environment.end(), {
         // English messages, so we can tell what went wrong, but still UTF-8 for
         // the hooks and filters that Git starts.
-        {"LC_ALL", "C.UTF-8"}, {"LANGUAGE", ""}, {"GIT_TERMINAL_PROMPT", "0"}, {"GIT_EDITOR", "true"}, {"GIT_PAGER", "cat"},
+        {"LC_ALL", "C.UTF-8"}, {"LANGUAGE", ""}, {"GIT_TERMINAL_PROMPT", "0"}, {"GIT_PAGER", "cat"},
+        // Nobody could write in an editor of a terminal, or close it.
+        {"GIT_EDITOR", "true"}, {"GIT_SEQUENCE_EDITOR", "true"},
         // Without a terminal ssh would wait for an answer nobody can give. This
         // way it asks with a window when the desktop has one for it, or stops.
         {"SSH_ASKPASS_REQUIRE", "force"}});
+    // Some want the whole difference in the editor while they write about it. Here is
+    // no editor, and to make that difference Git can start programs of the folder.
+    const std::vector<std::string> first = {"git", "--no-pager", "-c", "commit.verbose=false"};
     constexpr int kTries = 8;
     constexpr auto kMoment = std::chrono::milliseconds(150);
-    Reply reply = run_git(root, {"git", "--no-pager"}, words);
+    Reply reply = run_git(root, first, words);
     // Another program may be busy here, for a moment most of the time. Git then
     // stops before it does anything, so asking again is safe.
     for (int i = 1; i < kTries && !good(reply) && reply.errors.find("index.lock': File exists") != std::string::npos; ++i) {
         std::this_thread::sleep_for(kMoment);
-        reply = run_git(root, {"git", "--no-pager"}, words);
+        reply = run_git(root, first, words);
     }
     return reply;
+}
+
+bool is_known_filter(std::string_view key, std::string_view value) {
+    constexpr std::array<std::pair<std::string_view, std::string_view>, 6> kKnown = {{
+        {"filter.lfs.clean", "git-lfs clean -- %f"}, {"filter.lfs.smudge", "git-lfs smudge -- %f"},
+        {"filter.lfs.smudge", "git-lfs smudge --skip -- %f"}, {"filter.lfs.process", "git-lfs filter-process"},
+        {"filter.lfs.process", "git-lfs filter-process --skip"}, {"filter.lfs.required", "true"}}};
+    return std::find(kKnown.begin(), kKnown.end(), std::pair{key, value}) != kKnown.end();
 }
 
 std::string branch_of(std::string_view ref) {
@@ -136,8 +139,8 @@ std::string path_list(const std::vector<std::string>& paths) {
     return out;
 }
 
-Settings Settings::of(const std::string& root) {
-    Reply reply = look(root, {.words = {"config", "--list", "--show-scope", "-z"}});
+Settings Settings::of(const std::string& root, Environment environment) {
+    Reply reply = look(root, {.words = {"config", "--list", "--show-scope", "-z"}, .environment = std::move(environment)});
     if (good(reply)) return parse(reply.output);
     Settings out;
     out.m_failure = std::move(reply);
@@ -156,6 +159,7 @@ Settings Settings::parse(std::string_view listed) {
     while (!listed.empty()) {
         const std::string_view scope = next();
         const std::string_view entry = next();
+        if (scope == "command") continue; // only what look() itself turns off: nobody set that
         const std::size_t end = entry.find('\n');
         // A name without a value means "yes" to Git.
         out.m_entries.push_back({std::string(entry.substr(0, end)),
@@ -166,13 +170,13 @@ Settings Settings::parse(std::string_view listed) {
 }
 
 std::string Settings::value(std::string_view key) const {
-    const auto found = std::find_if(m_entries.rbegin(), m_entries.rend(), [key](const Entry& entry) { return entry.key == key; });
+    const auto found = std::find_if(m_entries.rbegin(), m_entries.rend(), [key](const Setting& entry) { return entry.key == key; });
     return found == m_entries.rend() ? std::string() : found->value;
 }
 
 std::vector<std::string> Settings::remotes() const {
     std::vector<std::string> out;
-    for (const Entry& entry : m_entries) {
+    for (const Setting& entry : m_entries) {
         constexpr std::string_view kStart = "remote.";
         constexpr std::string_view kEnd = ".url";
         if (!entry.key.starts_with(kStart) || !entry.key.ends_with(kEnd) || entry.key.size() <= kStart.size() + kEnd.size()) continue;
@@ -210,9 +214,24 @@ bool Settings::knows_author() const {
     return known("user.name", "GIT_AUTHOR_NAME") && known("user.email", "GIT_AUTHOR_EMAIL");
 }
 
+std::vector<Setting> Settings::only_here() const {
+    std::set<std::pair<std::string_view, std::string_view>> of_the_user;
+    for (const Setting& entry : m_entries) {
+        if (!entry.own) of_the_user.emplace(entry.key, entry.value);
+    }
+    std::vector<Setting> out;
+    for (const Setting& entry : m_entries) {
+        // A path to more settings counts from the file it stands in. So the same words
+        // mean another file here, unless they begin at the top or at home.
+        const bool is_near = entry.key.starts_with("include") && !entry.value.starts_with('/') && !entry.value.starts_with('~');
+        if (entry.own && (is_near || !of_the_user.contains({entry.key, entry.value}))) out.push_back(entry);
+    }
+    return out;
+}
+
 Environment Settings::without_own_filters() const {
     std::set<std::string> names;
-    for (const Entry& entry : m_entries) {
+    for (const Setting& entry : m_entries) {
         if (!entry.own) continue;
         if (!is_known_filter(entry.key, entry.value)) names.insert(filter_name(entry.key));
         if (adds_program_to_lfs(entry.key)) names.insert("lfs");

@@ -232,7 +232,7 @@ the code on screen:
 | the user's settings | `~/.config/guoi/settings.json` |
 | what Guoi remembers, unsaved work | `~/.local/state/guoi/` |
 | installed language servers | `~/.local/share/guoi/servers/` |
-| folders whose language servers may run parts of them | `~/.local/share/guoi/trusted_folders.json` |
+| folders whose own programs may run, for Git and for language servers | `~/.local/share/guoi/trusted_folders.json` |
 
 ## Git
 
@@ -246,9 +246,14 @@ Guoi runs the `git` program in two ways (`src/git/git_command.hpp`):
   somewhere else (`core.worktree`) is not read at all, and names that lead out
   of the folder are left out of the list.
 * **Telling** (commit, switch, push, pull) works as in a terminal, hooks
-  included, one command at a time for each repository. A branch that follows
-  another one on the server, as one made from its `main` does, is not pushed
-  onto it: Guoi offers to push it as a new branch.
+  included, one command at a time for each repository. When a repository's own
+  files name programs that Git would start (hooks, or lines of its settings,
+  `src/git/program_lines.cpp`), Guoi names them and asks before the first
+  command there, once for each folder; the yes is the same one that smart help
+  waits for (`src/settings/trust.hpp`). What Guoi cannot look at is a reason to
+  ask too, and settings that Git cannot read start nothing at all. A branch
+  that follows another one on the server, as one made from its `main` does, is
+  not pushed onto it: Guoi offers to push it as a new branch.
 
 A commit takes the files as they are on disk. When a chosen file has words that
 were typed and not saved, Guoi asks whether to save them first. The end of a

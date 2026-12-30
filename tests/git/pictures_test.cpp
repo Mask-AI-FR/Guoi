@@ -165,9 +165,12 @@ TEST_CASE("picture: a commit that was refused" * doctest::skip(!folder())) {
     const std::string root = make_bakery(box);
     Sandbox::write(root + "/.git/hooks/pre-commit", "#!/bin/sh\necho 'shop/prices.py:12:5: line too long (84 > 79 characters)' >&2\nexit 1\n");
     std::filesystem::permissions(root + "/.git/hooks/pre-commit", std::filesystem::perms::owner_all);
-    SideBar bar(root);
+    SideBar bar(root, 700);
     bar.write_message("Round the prices");
     bar.stage.click("Commit 2 files");
+    bar.rest();
+    bar.save("question-programs");
+    bar.stage.click("Commit");
     bar.rest();
     bar.save("changes-refused");
 }

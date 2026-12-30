@@ -33,10 +33,22 @@ using Reply = platform::Finished;
 // means exactly that one file, whatever signs are in its name.
 [[nodiscard]] std::string path_list(const std::vector<std::string>& paths);
 
+// One line of the settings. Git writes the first and the last word of a key in
+// small letters: "remote.Bakery.uploadpack".
+struct Setting {
+    std::string key;
+    std::string value;
+    bool own = false; // from the folder, not from the user
+};
+
+// Git LFS writes these lines into a folder's settings itself. They run only a
+// program the user installed.
+[[nodiscard]] bool is_known_filter(std::string_view key, std::string_view value);
+
 // What Git is set to in one folder: the user's files and the folder's own.
 class Settings {
 public:
-    [[nodiscard]] static Settings of(const std::string& root);
+    [[nodiscard]] static Settings of(const std::string& root, Environment environment = {});
     // False when Git could not say; `failure` then tells why.
     [[nodiscard]] bool readable() const { return m_readable; }
     [[nodiscard]] const Reply& failure() const { return m_failure; }
@@ -51,6 +63,8 @@ public:
     // it is pushed to, and "main" when it follows that branch on this computer.
     [[nodiscard]] std::string source_for(const std::string& branch) const;
     [[nodiscard]] bool knows_author() const;
+    // The lines a folder brings along, without those the user's own files have too.
+    [[nodiscard]] std::vector<Setting> only_here() const;
     // `git status` runs the filters a folder's own settings name, and a folder
     // may come from anywhere. This turns those off; the user's own keep working.
     [[nodiscard]] Environment without_own_filters() const;
@@ -58,12 +72,7 @@ public:
     [[nodiscard]] static Settings parse(std::string_view listed);
 
 private:
-    struct Entry {
-        std::string key;
-        std::string value;
-        bool own = false; // from the folder, not from the user
-    };
-    std::vector<Entry> m_entries;
+    std::vector<Setting> m_entries;
     bool m_readable = false;
     Reply m_failure;
 };

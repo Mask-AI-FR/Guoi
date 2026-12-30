@@ -2,10 +2,10 @@
 
 #include "lsp/project_folder.hpp"
 #include "lsp/servers_state.hpp"
-#include "lsp/trust.hpp"
 #include "platform/files.hpp"
 #include "platform/process.hpp"
 #include "platform/tasks.hpp"
+#include "settings/trust.hpp"
 
 #include <algorithm>
 
@@ -100,7 +100,8 @@ void Servers::Impl::wake(Slot& slot, const std::string& path) {
         if (!path.empty()) out.folder = std::move(own.folder);
         fill_in_cache(out.launch->words, recipe->id, out.folder);
         const std::string to_trust = recipe->runs.empty() ? std::string() : place_to_trust(project, out.folder);
-        if (!to_trust.empty() && !is_trusted(to_trust)) out.asks = to_trust;
+        out.yes_count = settings::yes_count(); // before the look: a yes that comes during it starts another one
+        if (!to_trust.empty() && !settings::is_trusted(to_trust)) out.asks = to_trust;
         out.options = with_home(recipe->options, out.launch->home);
         out.settings = std::move(own.settings);
         return out;
@@ -139,6 +140,7 @@ void Servers::Impl::start(Slot& slot, Found found) {
     slot.launch = found.launch;
     slot.lacks = std::move(found.lacks);
     slot.asks = std::move(found.asks);
+    slot.yes_count = found.yes_count;
     const auto wanted = std::any_of(files.begin(), files.end(), [&slot](const auto& file) { return file.second.slot == &slot; });
     if (slot.launch && slot.asks.empty() && enabled && wanted && !slot.client) {
         Client::Setup setup{slot.recipe->name, *slot.launch, std::move(found.options), std::move(found.settings), std::move(found.folder)};
@@ -159,7 +161,7 @@ void Servers::Impl::open(const std::string& path, OpenFile& file) {
     const auto look = [root = root, path, recipe = file.slot->recipe, home = file.slot->launch->home] {
         Project own = project_of(*recipe, home, root, path);
         // Without a yes for that one it helps with the single file only.
-        if (!recipe->runs.empty() && !own.folder.empty() && !is_trusted(place_to_trust(root, own.folder))) return Project{};
+        if (!recipe->runs.empty() && !own.folder.empty() && !settings::is_trusted(place_to_trust(root, own.folder))) return Project{};
         return own;
     };
     platform::in_background(look, [weak = weak_from_this(), path, turn = file.turn](Project own) {
@@ -293,7 +295,7 @@ void Servers::restart(const std::string& id) {
 void Servers::Impl::trust(const Slot& slot) {
     if (slot.asks.empty()) return;
     const auto remember = [folder = slot.asks] {
-        const auto done = lsp::trust(folder);
+        const auto done = settings::trust(folder);
         return done ? std::string() : done.reason();
     };
     platform::in_background(remember, [weak = weak_from_this()](const std::string& problem) {

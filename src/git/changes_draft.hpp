@@ -31,5 +31,7 @@ struct CommitButton {
     std::string tip; // why it cannot be pressed, or its shortcut
 };
 [[nodiscard]] CommitButton commit_button(const Draft& draft, const Status& status, bool working);
+// The same without numbers. `busy` is status.busy: "Finish the merge".
+[[nodiscard]] std::string words_for_commit(const std::string& busy);
 
 } // namespace guoi::git

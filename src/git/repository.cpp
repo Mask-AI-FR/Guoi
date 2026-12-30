@@ -1,5 +1,9 @@
 #include "git/repository.hpp"
 
+#include "git/changes_draft.hpp"
+#include "git/own_programs.hpp"
+#include "git/plain_words.hpp"
+#include "git/program_question.hpp"
 #include "git/read_status.hpp"
 #include "git/work.hpp"
 #include "platform/tasks.hpp"
@@ -9,6 +13,7 @@
 #include <deque>
 #include <optional>
 #include <unordered_map>
+#include <utility>
 
 namespace guoi::git {
 
@@ -59,15 +64,32 @@ Read read_with_clock(const std::string& root) {
 // longer we leave it alone after.
 float pause_after(float seconds) { return std::clamp(4 * seconds, 0.2f, 3.0f); }
 
+struct Job {
+    std::string words;             // what it does, for the screen
+    std::string action;            // what somebody pressed; empty when Git starts no program for it
+    std::function<Outcome()> step; // on a helper thread
+    Repository::Answer answer;
+};
+
+struct Done {
+    Outcome outcome;
+    Status status;
+    OwnPrograms asks; // when there are any, nothing was done yet
+};
+
+// Looks each time: the settings can change while the folder is open.
+Done run(const std::string& root, const std::function<Outcome()>& step, bool asks_first) {
+    std::string reason = reason_to_stay_out(root);
+    if (!reason.empty()) return {.outcome = {false, std::move(reason)}, .status = read_status(root), .asks = {}};
+    OwnPrograms found = asks_first ? own_programs(root) : OwnPrograms{};
+    if (found.any()) return {.outcome = {}, .status = {}, .asks = std::move(found)};
+    Outcome outcome = step();
+    return {.outcome = std::move(outcome), .status = read_status(root), .asks = {}};
+}
+
 } // namespace
 
 struct Repository::State : std::enable_shared_from_this<Repository::State> {
-    struct Job {
-        std::string words;             // what it does, for the screen
-        std::function<Outcome()> step; // on a helper thread
-        Answer answer;
-    };
-
     std::string root;
     std::function<void()> changed;
     Status status;
@@ -79,6 +101,7 @@ struct Repository::State : std::enable_shared_from_this<Repository::State> {
     bool at_work = false;
     std::string doing;  // while at_work
     std::deque<Job> jobs;
+    bool said_yes = false; // to the programs of this folder, since it was opened
 
     void tell_window() const {
         if (changed) changed();
@@ -123,8 +146,8 @@ struct Repository::State : std::enable_shared_from_this<Repository::State> {
         });
     }
 
-    void add_job(std::string words, std::function<Outcome()> step, Answer answer) {
-        jobs.push_back({std::move(words), std::move(step), std::move(answer)});
+    void add_job(Job job) {
+        jobs.push_back(std::move(job));
         next_job();
     }
 
@@ -134,25 +157,47 @@ struct Repository::State : std::enable_shared_from_this<Repository::State> {
         ++round;
         Job job = std::move(jobs.front());
         jobs.pop_front();
-        doing = std::move(job.words);
+        doing = job.words;
         tell_window();
-        auto work = [root = root, step = std::move(job.step)] {
-            // Asked each time: the settings can change while the folder is open.
-            std::string reason = reason_to_stay_out(root);
-            Outcome outcome = reason.empty() ? step() : Outcome{false, std::move(reason)};
-            return std::pair{std::move(outcome), read_status(root)};
-        };
+        auto work = [root = root, step = job.step, asks_first = !said_yes && !job.action.empty()] { return run(root, step, asks_first); };
         // The answer comes even when the folder was closed meanwhile: somebody
         // pressed a button and wants to know.
-        platform::in_background(std::move(work), [self = shared_from_this(), answer = std::move(job.answer)](std::pair<Outcome, Status> result) {
+        platform::in_background(std::move(work), [self = shared_from_this(), job = std::move(job)](Done done) {
             self->at_work = false;
             self->doing.clear();
-            self->take(std::move(result.second));
-            self->tell_window();
-            if (answer) answer(std::move(result.first));
+            if (done.asks.any()) self->ask_first(job, done.asks);
+            else self->finish_job(job, std::move(done));
             self->next_job();
             if (self->again) self->refresh();
         });
+    }
+
+    void finish_job(const Job& job, Done done) {
+        take(std::move(done.status));
+        tell_window();
+        if (job.answer) job.answer(std::move(done.outcome));
+    }
+
+    // What waits behind this command waits for the same yes. Without one all of it is
+    // forgotten: whoever said "Not now" expects nothing to happen later.
+    void ask_first(const Job& job, const OwnPrograms& found) {
+        std::deque<Job> held = std::exchange(jobs, {});
+        held.push_front(job);
+        tell_window(); // it does not work now
+        const std::string name = root.substr(root.find_last_of('/') + 1);
+        ask_about_programs(name, found, job.action, [self = shared_from_this(), held = std::move(held)] { self->go_on(held); });
+    }
+
+    // The yes counts at once, and even when it cannot be written down: somebody did
+    // say it. Then the next window asks again.
+    void go_on(const std::deque<Job>& held) {
+        said_yes = true;
+        platform::in_background([root = root] { return trust_programs(root); }, [self = shared_from_this()](const platform::Result<platform::Done>& kept) {
+            if (!kept) say_yes_is_not_kept(kept.reason());
+            self->tell_window(); // smart help waits for the same yes, and looks when the window is drawn
+        });
+        jobs.insert(jobs.begin(), held.begin(), held.end());
+        next_job();
     }
 };
 
@@ -184,15 +229,16 @@ void Repository::versions(const std::string& path, std::function<void(Versions)>
 }
 
 void Repository::commit(const std::string& message, const std::vector<std::string>& paths, Answer answer) {
-    m_state->add_job("Saving", [root = m_state->root, message, paths] { return commit_files(root, message, paths); }, std::move(answer));
+    m_state->add_job({"Saving", words_for_commit(m_state->status.busy), [root = m_state->root, message, paths] { return commit_files(root, message, paths); }, std::move(answer)});
 }
 
 void Repository::undo_changes(const std::string& path, Answer answer) {
-    m_state->add_job("Undoing", [root = m_state->root, path] { return undo_file(root, path); }, std::move(answer));
+    const FileChange* change = change_of(path);
+    m_state->add_job({"Undoing", words_for_undo(change ? change->what : What::changed), [root = m_state->root, path] { return undo_file(root, path); }, std::move(answer)});
 }
 
 void Repository::set_author(const std::string& name, const std::string& email, Answer answer) {
-    m_state->add_job("Saving", [root = m_state->root, name, email] { return write_author(root, name, email); }, std::move(answer));
+    m_state->add_job({"Saving", {}, [root = m_state->root, name, email] { return write_author(root, name, email); }, std::move(answer)});
 }
 
 void Repository::branches(std::function<void(std::vector<std::string>)> answer) {
@@ -208,31 +254,31 @@ void Repository::all_branches(std::function<void(std::vector<Branch>)> answer) {
 }
 
 void Repository::switch_to(const std::string& branch, Answer answer) {
-    m_state->add_job("Going to the branch", [root = m_state->root, branch] { return switch_branch(root, branch); }, std::move(answer));
+    m_state->add_job({"Going to the branch", "Go to the branch", [root = m_state->root, branch] { return switch_branch(root, branch); }, std::move(answer)});
 }
 
 void Repository::create_branch(const std::string& name, Answer answer) {
-    m_state->add_job("Making the branch", [root = m_state->root, name] { return make_branch(root, name); }, std::move(answer));
+    m_state->add_job({"Making the branch", "Make branch", [root = m_state->root, name] { return make_branch(root, name); }, std::move(answer)});
 }
 
 void Repository::push(Answer answer) {
-    m_state->add_job("Pushing", [root = m_state->root] { return push_branch(root); }, std::move(answer));
+    m_state->add_job({"Pushing", "Push", [root = m_state->root] { return push_branch(root); }, std::move(answer)});
 }
 
 void Repository::push_as_new(Answer answer) {
-    m_state->add_job("Pushing", [root = m_state->root] { return push_as_new_branch(root); }, std::move(answer));
+    m_state->add_job({"Pushing", "Push as new branch", [root = m_state->root] { return push_as_new_branch(root); }, std::move(answer)});
 }
 
 void Repository::pull(Answer answer) {
-    m_state->add_job("Getting new commits", [root = m_state->root] { return pull_branch(root); }, std::move(answer));
+    m_state->add_job({"Getting new commits", "Get new commits", [root = m_state->root] { return pull_branch(root); }, std::move(answer)});
 }
 
 void Repository::finish(Answer answer) {
-    m_state->add_job("Finishing", [root = m_state->root] { return finish_started(root); }, std::move(answer));
+    m_state->add_job({"Finishing", words_for_commit(m_state->status.busy), [root = m_state->root] { return finish_started(root); }, std::move(answer)});
 }
 
 void Repository::give_up(Answer answer) {
-    m_state->add_job("Going back", [root = m_state->root] { return give_up_started(root); }, std::move(answer));
+    m_state->add_job({"Going back", "Give up", [root = m_state->root] { return give_up_started(root); }, std::move(answer)});
 }
 
 } // namespace guoi::git

@@ -291,6 +291,11 @@ std::string names(const std::vector<std::string>& paths) {
     return file_name(paths[0]) + ", " + file_name(paths[1]) + " and " + std::to_string(paths.size() - 2) + " more";
 }
 
+std::string words_for_undo(What what) {
+    if (what == What::deleted) return "Bring back";
+    return what == What::added ? "Move to the trash" : "Undo changes";
+}
+
 std::string how_to_solve(const std::vector<std::string>& paths, std::string_view then) {
     return std::string("Open ") + (paths.size() == 1 ? "it" : "them") + ", choose what stays, then " + std::string(then) + ".";
 }

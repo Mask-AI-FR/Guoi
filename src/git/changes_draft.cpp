@@ -11,10 +11,8 @@ namespace {
 bool is_empty(const std::string& message) { return message.find_first_not_of(" \t\r\n") == std::string::npos; }
 
 std::string words_for(const Status& status, std::size_t chosen) {
-    if (status.busy == "merge") return "Finish the merge";
-    if (status.busy == "rebase") return "Go on";
-    if (!status.busy.empty()) return "Finish";
-    if (chosen == 0 || chosen == status.files.size()) return chosen == 0 ? "Commit" : "Commit " + count(static_cast<int>(chosen), "file", "files");
+    if (!status.busy.empty() || chosen == 0) return words_for_commit(status.busy);
+    if (chosen == status.files.size()) return "Commit " + count(static_cast<int>(chosen), "file", "files");
     return "Commit " + std::to_string(chosen) + " of " + count(static_cast<int>(status.files.size()), "file", "files");
 }
 
@@ -28,6 +26,12 @@ Rule rule_for(const Status& status, const FileChange& change) {
 }
 
 } // namespace
+
+std::string words_for_commit(const std::string& busy) {
+    if (busy == "merge") return "Finish the merge";
+    if (busy == "rebase") return "Go on";
+    return busy.empty() ? "Commit" : "Finish";
+}
 
 void forget_gone_files(Draft& draft, const Status& status) {
     if (draft.left_out.empty()) return;

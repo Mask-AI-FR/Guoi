@@ -3,6 +3,7 @@
 #include "lsp/installer.hpp"
 #include "lsp/servers_state.hpp"
 #include "platform/tasks.hpp"
+#include "settings/trust.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -121,8 +122,11 @@ void Servers::Impl::remove(Slot& slot) {
 }
 
 Info Servers::info(const syntax::Language& language) const {
-    const Impl::Slot* slot = m_impl->slot_for(language);
-    return slot ? m_impl->describe(*slot) : Info{};
+    Impl::Slot* slot = m_impl->slot_for(language);
+    if (!slot) return {};
+    // Git asks about the same folders, and nobody should have to say yes twice.
+    if (!slot->asks.empty() && slot->yes_count != settings::yes_count()) m_impl->wake(*slot, m_impl->file_of(*slot));
+    return m_impl->describe(*slot);
 }
 
 std::vector<Info> Servers::all() const {
