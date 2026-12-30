@@ -32,6 +32,14 @@ TEST_CASE("a picture is known by what is in it, not by its name") {
     CHECK(std::holds_alternative<TextContent>(read_content(folder.write("words.png", "just words"))));
 }
 
+TEST_CASE("a WebP picture that cannot be shown is not called damaged") {
+    const TemporaryFolder folder;
+    const std::string start("RIFF\x1a\0\0\0WEBPVP8L", 16);
+    const Content content = read_content(folder.write("shop.webp", start));
+    REQUIRE(std::holds_alternative<OtherContent>(content));
+    CHECK(std::get<OtherContent>(content).kind == "Picture of a kind Guoi cannot show");
+}
+
 TEST_CASE("other files say what they are") {
     const TemporaryFolder folder;
     const std::string bytes("%PDF-1.7\0\0\1\2", 12);

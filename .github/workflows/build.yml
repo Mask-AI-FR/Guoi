@@ -95,8 +95,11 @@ jobs:
       # Downloads, bamboui and the language parsers. Each piece carries the
       # fingerprint of what it was made from, so an older cache is a safe start.
       # Fails open: without it everything is built again, with the same result.
+      # A version (a tag) is always built from the sources alone, here and below:
+      # every push writes to these stores, and nobody looks at what is in them.
       - name: Take the parts built before
         id: parts
+        if: github.ref_type != 'tag'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/parts
@@ -104,6 +107,7 @@ jobs:
           restore-keys: parts-ubuntu-24.04-gcc-14-
 
       - name: Take the files compiled before
+        if: github.ref_type != 'tag'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/compiled
@@ -124,7 +128,7 @@ jobs:
         run: cmake --build build --target guoi_parsers
 
       - name: Keep the parts
-        if: matrix.kind == 'app' && steps.parts.outputs.cache-hit != 'true'
+        if: matrix.kind == 'app' && github.ref_type != 'tag' && steps.parts.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/parts
@@ -136,7 +140,7 @@ jobs:
 
       # Also after a failed build: the next try is then as quick as it can be.
       - name: Keep the compiled files
-        if: always()
+        if: always() && github.ref_type != 'tag'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/compiled

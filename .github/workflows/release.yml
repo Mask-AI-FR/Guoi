@@ -16,8 +16,27 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Fails closed: only what stands on main becomes a version.
+  place:
+    name: Is the tag on main?
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Ask
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          place=$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$GITHUB_SHA" --jq .status)
+          case $place in
+            identical | behind) echo "yes" ;;
+            *) echo "The commit of $GITHUB_REF_NAME is not on main ($place)."; exit 1 ;;
+          esac
+
   build:
     name: Build
+    needs: place
     uses: ./.github/workflows/build.yml
     permissions:
       contents: read
