@@ -12,8 +12,11 @@ public:
     [[nodiscard]] double seconds() const { return (worked() - m_start) / kSlower; }
 
 private:
-#ifdef __SANITIZE_ADDRESS__
-    static constexpr double kSlower = 10; // the address checker looks at every step
+// The checkers look at every step.
+#if defined(__SANITIZE_THREAD__)
+    static constexpr double kSlower = 15; // measured: 11 to 14 times
+#elif defined(__SANITIZE_ADDRESS__)
+    static constexpr double kSlower = 10;
 #else
     static constexpr double kSlower = 1;
 #endif
