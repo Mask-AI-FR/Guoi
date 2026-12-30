@@ -2,6 +2,7 @@
 
 #include "lsp/code_first.hpp"
 #include "lsp/doc_comment.hpp"
+#include "text/columns.hpp"
 
 #include <bamboo/components/markdown/MarkdownApi.hpp>
 
@@ -158,7 +159,7 @@ private:
         Line out;
         std::size_t done = 0;
         const auto add = [&](std::size_t end, syntax::Kind kind) {
-            if (end > done) out.push_back({line.substr(done, end - done), Piece::Look::code, kind});
+            if (end > done) out.push_back({text::all_seen(std::string_view(line).substr(done, end - done)), Piece::Look::code, kind});
             done = std::max(done, end);
         };
         for (const syntax::Span& span : spans) {
@@ -201,8 +202,8 @@ private:
 
     static void add_words(Line& line, const std::string& words, Piece::Look look) {
         if (words.empty()) return;
-        if (!line.empty() && line.back().look == look) line.back().words += words;
-        else line.push_back({words, look});
+        if (!line.empty() && line.back().look == look) line.back().words += text::all_seen(words);
+        else line.push_back({text::all_seen(words), look});
     }
 
     static void trim(Line& line) {

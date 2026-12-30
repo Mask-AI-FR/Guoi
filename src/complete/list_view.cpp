@@ -1,6 +1,7 @@
 #include "complete/list_view.hpp"
 
 #include "look/widgets.hpp"
+#include "text/columns.hpp"
 
 #include <bamboo/components/text/TextApi.hpp>
 
@@ -69,8 +70,11 @@ float code_width(std::string_view words) {
 Element name(const Row& row) {
     const Item& item = row.candidate->item;
     const Color colour = colour_of(item.kind);
-    Element out = bamboo::text(item.label).font_family(look::kCodeFont).text_size(look::kTextSize).text_color(colour);
+    // Two names that look the same may differ by a sign that nobody can see.
+    const std::string seen = text::all_seen(item.label);
+    Element out = bamboo::text(seen).font_family(look::kCodeFont).text_size(look::kTextSize).text_color(colour);
     out.text_selectable(false).ellipsis().grow().min_w(px(0));
+    if (seen != item.label) return out; // the letters stand in other places than those counted below
     // A source may compare another text than it shows, such as "@media" for "media".
     const Compared both = compared(*row.candidate);
     const std::size_t shift = item.label.find(both.text);

@@ -203,6 +203,17 @@ TEST_CASE("a word of the file is first while the server thinks, and becomes its 
     CHECK(desk.text() == "quarter = 3\nquarter()");
 }
 
+TEST_CASE("two names that differ by a sign nobody can see do not look the same") {
+    Desk desk(0);
+    if (!desk.stage->works()) return;
+    const auto busy = std::make_shared<Busy>();
+    busy->knows = {{"q", {"quarter", "quar\u200Bter"}}};
+    desk.completer.add(busy);
+    desk.type("q");
+    CHECK(desk.stage->shows("quarter"));
+    CHECK(desk.stage->shows("quar\uFFFDter"));
+}
+
 TEST_CASE("an open list rests when nobody touches it") {
     Desk desk(20);
     if (!desk.stage->works()) return;

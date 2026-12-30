@@ -1,6 +1,7 @@
 #include "lsp/installer.hpp"
 
 #include "lsp/unpack.hpp"
+#include "platform/files.hpp"
 #include "platform/process.hpp"
 
 #include <unistd.h>
@@ -197,7 +198,7 @@ void make_runnable(const Recipe& recipe, const fs::path& tree) {
 // "gopls-0.19.0" next to "gopls-0.20.0".
 void remove_other_versions(const Recipe& recipe, const fs::path& home) {
     std::error_code error; // they only take room
-    for (const fs::directory_entry& entry : fs::directory_iterator(home.parent_path(), error)) {
+    for (const fs::directory_entry& entry : platform::entries_in(home.parent_path())) {
         const std::string name = entry.path().filename().string();
         const std::string start = recipe.home + "-";
         const bool version = name.starts_with(start) && name.size() > start.size() && std::isdigit(static_cast<unsigned char>(name[start.size()])) != 0;

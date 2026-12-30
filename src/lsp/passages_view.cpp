@@ -1,6 +1,7 @@
 #include "lsp/passages_view.hpp"
 
 #include "look/widgets.hpp"
+#include "text/columns.hpp"
 
 #include <bamboo/components/text/TextApi.hpp>
 
@@ -236,7 +237,7 @@ std::string which_one(const Signature& signature) { return signature.count > 1 ?
 float width_of(const Arguments& arguments) {
     const auto measured = [](std::string_view words, float size, std::string_view font) { return bamboo::txt::api::measure(words, size, 0, font, FontWeight::Regular, false).width; };
     const std::string number = which_one(arguments.signature);
-    float label = measured(arguments.signature.label, kCodeSize, look::kCodeFont);
+    float label = measured(text::all_seen(arguments.signature.label), kCodeSize, look::kCodeFont);
     if (!number.empty()) label += 14 + measured(number, look::kSmallText, look::kTextFont);
     Width inside = width_of(arguments.passages);
     inside.code = std::max(inside.code, label);
@@ -248,7 +249,7 @@ Element draw_arguments(bamboo::Ui&, const Arguments& arguments) {
     for (const Piece& piece : label_pieces(arguments.signature)) {
         const bool now = piece.look == Piece::Look::code;
         TextRun run;
-        run.text = piece.words;
+        run.text = text::all_seen(piece.words); // these are what is drawn, not the words of the label below
         run.color = now ? tokens().text : tokens().soft;
         run.weight = now ? FontWeight::Medium : FontWeight::Regular;
         runs.push_back(std::move(run));

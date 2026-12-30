@@ -112,6 +112,29 @@ TEST_CASE("archives are opened into their folder without their outer one") {
     CHECK(::access((folder.path / "out/bin/tool").c_str(), X_OK) == 0);
 }
 
+TEST_CASE("half of a zip archive does not count as all of it, and a link in one moves nobody's files") {
+    if (platform::find_program("zip").empty() || platform::find_program("unzip").empty()) return;
+    const Folder folder;
+    for (int i = 0; i < 20; ++i) folder.write("tool/" + std::to_string(i), "x");
+    folder.write("tool/lib/new", "x");
+    folder.run({"zip", "-qr", "whole.zip", "tool"});
+    folder.run({"cp", "whole.zip", "again.zip"});
+    Download download;
+    download.pack = Download::Pack::zip;
+    download.strip = 1;
+    CHECK(unpack(folder.path / "whole.zip", download, folder.path / "out/x"));
+    CHECK(fs::exists(folder.path / "out/x/19"));
+    CHECK(fs::exists(folder.path / "out/x/lib/new"));
+    folder.write("out/y/lib/old", "x"); // in the way of one of the 21 parts
+    CHECK_FALSE(unpack(folder.path / "again.zip", download, folder.path / "out/y"));
+
+    folder.write("mine/letter.txt", "x");
+    fs::create_directory_symlink(folder.path / "mine", folder.path / "link");
+    folder.run({"zip", "-qy", "link.zip", "link"});
+    CHECK_FALSE(unpack(folder.path / "link.zip", download, folder.path / "out/z"));
+    CHECK(fs::exists(folder.path / "mine/letter.txt"));
+}
+
 TEST_CASE("an archive that wants to write elsewhere is not opened") {
     const Folder folder;
     folder.write("made/a.txt", "a");

@@ -148,6 +148,22 @@ TEST_CASE("eighty letters of code fit in a card, and the rest of a longer line s
     CHECK(stage.place_of(longer).h == doctest::Approx(2 * first.h));
 }
 
+// Two names of a project can look the same and be different: here is what parts them.
+TEST_CASE("a sign that nobody can see has a picture in explanations and arguments") {
+    const auto passages = read_passages("```python\nis_\u200Badmin = True\n```\nOnly for\u202E **chiefs\u2066**, `x\u200B`", python());
+    REQUIRE(passages.size() == 2);
+    CHECK(words_of(passages[0]) == "is_\uFFFDadmin = True");
+    CHECK(words_of(passages[1]) == "Only for\uFFFD chiefs\uFFFD, x\uFFFD");
+
+    Arguments call;
+    call.signature.label = "pay(to\u202E: str, much: int)";
+    call.signature.from = 4;
+    call.signature.to = static_cast<int>(call.signature.label.find(','));
+    test::Stage stage([&](bamboo::Ui& ui) { return bamboo::div().w(bamboo::px(width_of(call))).child(draw_arguments(ui, call)); });
+    if (!stage.works()) return;
+    CHECK(stage.shows("pay(to\uFFFD: str, much: int)"));
+}
+
 TEST_CASE("long sentences keep a card as narrow as is good to read") {
     std::string much;
     for (int i = 0; i < 60; ++i) much += "a word and another one ";

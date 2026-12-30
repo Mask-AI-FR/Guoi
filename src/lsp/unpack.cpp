@@ -40,6 +40,17 @@ Outcome unpack_tar(const fs::path& archive, int strip, const fs::path& into) {
                 "--directory", into.string()});
 }
 
+// All of it or a failure: with half of a server in place nobody would know why it
+// does not work.
+Outcome move_all(const fs::path& from, const fs::path& into) {
+    std::error_code error;
+    for (fs::directory_iterator entry(from, error), end; !error && entry != end; entry.increment(error)) {
+        fs::rename(entry->path(), into / entry->path().filename(), error);
+        if (error) break; // the next step would forget it
+    }
+    return error ? Outcome::failed("It could not be unpacked: " + error.message() + ".") : Outcome(platform::Done{});
+}
+
 Outcome unpack_zip(const fs::path& archive, int strip, const fs::path& into) {
     if (!holds_only_safe_names({"unzip", "-Z1", archive.string()})) return Outcome::failed("The archive is not in order, so it was not opened.");
     const fs::path whole = into.string() + ".whole";
@@ -49,11 +60,12 @@ Outcome unpack_zip(const fs::path& archive, int strip, const fs::path& into) {
     std::error_code error;
     for (int i = 0; i < strip; ++i) {
         const auto first = fs::directory_iterator(inner, error);
-        if (error || first == fs::directory_iterator()) return Outcome::failed("The archive does not hold what was expected.");
+        // Behind a link there would be somebody's own files, and they would be moved.
+        const bool is_folder = !error && first != fs::directory_iterator() && fs::is_directory(first->symlink_status(error));
+        if (!is_folder) return Outcome::failed("The archive does not hold what was expected.");
         inner = first->path();
     }
-    for (const fs::directory_entry& entry : fs::directory_iterator(inner, error)) fs::rename(entry.path(), into / entry.path().filename(), error);
-    if (error) return Outcome::failed("It could not be unpacked: " + error.message() + ".");
+    if (const Outcome done = move_all(inner, into); !done) return done;
     fs::remove_all(whole, error);
     return platform::Done{};
 }

@@ -1,6 +1,6 @@
 // An explanation as servers write it, in Markdown, read into short passages
-// that a card can draw. Links, pictures and other markup are left out: the text
-// may come from a stranger's code.
+// that a card can draw. Links, pictures and other markup are left out, and signs
+// that nobody can see get a picture: the text may come from a stranger's code.
 #pragma once
 
 #include "syntax/syntax.hpp"
