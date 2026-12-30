@@ -173,9 +173,10 @@ jobs:
           DEBIAN: debian:13-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
           ARCH_LINUX: archlinux/archlinux:base@sha256:1aed91f98fc1cbbf557306c4f796f3f034469456ba7e4fd72e6ed53f36be2073
         run: |
+          try() { docker run --rm --volume "$PWD:/guoi:ro" "$1" /guoi/packaging/try.sh "/guoi/$2"; }
           sudo apt-get install --yes --no-install-recommends ./guoi_*_amd64.deb
-          docker run --rm --volume "$PWD:/guoi:ro" "$DEBIAN" /guoi/packaging/try.sh /guoi/guoi_*_amd64.deb
-          docker run --rm --volume "$PWD:/guoi:ro" "$ARCH_LINUX" /guoi/packaging/try.sh /guoi/guoi-*-x86_64.pkg.tar.zst
+          try "$DEBIAN" guoi_*_amd64.deb
+          try "$ARCH_LINUX" guoi-*-x86_64.pkg.tar.zst
 
       # The archive keeps which files are programs; a plain zip would lose that.
       - name: Leave the archive as a download
