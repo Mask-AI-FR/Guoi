@@ -1,26 +1,154 @@
-# Guoi
+<h1 align="center">
+  <img src="src/look/logo.svg" alt="" width="112" height="112"><br>
+  Guoi
+</h1>
 
-A light desktop code editor for Linux: all kinds of code, suggestions while you type, a terminal, files, search and Git.
-It is written in C++ and drawn with [bamboui](https://github.com/Scrakk-Team/bamboui), without a web browser inside.
+<p align="center">
+  <strong>A light, solid code editor for Linux.</strong><br>
+  All kinds of code, suggestions while you type, a terminal, search and Git, in one window.
+</p>
 
-**Guoi is being built right now.** The first version is not finished, and this code changes many times a day.
+<p align="center">
+  <a href="LICENSE"><img alt="Licence: MIT" src="https://img.shields.io/badge/licence-MIT-4e7f2b"></a>
+  <img alt="Runs on Linux, 64 bit" src="https://img.shields.io/badge/Linux-x64-0b6bc2?logo=linux&logoColor=white">
+  <img alt="Written in C++20" src="https://img.shields.io/badge/C%2B%2B-20-0b6bc2?logo=cplusplus&logoColor=white">
+  <a href="https://github.com/Scrakk-Team/bamboui"><img alt="Drawn with bamboui" src="https://img.shields.io/badge/drawn_with-bamboui-4e7f2b"></a>
+</p>
+
+<p align="center">
+  <a href="#what-it-does">What it does</a> &nbsp;&nbsp;
+  <a href="#all-kinds-of-code">Languages</a> &nbsp;&nbsp;
+  <a href="#try-it">Try it</a> &nbsp;&nbsp;
+  <a href="#shortcuts">Shortcuts</a> &nbsp;&nbsp;
+  <a href="#build-it-yourself">Build it</a> &nbsp;&nbsp;
+  <a href="docs/ARCHITECTURE.md">How it is made</a>
+</p>
+
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/editor-dark.webp">
+    <img src="docs/screenshots/editor-light.webp" width="100%" alt="Guoi with a small bakery project: the files on the left, Python code in the middle with a list of suggestions for item., and a terminal below in which four tests have passed">
+  </picture>
+</p>
+
+Open a folder and start. Guoi is a single C++ program that your graphics card draws, with no web browser inside. It draws
+nothing while nothing changes, so the rest of your computer stays quick.
+
+> [!NOTE]
+> **Guoi is being built right now.** The first version is not finished, and this code changes many times a day. Curious?
+> Here is how to [try it](#try-it).
+
+## What it does
+
+### Find anything with one shortcut
+
+<kbd>Ctrl</kbd> <kbd>K</kbd> finds files, text and commands. Type `:` first for a line, or `@` for a function.
+
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/find-dark.webp">
+    <img src="docs/screenshots/find-light.webp" width="100%" alt="The find field with the letters ord, and below it orders.py, Order.kt, Order.swift and test_orders.py, each with its icon and its folder">
+  </picture>
+</p>
+
+### See what you changed
+
+Every change, line by line and down to the word. Tick the files, write one sentence, commit. Branches, push and pull are
+in the same place.
+
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/changes-dark.webp">
+    <img src="docs/screenshots/changes-light.webp" width="100%" alt="Two changed files with a commit message, and beside them the removed lines of prices.py in red and the new ones in green">
+  </picture>
+</p>
+
+### Search the whole project
+
+Results come while you type, and they follow what you edit. Replacing changes only what you see in the list.
+
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/search-dark.webp">
+    <img src="docs/screenshots/search-light.webp" width="100%" alt="The word price found 19 times in 7 files, and one of the places opened in Order.swift">
+  </picture>
+</p>
+
+### And the rest
+
+- **Suggestions while you type**, from your own words, from ready-made pieces, and from helpers that know your language.
+- **Smart help.** Mistakes are underlined. <kbd>F12</kbd> goes to where something is defined, <kbd>F2</kbd> renames it
+  everywhere. For the most used languages the helper (a language server) comes with one click.
+- **A real terminal**, as many as you like, with your own shell. <kbd>Ctrl</kbd> and a click on a file in an error
+  opens it at that line.
+- **Run with one key.** <kbd>F5</kbd> starts your project. Guoi sees how: with npm, Cargo, Go, Make, Python and others.
+  It shows you the command first.
+- **Quick hands.** Many cursors, folding, moving lines, patterns in every search.
+- **Nothing gets lost.** Words you did not save are kept on the disk and offered again, even after a crash. Deleted files
+  go to the trash.
+- **Dark, light, or as your desktop is.** Letters as big as you like, with <kbd>Ctrl</kbd> <kbd>+</kbd>.
+
+## All kinds of code
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/languages-dark.svg">
+    <img src="docs/screenshots/languages-light.svg" alt="Python, JavaScript, TypeScript, React, Go, Rust, C, C++, C#, Java, Kotlin, Swift, PHP, Ruby, HTML, CSS, Vue, Svelte, Dart, Lua, Elixir, Haskell, Docker and SQL">
+  </picture>
+</p>
+
+Guoi knows more than 200 kinds of files. More than 90 of them are read by a real parser
+([tree-sitter](https://tree-sitter.github.io)), for exact colours, folding and the list of functions. Smart help comes with
+one click for 39, from Python and TypeScript to Terraform and LaTeX, and works for 18 more when their language server is
+on your computer.
+
+Your language is missing? It is [one entry in a list](docs/LANGUAGES.md).
 
 ## Try it
 
-GitHub builds and tests every change. Open the newest green run of
-[Build](https://github.com/Mask-AI-FR/Guoi/actions/workflows/build.yml): the app is at the bottom of its page for three
-days (you need to be signed in to GitHub). Unpack it and start `bin/guoi`.
+GitHub builds the app after every change, and gives it out only when all tests pass.
 
-It needs a 64-bit PC with Ubuntu 24.04 or a Linux of the same age or newer, a desktop with X11 or XWayland, and a
-graphics card with a Vulkan driver.
+1. Open the newest [green build](https://github.com/Mask-AI-FR/Guoi/actions/workflows/build.yml?query=branch%3Amain+is%3Asuccess).
+   You need to be signed in to GitHub.
+2. Download `guoi-linux-x64` at the bottom of its page. It stays there for three days.
+3. Unpack it, and the archive inside, then start `bin/guoi`.
 
-## Build it
+The list is empty? Then the newest changes still have to pass. Come back later, or
+[build it yourself](#build-it-yourself).
 
-On Ubuntu 24.04:
+It runs on a 64-bit PC with Ubuntu 24.04, or a Linux of the same age or newer. It needs a graphics card with a Vulkan
+driver, and a desktop with X11 or XWayland.
+
+## Shortcuts
+
+<table>
+  <tr><td>Find anything</td><td><kbd>Ctrl</kbd> <kbd>K</kbd></td><td>Show or hide the terminal</td><td><kbd>Ctrl</kbd> <kbd>J</kbd></td></tr>
+  <tr><td>Find a command</td><td><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>P</kbd></td><td>Run, and stop</td><td><kbd>F5</kbd>, <kbd>Shift</kbd> <kbd>F5</kbd></td></tr>
+  <tr><td>Search in all files</td><td><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>F</kbd></td><td>See the changes</td><td><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>G</kbd></td></tr>
+  <tr><td>Go to definition</td><td><kbd>F12</kbd></td><td>Rename everywhere</td><td><kbd>F2</kbd></td></tr>
+  <tr><td>Go back</td><td><kbd>Alt</kbd> <kbd>Left</kbd></td><td>Select the next same word</td><td><kbd>Ctrl</kbd> <kbd>D</kbd></td></tr>
+  <tr><td>Comment lines</td><td><kbd>Ctrl</kbd> <kbd>/</kbd></td><td>Move lines</td><td><kbd>Alt</kbd> <kbd>Up</kbd>, <kbd>Alt</kbd> <kbd>Down</kbd></td></tr>
+  <tr><td>Show the files</td><td><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>E</kbd></td><td>Settings</td><td><kbd>Ctrl</kbd> <kbd>,</kbd></td></tr>
+</table>
+
+<kbd>F1</kbd> lists all of them, and every one can be changed in the settings.
+
+## Your code stays with you
+
+- No account, and nothing is reported to anybody. Guoi goes online only when you click: to install smart help, to push and
+  to pull. A helper that would load more by itself says so before you install it.
+- Opening a folder runs nothing that is inside it.
+- Guoi never asks for a password and never shows one.
+
+## Build it yourself
+
+<details>
+<summary>On Ubuntu 24.04</summary>
+<br>
 
 ```sh
 sudo apt install g++-14 cmake ninja-build pkg-config git \
-  libx11-dev libxext-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev \
+  libx11-dev libxext-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl-dev \
   libfreetype-dev libicu-dev libglib2.0-dev libpcre2-dev
 CC=gcc-14 CXX=g++-14 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build
@@ -31,11 +159,12 @@ cmake --install build --prefix ~/.local
 The first build takes a while: it also builds bamboui and more than 70 small language parsers. Everything it downloads has
 an exact version and a fingerprint, in `cmake/Versions.cmake` and `cmake/ParserVersions.cmake`.
 
-## Read more
+</details>
 
-- [How Guoi is cut into parts](docs/ARCHITECTURE.md)
-- [How to add a language](docs/LANGUAGES.md)
+Want to change something? Read [how Guoi is made](docs/ARCHITECTURE.md) and [how to add a language](docs/LANGUAGES.md).
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE). Guoi is made with the work of many others: see [NOTICE](NOTICE).
+MIT, see [LICENSE](LICENSE). Guoi stands on the work of many others: bamboui draws it, tree-sitter reads the code, and the
+file icons are from [Material Icon Theme](https://github.com/material-extensions/vscode-material-icon-theme). All of them
+are named in [NOTICE](NOTICE).
