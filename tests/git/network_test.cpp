@@ -213,6 +213,10 @@ TEST_CASE("no password of an address is ever shown") {
     CHECK(long_one.find("xxx") == std::string::npos);
 }
 
+TEST_CASE("of what Git writes only the words that stay on the screen are shown") {
+    CHECK(said("Rebasing (2/9)\rerror: the oven is cold\r\nhint: warm it up\n") == "the oven is cold");
+}
+
 TEST_CASE("servers are named as people know them") {
     CHECK(name_of_place("git@github.com:shop/bakery.git") == "GitHub");
     CHECK(name_of_place("https://ada:secret@gitlab.com/shop/bakery.git") == "GitLab");

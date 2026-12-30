@@ -38,6 +38,11 @@ constexpr std::array kCommitting = {
     Meaning{"unmerged files", "Some files are still in conflict. Open them, choose what stays, then commit."},
 };
 
+constexpr std::array kFinishing = {
+    Meaning{"untracked working tree files would be overwritten", "{files} is new here, and the next commit brings a file with the same name. Move yours to another place first."},
+    Meaning{"would be overwritten by", "You changed {files}, and the next commit changes it too. Commit your changes first."},
+};
+
 constexpr std::array kSwitching = {
     Meaning{"untracked working tree files would be overwritten", "{files} is new here, and that branch has a file with the same name. Commit or move yours first.", Next::commit},
     Meaning{"would be overwritten by checkout", "You changed {files}, and it is different in that branch. Commit your changes first, then switch.", Next::commit},
@@ -126,7 +131,10 @@ const Meaning* meaning_in(std::span<const Meaning> meanings, std::string_view te
 const Meaning* find_meaning(Doing doing, std::string_view text) {
     if (const Meaning* found = meaning_in(kAlways, text)) return found;
     switch (doing) {
-    case Doing::committing: case Doing::finishing: return meaning_in(kCommitting, text);
+    case Doing::committing: return meaning_in(kCommitting, text);
+    case Doing::finishing:
+        if (const Meaning* found = meaning_in(kFinishing, text)) return found;
+        return meaning_in(kCommitting, text);
     case Doing::switching: case Doing::branching: return meaning_in(kSwitching, text);
     case Doing::pushing:
         if (const Meaning* found = meaning_in(kPushing, text)) return found;
@@ -159,12 +167,20 @@ bool is_noise(std::string_view line) {
            line.starts_with("Please ") || line.starts_with("Aborting") || line.find("failed to push some refs") != std::string_view::npos;
 }
 
+// What is left of a line on the screen: "Rebasing (2/9)" goes away when the next
+// words are written over it.
+std::string_view last_words(std::string_view line) {
+    while (line.ends_with('\r')) line.remove_suffix(1);
+    const std::size_t start = line.rfind('\r');
+    return start == std::string_view::npos ? line : line.substr(start + 1);
+}
+
 std::string_view without_prefix(std::string_view line) {
     for (const std::string_view prefix : {"fatal: ", "error: ", "remote: ", "warning: "}) {
         if (line.starts_with(prefix)) line.remove_prefix(prefix.size());
     }
     while (!line.empty() && line.front() == ' ') line.remove_prefix(1);
-    while (!line.empty() && (line.back() == ' ' || line.back() == '\r')) line.remove_suffix(1);
+    while (!line.empty() && line.back() == ' ') line.remove_suffix(1);
     return line;
 }
 
@@ -198,7 +214,8 @@ std::string said(std::string_view errors) {
     constexpr std::size_t kLongest = 240;
     std::string out;
     int lines = 0;
-    each_line(errors, [&](std::string_view line) {
+    each_line(errors, [&](std::string_view whole) {
+        const std::string_view line = last_words(whole);
         if (is_noise(line) || lines == kMostLines) return;
         const std::string_view plain = without_prefix(line);
         if (plain.empty()) return;

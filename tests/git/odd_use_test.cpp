@@ -54,7 +54,8 @@ public:
         else if (what < 57) m_stage.type(number(2) == 0 ? "Round the prices" : "cake");
         else if (what < 66) commit();
         else if (what < 76) undo_a_file();
-        else if (what < 92) work_in_another_editor();
+        else if (what < 88) work_in_another_editor();
+        else if (what < 91) solve_conflicts();
         else work_in_a_terminal();
         if (number(3) == 0) rest();
         if (number(6) == 0) m_stage.wait(1);
@@ -91,7 +92,7 @@ public:
     // What all the clicking came to, to see that a run reached the places that matter.
     [[nodiscard]] std::string story() {
         std::string out = std::to_string(m_typed.size()) + " lines typed, " + std::to_string(m_box.trash().size()) + " files in the trash";
-        for (const char* what : {"commit:", "commit (merge):", "merge ", "checkout:", "reset:", "pull"}) {
+        for (const char* what : {"commit:", "commit (merge):", "merge ", "checkout:", "reset:", "pull", "rebase (finish)", "cherry-pick", "revert"}) {
             const std::string log = Sandbox::git(m_root, {"reflog", "--format=%gs"});
             int times = 0;
             for (std::size_t at = log.find(what); at != std::string::npos; at = log.find(what, at + 1)) ++times;
@@ -147,7 +148,7 @@ private:
         m_stage.press(key, mods);
     }
     void click_something_useful() {
-        static const char* kUseful[] = {"Commit", "Undo changes", "Move to the trash", "Bring back", "Give up", "Finish the merge", "Push", "Push as new branch", "Get new commits", "New branch", "Go on", "Cancel"};
+        static const char* kUseful[] = {"Commit", "Undo changes", "Move to the trash", "Bring back", "Give up", "Finish the merge", "Finish", "Push", "Push as new branch", "Get new commits", "New branch", "Go on", "Cancel"};
         click(one_of(kUseful));
     }
     void commit() {
@@ -185,9 +186,34 @@ private:
         note("editor: " + line + " in " + file.string().substr(m_root.size() + 1));
         m_repositories.refresh();
     }
+    // Takes out the lines Git put around both versions, and keeps everything else.
+    void solve_conflicts() {
+        if (m_repositories.current() && m_repositories.current()->working()) rest();
+        for (const char* name : {"README.md", "shop/README.md", "shop/prices.py", "shop/orders.py"}) {
+            const fs::path file = fs::path(m_root) / name;
+            const std::string before = fs::exists(file) ? Sandbox::read(file) : std::string();
+            if (before.find("<<<<<<< ") == std::string::npos) continue;
+            std::string after;
+            for (std::size_t at = 0; at < before.size();) {
+                const std::size_t end = std::min(before.find('\n', at), before.size() - 1) + 1;
+                const std::string line = before.substr(at, end - at);
+                if (!line.starts_with("<<<<<<< ") && !line.starts_with("=======") && !line.starts_with(">>>>>>> ")) after += line;
+                at = end;
+            }
+            Sandbox::write(file, after);
+            note("editor: solved " + file.string().substr(m_root.size() + 1));
+        }
+        m_repositories.refresh();
+    }
+    // Not while Guoi writes: when two Gits write in the same milliseconds, a line can
+    // get lost without any Guoi. `git merge` puts unsaved work aside for a moment, and
+    // gives up putting it back when the other one holds the lock.
     void work_in_a_terminal() {
+        if (m_repositories.current() && m_repositories.current()->working()) rest();
         static const std::vector<std::string> kCommands[] = {
-            {"add", "--all"}, {"commit", "--all", "--message", "From the terminal"}, {"merge", "cake"}, {"merge", "main"}, {"switch", "cake"}, {"switch", "main"}, {"reset", "--quiet"}, {"mv", "README.md", "shop/README.md"}, {"rm", "--cached", "README.md"}};
+            {"add", "--all"}, {"add", "--intent-to-add", "."}, {"commit", "--all", "--message", "From the terminal"}, {"merge", "cake"}, {"merge", "main"}, {"switch", "cake"}, {"switch", "main"}, {"reset", "--quiet"},
+            {"mv", "README.md", "shop/README.md"}, {"rm", "--cached", "README.md"}, {"rebase", "cake"}, {"rebase", "main"}, {"cherry-pick", "cake"}, {"cherry-pick", "cake~1", "cake"}, {"cherry-pick", "main~1", "main"},
+            {"revert", "--no-edit", "HEAD"}, {"revert", "--no-edit", "HEAD", "HEAD~1"}, {"stash"}, {"stash", "pop"}};
         const std::vector<std::string>& words = one_of(kCommands);
         const auto reply = Sandbox::attempt(m_root, words); // many of these make no sense at the moment
         note("terminal: git " + words.front() + " " + words.back() + (reply.code == 0 ? "" : ", refused"));

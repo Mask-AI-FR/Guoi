@@ -121,9 +121,11 @@ void ChangesState::make_branch(const Owner& repository) { ask_for_branch(reposit
 
 void ChangesState::ask_to_give_up(const Owner& repository) {
     look::Question question;
-    const bool merge = repository->status().busy == "merge";
-    question.title = merge ? "Give up the merge?" : "Give up what was started?";
-    question.body = std::string("Everything goes back to how it was before. What you typed ") + (merge ? "into the files of the merge" : "since then") + " goes to the trash.";
+    const std::string busy = repository->status().busy;
+    question.title = busy == "merge" ? "Give up the merge?" : "Give up what was started?";
+    // Only a rebase puts back every file.
+    const std::string where = busy == "merge" ? "into the files of the merge" : busy == "rebase" ? "since then" : "into the files of that commit";
+    question.body = "Everything goes back to how it was before. What you typed " + where + " goes to the trash.";
     look::Button go{.words = "Give up", .main = true, .click = [self = shared_from_this(), repository] { repository->give_up(self->tell(repository)); }};
     question.answers = {{.words = "Cancel"}, std::move(go)};
     look::ask(std::move(question));

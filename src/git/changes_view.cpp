@@ -161,24 +161,25 @@ Element unsaved_page(Ui& ui, const State& state, const Owner& repository, const 
     return look::empty_state(ui, "Save", names(paths) + (one ? " is not saved yet. Save it to see its changes." : " are not saved yet. Save them to see their changes."), save);
 }
 
+bool can_push(const Status& status) { return status.ahead > 0 && !status.remote.empty() && status.in_branch; }
+
 // Nothing to commit: say so, and what is left to do between here and the server.
 Element clean_page(Ui& ui, const State& state, const Owner& repository) {
     const Status& status = repository->status();
     const Desk& desk = state->desk(*repository);
     const bool idle = !repository->working();
-    const std::string saved = desk.just_committed ? "Commit saved." : "No changes. Everything is saved in Git.";
+    const bool has_news = desk.news.good && !desk.news.words.empty();
+    const std::string words = desk.just_committed ? "Commit saved." : has_news ? desk.news.words : "No changes. Everything is saved in Git.";
     const look::Button pull{.words = "Get " + count(status.behind, "new commit", "new commits"), .main = true, .enabled = idle, .click = [state, repository] { state->pull(repository); }};
     const look::Button push{.words = "Push " + count(status.ahead, "commit", "commits"), .main = true, .enabled = idle, .click = [state, repository] { state->push(repository); }};
     if (!idle) return look::empty_state(ui, "ArrowSync", repository->doing());
     if (status.behind > 0) return look::empty_state(ui, "ArrowDownload", status.source + " has " + count(status.behind, "new commit", "new commits") + " for this branch.", pull);
-    const bool can_push = status.ahead > 0 && !status.remote.empty() && status.in_branch;
-    if (can_push && desk.just_committed) return look::empty_state(ui, "CheckmarkCircle", saved_words(status), push);
-    if (can_push) return look::empty_state(ui, "ArrowUpload", count(status.ahead, "commit is", "commits are") + " only on this computer.", push);
-    const bool has_news = desk.news.good && !desk.news.words.empty();
+    if (can_push(status) && desk.just_committed) return look::empty_state(ui, "CheckmarkCircle", saved_words(status), push);
+    if (can_push(status)) return look::empty_state(ui, "ArrowUpload", count(status.ahead, "commit is", "commits are") + " only on this computer.", push);
     if (const auto typed = state->unsaved_in(*repository); !typed.empty() && !has_news) return unsaved_page(ui, state, repository, typed);
-    if (status.upstream.empty()) return look::empty_state(ui, "CheckmarkCircle", saved);
+    if (status.upstream.empty()) return look::empty_state(ui, "CheckmarkCircle", words);
     look::Button look_for_more{.words = "Get new commits", .enabled = idle, .tip = "Ask " + status.source + " for commits of others", .click = pull.click};
-    return look::empty_state(ui, "CheckmarkCircle", has_news && !desk.just_committed ? desk.news.words : saved, look_for_more);
+    return look::empty_state(ui, "CheckmarkCircle", words, look_for_more);
 }
 
 Element problem_page(Ui& ui, const Owner& repository) {
@@ -203,7 +204,10 @@ Element page_of(Ui& ui, const State& state, const Owner& repository) {
     if (!status.busy.empty()) out.child(unfinished_notice(ui, state, repository));
     else if (!status.in_branch) out.child(no_branch_notice(ui, state, repository));
     if (clean) {
-        if (!desk.news.good && !desk.news.words.empty()) out.child(news_line(ui, state, repository));
+        // When there is something to push or to get, the page speaks of that, and
+        // what came of the last command stands above it.
+        const bool page_says_it = desk.news.good && (desk.just_committed || (status.behind == 0 && !can_push(status)));
+        if (!desk.news.words.empty() && !page_says_it) out.child(news_line(ui, state, repository));
         return out.child(clean_page(ui, state, repository));
     }
     out.child(desk.asks_author ? author_fields(ui, state, repository) : message_and_button(ui, state, repository));
