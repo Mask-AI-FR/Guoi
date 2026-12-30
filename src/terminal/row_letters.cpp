@@ -35,6 +35,26 @@ bamboo::TextRun run_of(const RowLetters::Look& look) {
     return out;
 }
 
+using Marks = std::vector<std::pair<int, std::u32string>>;
+
+// The accents on the sign in this cell. Asked from left to right, so `next`
+// only moves on.
+const std::u32string* marks_in(int cell, const Marks& all, std::size_t& next) {
+    while (next < all.size() && all[next].first < cell) ++next;
+    return next < all.size() && all[next].first == cell ? &all[next].second : nullptr;
+}
+
+std::string with_marks(char32_t sign, const std::u32string* marks) {
+    std::string out;
+    append_sign(out, sign);
+    if (!marks) return out;
+    for (const char32_t mark : *marks) append_sign(out, mark);
+    return out;
+}
+
+// A space shows nothing, unless something is drawn below or through it.
+bool can_be_seen(char32_t sign, const Style& style) { return sign != U' ' || style.underlined || style.crossed_out; }
+
 } // namespace
 
 void RowLetters::add(char32_t sign, int cell, int cells, const Look& look) {
@@ -46,21 +66,15 @@ std::vector<RowLetters::Piece> RowLetters::take(const Line& row) {
     std::vector<Piece> out;
     int next = -1; // the cell where the last piece goes on
     std::size_t look = 0;
-    auto marks = row.marks.begin();
+    std::size_t next_mark = 0;
     for (const Sign& sign : m_signs) {
-        while (marks != row.marks.end() && marks->first < sign.cell) ++marks;
-        const std::u32string* own = marks != row.marks.end() && marks->first == sign.cell ? &marks->second : nullptr;
-        const bool plain = !m_looks[sign.look].style.underlined && !m_looks[sign.look].style.crossed_out;
-        if (sign.sign == U' ' && next != sign.cell && plain) continue; // nothing to see before the first letter
+        const std::u32string* own = marks_in(sign.cell, row.marks, next_mark);
+        if (next != sign.cell && !can_be_seen(sign.sign, m_looks[sign.look].style)) continue; // before the first letter
         if (next != sign.cell) out.push_back({sign.cell, {}, {}});
         Piece& piece = out.back();
         if (piece.runs.empty() || look != sign.look) piece.runs.push_back(run_of(m_looks[sign.look]));
         look = sign.look;
-        std::string text;
-        append_sign(text, sign.sign);
-        if (own) {
-            for (const char32_t mark : *own) append_sign(text, mark);
-        }
+        const std::string text = with_marks(sign.sign, own);
         piece.text += text;
         piece.runs.back().text += text;
         next = cells_when_drawn(sign.sign, own) == sign.cells ? sign.cell + sign.cells : -1;

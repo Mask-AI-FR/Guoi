@@ -14,8 +14,15 @@ void press_pointer(Pane& pane, float x, float y);
 void move_pointer(Pane& pane, float x, float y);
 void release_pointer(Pane& pane);
 void hover(Pane& pane, float x, float y);
-// The right button, the middle one and more. False: Guoi's own menu opens.
-bool press_other_button(Pane& pane, int button, bool down, float x, float y);
+// The right button, the middle one and more.
+struct OtherButton {
+    int button = 0; // 1 right, 2 middle
+    bool down = false;
+    float x = 0;
+    float y = 0;
+};
+// False: Guoi's own menu opens.
+bool press_other_button(Pane& pane, const OtherButton& pressed);
 // `turned` is above 0 when it turns away from the hand.
 bool turn_wheel(Pane& pane, float turned);
 

@@ -59,7 +59,7 @@ void listen(Pane& pane, Element& surface) {
     surface.on_pointer_down(pane.callback([](Pane& own, float x, float y) { press_pointer(own, x, y); }));
     surface.on_pointer_move(pane.callback([](Pane& own, float x, float y) { move_pointer(own, x, y); }));
     surface.on_pointer_up(pane.callback([](Pane& own, float, float) { release_pointer(own); }));
-    surface.on_pointer_button(pane.callback([](Pane& own, int button, int action, int, float x, float y) { return press_other_button(own, button, action == 1, x, y); }));
+    surface.on_pointer_button(pane.callback([](Pane& own, int button, int action, int, float x, float y) { return press_other_button(own, {button, action == 1, x, y}); }));
     surface.on_right_click(pane.callback([](Pane& own, float x, float y) { open_menu_at(own, x, y); }));
     surface.on_wheel(pane.callback([](Pane& own, float, float turned) { return turn_wheel(own, turned); }));
     surface.on_hover_move(pane.callback([](Pane& own, float x, float y) { hover(own, x, y); }));

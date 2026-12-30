@@ -67,27 +67,33 @@ private:
         return {x, y, m_pane.x_of(to) - x, m_pane.y_of(row + 1, m_scene.first) - y};
     }
 
-    void add_row(std::int64_t number, const Line& row) {
+    struct RowInWork {
+        std::int64_t number;
+        const Line& row;
         RowLetters letters;
+    };
+
+    void add_row(std::int64_t number, const Line& row) {
+        RowInWork work{number, row, {}};
         int cell = 0;
         for (const Line::Span& span : row.spans) {
             const Paint paint = paint_of(span.style);
             if (paint.behind) m_behind.push_back({box_of(number, cell, span.end), *paint.behind});
             if (!span.style.hidden) {
-                for (int at = cell; at < span.end; ++at) add_sign(number, row, at, span.style, paint, letters);
+                for (int at = cell; at < span.end; ++at) add_sign(work, at, span.style, paint);
             }
             cell = span.end;
         }
-        for (RowLetters::Piece& piece : letters.take(row)) m_letters.push_back(text_of_piece(m_pane, piece, m_pane.y_of(number, m_scene.first)));
+        for (RowLetters::Piece& piece : work.letters.take(row)) m_letters.push_back(text_of_piece(m_pane, piece, m_pane.y_of(number, m_scene.first)));
     }
 
-    void add_sign(std::int64_t number, const Line& row, int cell, const Style& style, const Paint& paint, RowLetters& letters) {
-        const char32_t sign = row.cells[static_cast<std::size_t>(cell)];
-        if (sign == kSecondHalf || m_covered == Place{number, cell}) return;
+    void add_sign(RowInWork& to, int cell, const Style& style, const Paint& paint) {
+        const char32_t sign = to.row.cells[static_cast<std::size_t>(cell)];
+        if (sign == kSecondHalf || m_covered == Place{to.number, cell}) return;
         const float thin = std::max(std::round(m_pane.sizes.font / 12.5f / m_pane.sizes.pixel), 1.0f) * m_pane.sizes.pixel;
-        const Pen pen{box_of(number, cell, cell + 1), m_pane.sizes.pixel, thin, colour_of_sign(sign, paint)};
+        const Pen pen{box_of(to.number, cell, cell + 1), m_pane.sizes.pixel, thin, colour_of_sign(sign, paint)};
         const bool drawn = sign > 0x2000 && draw_box_sign(sign, pen, m_signs);
-        letters.add(drawn || sign == 0 ? U' ' : sign, cell, cells_of_sign(row, cell), {paint.letters, style});
+        to.letters.add(drawn || sign == 0 ? U' ' : sign, cell, cells_of_sign(to.row, cell), {paint.letters, style});
     }
 
     void add_selection() {

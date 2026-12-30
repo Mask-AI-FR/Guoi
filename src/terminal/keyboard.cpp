@@ -6,6 +6,7 @@
 #include "terminal/link_actions.hpp"
 
 #include <algorithm>
+#include <span>
 
 namespace guoi::terminal {
 
@@ -14,25 +15,46 @@ namespace {
 constexpr int kFirstModifier = 340; // Shift, Ctrl, Alt and Super themselves
 constexpr int kLastModifier = 347;
 
+constexpr int kCtrlShift = keys::kCtrl | keys::kShift;
+
+struct OwnKey {
+    int key;
+    int mods;
+    void (*press)(Pane& pane);
+};
+
 // Keys that Guoi keeps for itself. Programs can not tell most of them from
 // others anyway, so nobody misses them.
+constexpr OwnKey kOwnKeys[] = {
+    {'C', kCtrlShift, copy},
+    {'V', kCtrlShift, paste},
+    {'A', kCtrlShift, select_all},
+    {'K', kCtrlShift, clear},
+    {keys::kInsert, keys::kShift, paste},
+    {keys::kInsert, keys::kCtrl, copy},
+};
+
+int rows_of_a_page(const Pane& pane) { return std::max(pane.size_that_fits().rows - 1, 1); }
+
+// To look back at older rows, all with Shift.
+constexpr OwnKey kLookBackKeys[] = {
+    {keys::kPageUp, keys::kShift, [](Pane& pane) { pane.scroll_by(-rows_of_a_page(pane)); }},
+    {keys::kPageDown, keys::kShift, [](Pane& pane) { pane.scroll_by(rows_of_a_page(pane)); }},
+    {keys::kHome, keys::kShift, [](Pane& pane) { pane.scroll_to(0); }},
+    {keys::kEnd, keys::kShift, [](Pane& pane) { pane.to_the_end(); }},
+};
+
+bool press_one_of(std::span<const OwnKey> all, Pane& pane, int key, int mods) {
+    const auto found = std::ranges::find_if(all, [&](const OwnKey& own) { return own.key == key && own.mods == mods; });
+    if (found == all.end()) return false;
+    found->press(pane);
+    return true;
+}
+
 bool press_own_key(Pane& pane, int key, int mods) {
-    const bool shift_only = mods == keys::kShift;
-    if (mods == (keys::kCtrl | keys::kShift)) {
-        if (key == 'C') return copy(pane), true;
-        if (key == 'V') return paste(pane), true;
-        if (key == 'A') return select_all(pane), true;
-        if (key == 'K') return clear(pane), true;
-    }
-    if (key == keys::kInsert && shift_only) return paste(pane), true;
-    if (key == keys::kInsert && mods == keys::kCtrl) return copy(pane), true;
-    if (!shift_only || Session::Turn(*pane.session)->full_screen()) return false;
-    const int page = std::max(pane.size_that_fits().rows - 1, 1);
-    if (key == keys::kPageUp) return pane.scroll_by(-page), true;
-    if (key == keys::kPageDown) return pane.scroll_by(page), true;
-    if (key == keys::kHome) return pane.scroll_to(0), true;
-    if (key == keys::kEnd) return pane.to_the_end(), true;
-    return false;
+    if (press_one_of(kOwnKeys, pane, key, mods)) return true;
+    // There is nothing to look back at while a program fills the screen.
+    return mods == keys::kShift && !Session::Turn(*pane.session)->full_screen() && press_one_of(kLookBackKeys, pane, key, mods);
 }
 
 // Ctrl and Alt with a letter or a sign: those come only as a key.

@@ -1,5 +1,5 @@
 #include "keys/keys.hpp"
-#include "terminal/helpers.hpp"
+#include "terminal/real_programs.hpp"
 #include "terminal/notes.hpp"
 #include "terminal/session.hpp"
 

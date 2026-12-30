@@ -1,4 +1,4 @@
-#include "terminal/helpers.hpp"
+#include "terminal/real_programs.hpp"
 
 #include "keys/keys.hpp"
 #include "look/widgets.hpp"

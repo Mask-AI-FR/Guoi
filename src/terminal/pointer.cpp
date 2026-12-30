@@ -24,14 +24,13 @@ constexpr int kRowsPerNotch = 3;
 constexpr int kWheelUp = 4; // buttons, for programs that listen to the mouse
 constexpr int kWheelDown = 5;
 
-int count_click(PointerState& pointer, float x, float y) {
+void count_click(PointerState& pointer, float x, float y) {
     const double now = seconds_now();
     const bool again = now - pointer.click_time < kDoubleClick && std::abs(x - pointer.click_x) < kSameSpot && std::abs(y - pointer.click_y) < kSameSpot;
     pointer.clicks = again ? pointer.clicks % 3 + 1 : 1;
     pointer.click_time = now;
     pointer.click_x = x;
     pointer.click_y = y;
-    return pointer.clicks;
 }
 
 // The mouse belongs to the program when it asked for it; Shift takes it back.
@@ -39,11 +38,13 @@ bool is_for_program(const Pane& pane, const Screen& screen) { return pane.runnin
 
 int row_on_screen(const Pane& pane, float y) { return static_cast<int>(std::floor((y - kSpaceAbove) / pane.sizes.row)); }
 
-// The cell under the pointer, or for `between` the nearest edge of one.
-Place place_at(const Pane& pane, const Screen& screen, float x, float y, bool between) {
+// The cell under the pointer. After a single click, which selects sign by sign,
+// the nearest edge of one.
+Place place_of_pointer(const Pane& pane, const Screen& screen) {
+    const bool between = pane.pointer.clicks == 1;
     const std::int64_t first = pane.first_shown(screen);
-    const float cell = (x - kSpaceLeft) / pane.sizes.cell;
-    const std::int64_t row = first + row_on_screen(pane, y);
+    const float cell = (pane.pointer.x - kSpaceLeft) / pane.sizes.cell;
+    const std::int64_t row = first + row_on_screen(pane, pane.pointer.y);
     if (row < first) return {std::max(row, screen.first_row()), 0};
     const int last = screen.size().columns - (between ? 0 : 1);
     if (row >= screen.end_row()) return {screen.end_row() - 1, last};
@@ -89,7 +90,7 @@ bool press_bar(Pane& pane, float x, float y) {
 
 void select_to(Pane& pane) {
     const Session::Turn screen(*pane.session);
-    pane.selection.drag_to(*screen, place_at(pane, *screen, pane.pointer.x, pane.pointer.y, pane.pointer.clicks == 1));
+    pane.selection.drag_to(*screen, place_of_pointer(pane, *screen));
 }
 
 // While the pointer is held above or below, the rows keep coming.
@@ -105,10 +106,10 @@ void keep_scrolling(Pane& pane) {
     }));
 }
 
-void begin_selection(Pane& pane, const Screen& screen, int clicks) {
-    PointerState& pointer = pane.pointer;
-    pointer.drag = Drag::select;
-    const Place place = place_at(pane, screen, pointer.x, pointer.y, clicks == 1);
+void begin_selection(Pane& pane, const Screen& screen) {
+    const int clicks = pane.pointer.clicks;
+    pane.pointer.drag = Drag::select;
+    const Place place = place_of_pointer(pane, screen);
     if (clicks == 1 && (pane.held_keys() & keys::kShift) != 0) return pane.selection.extend_to(screen, place);
     pane.selection.begin(screen, place, clicks == 1 ? Step::signs : clicks == 2 ? Step::words : Step::lines);
 }
@@ -123,14 +124,14 @@ void press_pointer(Pane& pane, float x, float y) {
     pointer.y = y;
     pointer.drag = Drag::none;
     platform::repaint();
-    const int clicks = count_click(pointer, x, y);
+    count_click(pointer, x, y);
     if (press_bar(pane, x, y)) return;
     if ((pane.held_keys() & keys::kCtrl) != 0) {
         const auto open = pane.callback([](Pane& own, const LinkState& link) { open_link(own, link); });
         return with_link_at(pane, x, y, open);
     }
     const Session::Turn screen(*pane.session);
-    if (!is_for_program(pane, *screen)) return begin_selection(pane, *screen, clicks);
+    if (!is_for_program(pane, *screen)) return begin_selection(pane, *screen);
     pointer.drag = Drag::program;
     pane.selection.clear();
     tell_program(pane, *screen, x, y);
@@ -173,20 +174,20 @@ void hover(Pane& pane, float x, float y) {
     if (is_for_program(pane, *screen)) tell_program(pane, *screen, x, y); // most ask only for moves with a button held
 }
 
-bool press_other_button(Pane& pane, int button, bool down, float x, float y) {
+bool press_other_button(Pane& pane, const OtherButton& pressed) {
     constexpr int kRight = 1;
     constexpr int kMiddle = 2;
     if (!pane.session) return false;
     {
         const Session::Turn screen(*pane.session);
         if (is_for_program(pane, *screen)) {
-            tell_program(pane, *screen, x, y);
-            if (button == kRight || button == kMiddle) screen->mouse_pressed(button == kRight ? 3 : 2, down, pane.held_keys());
+            tell_program(pane, *screen, pressed.x, pressed.y);
+            if (pressed.button == kRight || pressed.button == kMiddle) screen->mouse_pressed(pressed.button == kRight ? 3 : 2, pressed.down, pane.held_keys());
             return true;
         }
     }
-    if (button != kMiddle) return false;
-    if (down) paste_selection(pane);
+    if (pressed.button != kMiddle) return false;
+    if (pressed.down) paste_selection(pane);
     return true; // else the window would start to scroll
 }
 

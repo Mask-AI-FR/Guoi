@@ -9,6 +9,15 @@ using namespace guoi::terminal;
 
 namespace {
 
+// How much of the dot in this column and row is filled.
+float strength_at(const std::vector<bamboo::RectPaint>& rects, int column, int row) {
+    float out = 0;
+    for (const auto& [rect, colour] : rects) {
+        if (rect.contains(static_cast<float>(column) + 0.5f, static_cast<float>(row) + 0.5f)) out += static_cast<float>(colour.a) / 255;
+    }
+    return out;
+}
+
 // Draws a sign with letters: "#" for a dot that is filled, "+" for a weak one.
 std::string picture(char32_t sign, int width, int height) {
     std::vector<bamboo::RectPaint> rects;
@@ -16,12 +25,7 @@ std::string picture(char32_t sign, int width, int height) {
     std::string out;
     for (int y = 0; y < height; ++y) {
         for (int x = 0; x < width; ++x) {
-            float strength = 0;
-            for (const auto& [rect, colour] : rects) {
-                if (static_cast<float>(x) + 0.5f > rect.x && static_cast<float>(x) + 0.5f < rect.x + rect.w && static_cast<float>(y) + 0.5f > rect.y && static_cast<float>(y) + 0.5f < rect.y + rect.h) {
-                    strength += static_cast<float>(colour.a) / 255;
-                }
-            }
+            const float strength = strength_at(rects, x, y);
             out += strength > 0.7f ? '#' : (strength > 0.1f ? '+' : '.');
         }
         out += '\n';

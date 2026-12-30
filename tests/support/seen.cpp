@@ -34,20 +34,26 @@ void collect(const Frame& frame, NodeId id, bamboo::Rect open, std::vector<SeenT
     for (const NodeId child : node.children) collect(frame, child, open, out);
 }
 
-struct Best {
-    NodeId id = bamboo::kInvalidNode;
-    int layer = -1;
+struct Search {
+    const Frame& frame;
+    float x;
+    float y;
+    NodeId best = bamboo::kInvalidNode;
+    int best_layer = -1;
 };
 
 // Later ones are drawn over earlier ones of the same layer.
-void look_for(const Frame& frame, NodeId id, int layer, std::pair<float, float> point, Best& best) {
-    const Node& node = frame.node(id);
+void look_in(Search& search, NodeId id, int layer) {
+    const Node& node = search.frame.node(id);
     if (node.pointer_events_none) return;
     layer = std::max(layer, node.style.index);
-    const bool inside = node.rect.contains(point.first, point.second);
-    if (inside && layer >= best.layer) best = {id, layer};
+    const bool inside = node.rect.contains(search.x, search.y);
+    if (inside && layer >= search.best_layer) {
+        search.best = id;
+        search.best_layer = layer;
+    }
     if (cuts(node) && !inside) return;
-    for (const NodeId child : node.children) look_for(frame, child, layer, point, best);
+    for (const NodeId child : node.children) look_in(search, child, layer);
 }
 
 } // namespace
@@ -59,9 +65,9 @@ std::vector<SeenText> seen_texts(const Frame& frame) {
 }
 
 NodeId element_at(const Frame& frame, float x, float y) {
-    Best best;
-    if (frame.root() != bamboo::kInvalidNode) look_for(frame, frame.root(), 0, {x, y}, best);
-    return best.id;
+    Search search{frame, x, y};
+    if (frame.root() != bamboo::kInvalidNode) look_in(search, frame.root(), 0);
+    return search.best;
 }
 
 NodeId element_named(const Frame& frame, std::string_view key) {

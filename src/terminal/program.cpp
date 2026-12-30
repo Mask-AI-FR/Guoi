@@ -175,35 +175,42 @@ struct Program::State {
         const char byte = 0;
         (void)!::write(wake_out.number, &byte, 1); // full means it will wake up anyway
     }
+    struct News {
+        bool orders = false;
+        bool can_write = false;
+        bool words = false;
+        bool end = false;
+    };
     void run();
+    std::optional<News> wait_for_news();
     bool take_orders();
     bool read_some(std::string& buffer);
     void write_some();
     void see_end(std::string& buffer);
+    void finish_ending(std::string& buffer);
+    void end_what_is_left();
     void reap();
 };
 
 void Program::State::run() {
     std::string buffer(16384, '\0');
-    while (true) {
-        std::array<pollfd, 3> waits{{{wake_in.number, POLLIN, 0},
-                                     {silent ? -1 : terminal.number, static_cast<short>(writing.empty() ? POLLIN : POLLIN | POLLOUT), 0},
-                                     {ended ? -1 : exit.number, POLLIN, 0}}};
-        if (::poll(waits.data(), waits.size(), ending ? kStepWhileEnding : -1) < 0 && errno != EINTR) break;
-        if (waits[0].revents && !take_orders()) break;
-        if (waits[1].revents & POLLOUT) write_some();
-        if (waits[1].revents & (POLLIN | POLLHUP | POLLERR)) silent = !read_some(buffer);
-        if (waits[2].revents) see_end(buffer);
-        if (ending && (reaped || !ending->step())) {
-            ending.reset();
-            if (!ended) see_end(buffer);
-            if (ended) reap(); // others may have been there when it ended
-            if (listener.gone) listener.gone();
-        }
+    while (const std::optional<News> news = wait_for_news()) {
+        if (news->orders && !take_orders()) break;
+        if (news->can_write) write_some();
+        if (news->words) silent = !read_some(buffer);
+        if (news->end) see_end(buffer);
+        if (ending && (reaped || !ending->step())) finish_ending(buffer);
     }
-    // Whoever destroys a Program has asked before, or has no time to.
-    for (Ending now(id, Ending::Way::hang_up, 0); !reaped && now.step();) std::this_thread::sleep_for(std::chrono::milliseconds(5));
-    reap();
+    end_what_is_left();
+}
+
+// Nothing when waiting itself fails: better no terminal than a thread that turns for ever.
+std::optional<Program::State::News> Program::State::wait_for_news() {
+    std::array<pollfd, 3> waits{{{wake_in.number, POLLIN, 0},
+                                 {silent ? -1 : terminal.number, static_cast<short>(writing.empty() ? POLLIN : POLLIN | POLLOUT), 0},
+                                 {ended ? -1 : exit.number, POLLIN, 0}}};
+    if (::poll(waits.data(), waits.size(), ending ? kStepWhileEnding : -1) < 0 && errno != EINTR) return std::nullopt;
+    return News{waits[0].revents != 0, (waits[1].revents & POLLOUT) != 0, (waits[1].revents & (POLLIN | POLLHUP | POLLERR)) != 0, waits[2].revents != 0};
 }
 
 // False when it is time to go.
@@ -248,6 +255,19 @@ void Program::State::see_end(std::string& buffer) {
     }
     if (in_terminal_of(id).empty()) reap();
     listener.ended(end.si_code == CLD_EXITED ? end.si_status : 128 + end.si_status);
+}
+
+void Program::State::finish_ending(std::string& buffer) {
+    ending.reset();
+    if (!ended) see_end(buffer);
+    if (ended) reap(); // others may have been there when it ended
+    if (listener.gone) listener.gone();
+}
+
+// Whoever destroys a Program has asked before, or has no time to.
+void Program::State::end_what_is_left() {
+    for (Ending now(id, Ending::Way::hang_up, 0); !reaped && now.step();) std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    reap();
 }
 
 void Program::State::reap() {

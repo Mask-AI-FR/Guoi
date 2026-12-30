@@ -68,6 +68,28 @@ Element keyboard_ring(float corners) {
     return div().absolute().left(0).top(0).right(0).bottom(0).rounded(corners).border(kFocusBorder, tokens().here).ignore_pointer();
 }
 
+// From left to right: the drawing, the words, their place and the note.
+void add_parts(Element& out, const Row& row) {
+    const Tokens& t = tokens();
+    const Color words = row.chosen || row.strong || row.raised ? t.text : t.soft;
+    const Color weak = row.chosen || row.raised ? t.soft : t.faint; // faint is too weak on a raised surface
+    if (!row.icon.empty()) out.child(icon(row.icon, 15, row.chosen ? t.text : t.soft).shrink(0));
+    if (!row.file.empty()) out.child(file_icon(row.file).shrink(0));
+    out.child(marked_words(row, words));
+    if (!row.place.empty()) out.child(words_of_place(row, weak));
+    if (!row.note.empty()) out.child(bamboo::spacer()).child(label(row.note, weak, 11.5f).shrink(0));
+}
+
+void add_clicks(Ui& ui, Element& out, const Row& row) {
+    if (row.click) out.on_click(row.click).press_keeps_focus();
+    if (row.double_click) out.on_double_click(row.double_click);
+    if (!row.menu) return;
+    out.on_right_click([&ui, menu = row.menu](float, float) {
+        const bamboo::PointerPosition at = ui.pointer_position();
+        menu(at.x, at.y);
+    });
+}
+
 } // namespace
 
 Element row(Ui& ui, const Row& row) {
@@ -77,21 +99,8 @@ Element row(Ui& ui, const Row& row) {
     Element out = div().flex_row().items_center().gap(row.strong ? 6 : 8).h(px(kRow)).shrink(0).rounded(corners);
     out.pl(row.indent).pr(kRowRoom).bg(row.chosen ? chosen : bamboo::with_alpha(chosen, 0));
     if (row.keyboard) out.child(keyboard_ring(corners));
-    const Color words = row.chosen || row.strong || row.raised ? t.text : t.soft;
-    const Color weak = row.chosen || row.raised ? t.soft : t.faint; // faint is too weak on a raised surface
-    if (!row.icon.empty()) out.child(icon(row.icon, 15, row.chosen ? t.text : t.soft).shrink(0));
-    if (!row.file.empty()) out.child(file_icon(row.file).shrink(0));
-    out.child(marked_words(row, words));
-    if (!row.place.empty()) out.child(words_of_place(row, weak));
-    if (!row.note.empty()) out.child(bamboo::spacer()).child(label(row.note, weak, 11.5f).shrink(0));
-    if (row.click) out.on_click(row.click).press_keeps_focus();
-    if (row.double_click) out.on_double_click(row.double_click);
-    if (row.menu) {
-        out.on_right_click([&ui, menu = row.menu](float, float) {
-            const bamboo::PointerPosition at = ui.pointer_position();
-            menu(at.x, at.y);
-        });
-    }
+    add_parts(out, row);
+    add_clicks(ui, out, row);
     if (!row.chosen && row.click) colour_when_hovered(out, bamboo::with_alpha(chosen, 0.55f));
     return out;
 }

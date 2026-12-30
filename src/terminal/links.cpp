@@ -94,22 +94,68 @@ bool belongs_to_name(char byte) {
     return value > ' ' && value != 0x7F && std::string_view("\"'`<>|*?[]{}(),;=:$&").find(byte) == npos;
 }
 
-std::optional<FoundLink> file_in(std::string_view text, std::size_t at) {
+struct Part {
+    std::size_t from = 0;
+    std::size_t to = 0;
+};
+
+// The name at `at`. On one of the numbers behind a name: the one before them.
+std::optional<Part> name_at(std::string_view text, std::size_t at) {
     std::size_t inside = at;
-    // On one of the numbers: the name is before them.
     while (inside > 0 && (is_digit(text[inside]) || std::string_view(":,()").find(text[inside]) != npos)) --inside;
     if (!belongs_to_name(text[inside])) inside = at;
     if (!belongs_to_name(text[inside])) return std::nullopt;
-    std::size_t from = inside;
-    while (from > 0 && belongs_to_name(text[from - 1])) --from;
-    std::size_t end = inside + 1;
-    while (end < text.size() && belongs_to_name(text[end])) ++end;
-    if (from >= 5 && text.substr(from - 5, 5) == "file:" && text.substr(from).starts_with("//")) from += 2;
-    if (text.substr(end - 1, 1) == "." && end - from > 1) --end; // the end of a sentence
+    Part out{inside, inside + 1};
+    while (out.from > 0 && belongs_to_name(text[out.from - 1])) --out.from;
+    while (out.to < text.size() && belongs_to_name(text[out.to])) ++out.to;
+    return out;
+}
+
+// Without what only stands around it: "file://", and the end of a sentence.
+Part bare(std::string_view text, Part name) {
+    if (name.from >= 5 && text.substr(name.from - 5, 5) == "file:" && text.substr(name.from).starts_with("//")) name.from += 2;
+    if (text[name.to - 1] == '.' && name.to > name.from + 1) --name.to;
+    return name;
+}
+
+std::optional<FoundLink> file_in(std::string_view text, std::size_t at) {
+    const std::optional<Part> around = name_at(text, at);
+    if (!around) return std::nullopt;
+    const auto [from, end] = bare(text, *around);
     if (from >= end) return std::nullopt;
     FoundLink out{{{}, std::string(text.substr(from, end - from)), 0, 0}, from, end};
     read_numbers(text, out);
     if (at < out.from || at >= out.to) return std::nullopt;
+    return out;
+}
+
+// The words of a whole line, and which cell each byte comes from.
+struct LineWords {
+    std::string text;
+    std::vector<Place> places;
+    std::size_t at = npos; // the byte of the cell that was asked for
+};
+
+void add_row(LineWords& to, std::int64_t number, const Line& row, Place wanted) {
+    for (int cell = 0; cell < static_cast<int>(row.cells.size()); ++cell) {
+        if (Place{number, cell} == wanted) {
+            const bool behind_a_wide_one = row.cells[static_cast<std::size_t>(cell)] == kSecondHalf && !to.text.empty();
+            to.at = to.text.size() - (behind_a_wide_one ? 1 : 0);
+        }
+        to.text += whole_text_of(row, cell, cell + 1);
+        to.places.resize(to.text.size(), {number, cell});
+    }
+}
+
+LineWords line_around(const Screen& screen, Place place) {
+    std::int64_t first = place.row;
+    while (first > screen.first_row() && first > place.row - kRowsAround && screen.row(first).continues) --first;
+    LineWords out;
+    for (std::int64_t number = first; number < std::min(screen.end_row(), place.row + kRowsAround); ++number) {
+        const Line row = screen.row(number);
+        if (number > first && !row.continues) break;
+        add_row(out, number, row, place);
+    }
     return out;
 }
 
@@ -123,29 +169,15 @@ std::optional<FoundLink> link_in(std::string_view text, std::size_t at) {
 }
 
 std::optional<PlacedLink> link_at(const Screen& screen, Place place) {
-    std::int64_t first = place.row;
-    while (first > screen.first_row() && first > place.row - kRowsAround && screen.row(first).continues) --first;
-    // The words of the whole line, and which cell each byte comes from.
-    std::string text;
-    std::vector<Place> places;
-    std::size_t at = npos;
-    for (std::int64_t number = first; number < std::min(screen.end_row(), place.row + kRowsAround); ++number) {
-        const Line row = screen.row(number);
-        if (number > first && !row.continues) break;
-        for (int cell = 0; cell < static_cast<int>(row.cells.size()); ++cell) {
-            if (Place{number, cell} == place) at = row.cells[static_cast<std::size_t>(cell)] == kSecondHalf && !text.empty() ? text.size() - 1 : text.size();
-            text += whole_text_of(row, cell, cell + 1);
-            places.resize(text.size(), {number, cell});
-        }
-    }
-    if (at == npos) return std::nullopt;
-    const auto found = link_in(text, at);
+    const LineWords line = line_around(screen, place);
+    if (line.at == npos) return std::nullopt;
+    const auto found = link_in(line.text, line.at);
     if (!found) return std::nullopt;
-    Place last = places[found->to - 1];
+    Place last = line.places[found->to - 1];
     const Line row = screen.row(last.row);
     const auto next = static_cast<std::size_t>(last.cell) + 1;
     last.cell += next < row.cells.size() && row.cells[next] == kSecondHalf ? 2 : 1;
-    return PlacedLink{found->link, {places[found->from], last}};
+    return PlacedLink{found->link, {line.places[found->from], last}};
 }
 
 std::string find_file(std::string_view written, const std::vector<std::string>& folders) {

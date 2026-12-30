@@ -36,10 +36,11 @@ public:
     const float height;
     const float thin;
 
-    void rect(float x, float y, float w, float h, float strength = 1) {
-        if (w <= 0 || h <= 0 || strength <= 0.02f) return;
+    void fill(const Rect& part, float strength = 1) {
+        if (part.w <= 0 || part.h <= 0 || strength <= 0.02f) return;
         const float dot = m_pen.pixel;
-        m_out.push_back({Rect{m_pen.cell.x + x * dot, m_pen.cell.y + y * dot, w * dot, h * dot}, bamboo::with_alpha(m_pen.colour, strength * static_cast<float>(m_pen.colour.a) / 255)});
+        const Rect place{m_pen.cell.x + part.x * dot, m_pen.cell.y + part.y * dot, part.w * dot, part.h * dot};
+        m_out.push_back({place, bamboo::with_alpha(m_pen.colour, strength * static_cast<float>(m_pen.colour.a) / 255)});
     }
     // Where a line of this width begins, so that it lies in the middle.
     [[nodiscard]] static float middle(float size, float line) { return std::floor((size - line) / 2); }
@@ -81,10 +82,10 @@ void draw_arm(Drawing& to, Side side, Extent across, Extent end) {
     const float x = Drawing::middle(to.width, to.thin);
     const float y = Drawing::middle(to.height, to.thin);
     const float line = across.to - across.from;
-    if (side == left) to.rect(0, y + across.from, x + end.to, line);
-    if (side == right) to.rect(x + end.from, y + across.from, to.width - x - end.from, line);
-    if (side == up) to.rect(x + across.from, 0, line, y + end.to);
-    if (side == down) to.rect(x + across.from, y + end.from, line, to.height - y - end.from);
+    if (side == left) to.fill({0, y + across.from, x + end.to, line});
+    if (side == right) to.fill({x + end.from, y + across.from, to.width - x - end.from, line});
+    if (side == up) to.fill({x + across.from, 0, line, y + end.to});
+    if (side == down) to.fill({x + across.from, y + end.from, line, to.height - y - end.from});
 }
 
 void draw_arms(Drawing& to, const std::array<int, 4>& arms) {
@@ -113,8 +114,8 @@ void draw_dashes(Drawing& to, bool lying, int count, Extent across) {
     for (int i = 0; i < count; ++i) {
         const float from = std::round(static_cast<float>(i) * size + gap / 2);
         const float length = std::round(static_cast<float>(i + 1) * size - gap / 2) - from;
-        if (lying) to.rect(from, place, length, line);
-        else to.rect(place, from, line, length);
+        if (lying) to.fill({from, place, length, line});
+        else to.fill({place, from, line, length});
     }
 }
 
@@ -126,17 +127,17 @@ void draw_round_corner(Drawing& to, bool goes_right, bool goes_down) {
     const float radius = x; // so the middle of the circle lies between dots
     const float centre_x = goes_right ? x + radius : x - radius;
     const float centre_y = goes_down ? y + radius : y - radius;
-    if (goes_right) to.rect(centre_x, y - line / 2, to.width - centre_x, line);
-    else to.rect(0, y - line / 2, centre_x, line);
-    if (goes_down) to.rect(x - line / 2, centre_y, line, to.height - centre_y);
-    else to.rect(x - line / 2, 0, line, centre_y);
+    if (goes_right) to.fill({centre_x, y - line / 2, to.width - centre_x, line});
+    else to.fill({0, y - line / 2, centre_x, line});
+    if (goes_down) to.fill({x - line / 2, centre_y, line, to.height - centre_y});
+    else to.fill({x - line / 2, 0, line, centre_y});
     // A quarter of a circle, dot by dot; dots on its edge are weaker.
     const float reach = radius + line;
     for (float dot_y = 0; dot_y < reach; ++dot_y) {
         for (float dot_x = 0; dot_x < reach; ++dot_x) {
             const float away = std::hypot(dot_x + 0.5f, dot_y + 0.5f) - radius;
             const float strength = std::clamp(line / 2 + 0.5f - std::abs(away), 0.0f, 1.0f);
-            to.rect(goes_right ? centre_x - dot_x - 1 : centre_x + dot_x, goes_down ? centre_y - dot_y - 1 : centre_y + dot_y, 1, 1, strength);
+            to.fill({goes_right ? centre_x - dot_x - 1 : centre_x + dot_x, goes_down ? centre_y - dot_y - 1 : centre_y + dot_y, 1, 1}, strength);
         }
     }
 }
@@ -156,25 +157,29 @@ bool draw_line_sign(int number, Drawing& to) {
     return true;
 }
 
-// U+2580 to U+259F: halves, eighths, quarters and shades.
-void draw_block(int number, Drawing& to) {
-    const auto eighths = [](float size, int count) { return std::round(size * static_cast<float>(count) / 8); };
-    if (number == 0x00) return to.rect(0, 0, to.width, eighths(to.height, 4));
-    if (number <= 0x08) return to.rect(0, to.height - eighths(to.height, number), to.width, eighths(to.height, number));
-    if (number <= 0x0F) return to.rect(0, 0, eighths(to.width, 16 - number), to.height);
-    if (number == 0x10) return to.rect(eighths(to.width, 4), 0, to.width - eighths(to.width, 4), to.height);
-    if (number <= 0x13) return to.rect(0, 0, to.width, to.height, 0.25f * static_cast<float>(number - 0x10));
-    if (number == 0x14) return to.rect(0, 0, to.width, std::max(eighths(to.height, 1), 1.0f));
-    if (number == 0x15) return to.rect(to.width - std::max(eighths(to.width, 1), 1.0f), 0, std::max(eighths(to.width, 1), 1.0f), to.height);
-    // Which quarters: 1 top left, 2 top right, 4 bottom left, 8 bottom right.
-    constexpr std::array<int, 10> kQuarters = {4, 8, 1, 13, 9, 7, 11, 2, 6, 14};
-    const int quarters = kQuarters[static_cast<std::size_t>(number - 0x16)];
+float eighths(float size, int count) { return std::round(size * static_cast<float>(count) / 8); }
+
+// `which`: 1 top left, 2 top right, 4 bottom left, 8 bottom right.
+void draw_quarters(int which, Drawing& to) {
     const float x = eighths(to.width, 4);
     const float y = eighths(to.height, 4);
-    if (quarters & 1) to.rect(0, 0, x, y);
-    if (quarters & 2) to.rect(x, 0, to.width - x, y);
-    if (quarters & 4) to.rect(0, y, x, to.height - y);
-    if (quarters & 8) to.rect(x, y, to.width - x, to.height - y);
+    if (which & 1) to.fill({0, 0, x, y});
+    if (which & 2) to.fill({x, 0, to.width - x, y});
+    if (which & 4) to.fill({0, y, x, to.height - y});
+    if (which & 8) to.fill({x, y, to.width - x, to.height - y});
+}
+
+// U+2580 to U+259F: halves, eighths, quarters and shades.
+void draw_block(int number, Drawing& to) {
+    if (number == 0x00) return to.fill({0, 0, to.width, eighths(to.height, 4)});
+    if (number <= 0x08) return to.fill({0, to.height - eighths(to.height, number), to.width, eighths(to.height, number)});
+    if (number <= 0x0F) return to.fill({0, 0, eighths(to.width, 16 - number), to.height});
+    if (number == 0x10) return to.fill({eighths(to.width, 4), 0, to.width - eighths(to.width, 4), to.height});
+    if (number <= 0x13) return to.fill({0, 0, to.width, to.height}, 0.25f * static_cast<float>(number - 0x10));
+    if (number == 0x14) return to.fill({0, 0, to.width, std::max(eighths(to.height, 1), 1.0f)});
+    if (number == 0x15) return to.fill({to.width - std::max(eighths(to.width, 1), 1.0f), 0, std::max(eighths(to.width, 1), 1.0f), to.height});
+    constexpr std::array<int, 10> kQuarters = {4, 8, 1, 13, 9, 7, 11, 2, 6, 14};
+    draw_quarters(kQuarters[static_cast<std::size_t>(number - 0x16)], to);
 }
 
 // U+2800 to U+28FF: eight small dots, used for graphs.
@@ -185,7 +190,7 @@ void draw_dots(int number, Drawing& to) {
         if (!(number & (1 << i))) continue;
         const float x = to.width * (static_cast<float>(kPlaces[i][0]) * 2 + 1) / 4 - size / 2;
         const float y = to.height * (static_cast<float>(kPlaces[i][1]) * 2 + 1) / 8 - size / 2;
-        to.rect(std::round(x), std::round(y), size, size);
+        to.fill({std::round(x), std::round(y), size, size});
     }
 }
 
@@ -196,10 +201,12 @@ void draw_plate_end(bool round, bool to_the_right, Drawing& to) {
         const float away = std::abs((row + 0.5f) / to.height * 2 - 1); // from the middle, 0 to 1
         const float size = to.width * (round ? std::sqrt(1 - away * away) : 1 - away);
         const float whole = std::floor(size);
-        to.rect(to_the_right ? 0 : to.width - whole, row, whole, 1);
-        to.rect(to_the_right ? whole : to.width - whole - 1, row, 1, 1, size - whole);
+        to.fill({to_the_right ? 0 : to.width - whole, row, whole, 1});
+        to.fill({to_the_right ? whole : to.width - whole - 1, row, 1, 1}, size - whole);
     }
 }
+
+bool is_plate_end(char32_t sign) { return sign == 0xE0B0 || sign == 0xE0B2 || sign == 0xE0B4 || sign == 0xE0B6; }
 
 } // namespace
 
@@ -208,7 +215,7 @@ bool draw_box_sign(char32_t sign, const Pen& pen, Rects& out) {
     if (sign >= 0x2500 && sign <= 0x257F) return draw_line_sign(static_cast<int>(sign - 0x2500), to);
     if (sign >= 0x2580 && sign <= 0x259F) return draw_block(static_cast<int>(sign - 0x2580), to), true;
     if (sign >= 0x2800 && sign <= 0x28FF) return draw_dots(static_cast<int>(sign - 0x2800), to), true;
-    if (sign == 0xE0B0 || sign == 0xE0B2 || sign == 0xE0B4 || sign == 0xE0B6) return draw_plate_end(sign >= 0xE0B4, sign == 0xE0B0 || sign == 0xE0B4, to), true;
+    if (is_plate_end(sign)) return draw_plate_end(sign >= 0xE0B4, sign == 0xE0B0 || sign == 0xE0B4, to), true;
     return false;
 }
 

@@ -95,6 +95,17 @@ void leave() {
     ++tip.turn;
 }
 
+// Once the pointer has rested, unless it went on or somebody clicked by then.
+void show_later() {
+    platform::after(kDelay, [turn = tip_now().turn] {
+        Tip& late = tip_now();
+        notice_press(late);
+        if (late.turn != turn || late.dismissed) return;
+        late.visible = true;
+        platform::repaint();
+    });
+}
+
 void arrive(std::string words, const Element& target) {
     Tip& tip = tip_now();
     const bamboo::Rect box = target.rect();
@@ -112,16 +123,10 @@ void arrive(std::string words, const Element& target) {
     tip.box = box;
     tip.dismissed = pressed;
     tip.visible = warm;
-    const int turn = ++tip.turn;
+    ++tip.turn;
     if (pressed) return;
     if (warm) return platform::repaint();
-    platform::after(kDelay, [turn] {
-        Tip& late = tip_now();
-        notice_press(late);
-        if (late.turn != turn || late.dismissed) return;
-        late.visible = true;
-        platform::repaint();
-    });
+    show_later();
 }
 
 } // namespace

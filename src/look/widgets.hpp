@@ -40,6 +40,7 @@ struct Button {
 };
 [[nodiscard]] Element button(Ui& ui, const Button& button);
 // A square button with only an icon. `tip` says what it does, for everybody.
+// Five parameters, as each call reads well in this order; what needs more is a Button.
 [[nodiscard]] Element icon_button(Ui& ui, std::string_view icon, std::string_view tip, std::function<void()> click, bool on = false);
 
 // Says what an element is when the pointer rests on it. It uses the element's
@@ -73,6 +74,7 @@ struct Field {
 [[nodiscard]] Element field(Ui& ui, const Field& field);
 // Puts new text into a field, also while somebody types in it, gives it the
 // keyboard and selects from byte `from` to `to`. The caller's own value has to change too.
+// Five parameters: the last two are one thing, a part of the text.
 void fill_field(Ui& ui, const std::string& key, const std::string& text, std::size_t from, std::size_t to);
 
 [[nodiscard]] Element check_box(Ui& ui, bool on, std::string_view words, std::function<void(bool)> change);
