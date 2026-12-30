@@ -88,7 +88,7 @@
   "program": ["vscode-html-language-server", "--stdio"],
   "own": ["node", "{home}/node_modules/vscode-langservers-extracted/bin/vscode-html-language-server", "--stdio"],
   "options": {"provideFormatter": true, "embeddedLanguages": {"css": true, "javascript": true}},
-  "note": "Once it is there, it reads what may stand in known JSON files, such as package.json, from www.schemastore.org.",
+  "note": "Once it is there, it reads what may stand in known JSON files, such as package.json, from www.schemastore.org. When a file names another address for that, it reads from there.",
   "install": {
     "version": "4.10.0",
     "from": "registry.npmjs.org",
@@ -138,7 +138,7 @@
   "own": ["node", "{home}/node_modules/vscode-langservers-extracted/bin/vscode-css-language-server", "--stdio"],
   "options": {"provideFormatter": true},
   "settings": {"css": {"validate": true}, "scss": {"validate": true}, "less": {"validate": true}},
-  "note": "Once it is there, it reads what may stand in known JSON files, such as package.json, from www.schemastore.org.",
+  "note": "Once it is there, it reads what may stand in known JSON files, such as package.json, from www.schemastore.org. When a file names another address for that, it reads from there.",
   "install": "html"
  },
  {
@@ -149,7 +149,7 @@
   "own": ["node", "{home}/node_modules/vscode-langservers-extracted/bin/vscode-json-language-server", "--stdio"],
   "options": {"provideFormatter": true},
   "settings": {"json": {"validate": {"enable": true}, "format": {"enable": true}, "schemas": [{"fileMatch": ["package.json"], "url": "https://www.schemastore.org/package.json"}, {"fileMatch": ["tsconfig.json", "tsconfig.*.json"], "url": "https://www.schemastore.org/tsconfig.json"}, {"fileMatch": ["jsconfig.json"], "url": "https://www.schemastore.org/jsconfig.json"}, {"fileMatch": ["composer.json"], "url": "https://www.schemastore.org/composer.json"}, {"fileMatch": [".eslintrc", ".eslintrc.json"], "url": "https://www.schemastore.org/eslintrc.json"}, {"fileMatch": [".prettierrc", ".prettierrc.json"], "url": "https://www.schemastore.org/prettierrc.json"}, {"fileMatch": [".babelrc", "babel.config.json"], "url": "https://www.schemastore.org/babelrc.json"}, {"fileMatch": ["renovate.json"], "url": "https://www.schemastore.org/renovate.json"}, {"fileMatch": ["vercel.json"], "url": "https://www.schemastore.org/vercel.json"}, {"fileMatch": ["turbo.json"], "url": "https://www.schemastore.org/turbo.json"}, {"fileMatch": ["deno.json", "deno.jsonc"], "url": "https://www.schemastore.org/deno.json"}, {"fileMatch": ["appsettings.json", "appsettings.*.json"], "url": "https://www.schemastore.org/appsettings.json"}, {"fileMatch": [".markdownlint.json"], "url": "https://www.schemastore.org/markdownlint.json"}]}},
-  "note": "Once it is there, it reads what may stand in known JSON files, such as package.json, from www.schemastore.org.",
+  "note": "Once it is there, it reads what may stand in known JSON files, such as package.json, from www.schemastore.org. When a file names another address for that, it reads from there.",
   "install": "html"
  },
  {
@@ -209,7 +209,7 @@
   "program": ["yaml-language-server", "--stdio"],
   "own": ["node", "{home}/node_modules/yaml-language-server/bin/yaml-language-server", "--stdio"],
   "settings": {"yaml": {"schemaStore": {"enable": true, "url": "https://www.schemastore.org/api/json/catalog.json"}, "keyOrdering": false}, "redhat": {"telemetry": {"enabled": false}}},
-  "note": "Once it is there, it reads what may stand in known files, such as docker-compose.yml, from www.schemastore.org.",
+  "note": "Once it is there, it reads what may stand in known files, such as docker-compose.yml, from www.schemastore.org. When a file names another address for that, it reads from there.",
   "install": {
     "version": "2.0.0",
     "from": "registry.npmjs.org",
@@ -270,6 +270,7 @@
   "languages": ["vue"],
   "own": ["node", "{home}/node_modules/@vue/language-server/bin/vue-language-server.js", "--stdio"],
   "roots": ["tsconfig.json", "jsconfig.json", "package.json"],
+  "runs": "the plugins that its tsconfig.json names",
   "options": {"typescript": {"tsdk": "{home}/node_modules/typescript/lib"}, "vue": {"hybridMode": false}},
   "install": {
     "version": "2.2.12",
@@ -671,7 +672,7 @@
   "program": ["tombi", "lsp"],
   "own": ["{home}/tombi", "lsp"],
   "roots": ["tombi.toml", "Cargo.toml", "pyproject.toml"],
-  "note": "Once it is there, it reads what may stand in known files, such as Cargo.toml, from www.schemastore.org.",
+  "note": "Once it is there, it reads what may stand in known files, such as Cargo.toml, from www.schemastore.org. When a file names another address for that, it reads from there.",
   "install": {
     "version": "1.12.3",
     "from": "github.com",
@@ -734,6 +735,7 @@
   "program": ["neocmakelsp", "stdio"],
   "own": ["{home}/neocmakelsp", "stdio"],
   "roots": ["CMakePresets.json", "CMakeLists.txt"],
+  "runs": "the program that its .neocmake.toml names, when it formats a file",
   "install": {
     "version": "0.12.0",
     "from": "github.com",
@@ -750,6 +752,7 @@
   "program": ["buf", "lsp", "serve"],
   "own": ["{home}/bin/buf", "lsp", "serve"],
   "roots": ["buf.work.yaml", "buf.yaml"],
+  "runs": "the plugins that its buf.yaml names",
   "install": {
     "version": "1.76.0",
     "from": "github.com",
@@ -764,6 +767,7 @@
   "languages": ["php"],
   "program": ["phpactor", "language-server"],
   "roots": ["composer.json", ".phpactor.json"],
+  "runs": "vendor/autoload.php and the tools that its .phpactor.json names",
   "elsewhere": "phpactor.readthedocs.io says how to get Phpactor."
  },
  {
@@ -772,6 +776,7 @@
   "languages": ["dart"],
   "program": ["dart", "language-server", "--protocol=lsp"],
   "roots": ["pubspec.yaml"],
+  "runs": "the plugins that its analysis_options.yaml names",
   "elsewhere": "It comes with Dart and Flutter."
  },
  {
@@ -868,6 +873,7 @@
   "languages": ["r"],
   "program": ["R", "--no-init-file", "--no-echo", "-e", "languageserver::run()"],
   "roots": ["DESCRIPTION", ".Rproj"],
+  "runs": "the R code in its .lintr",
   "elsewhere": "Get it in R with: install.packages('languageserver')"
  },
  {
@@ -885,6 +891,7 @@
   "languages": ["odin"],
   "program": ["ols"],
   "roots": ["ols.json"],
+  "runs": "the compiler that its ols.json names",
   "elsewhere": "github.com/DanielGavin/ols says how to get it."
  },
  {

@@ -62,6 +62,20 @@ TEST_CASE("every server of the list that comes with Guoi can be used") {
     }
 }
 
+TEST_CASE("a server that runs something of a project says so, and Guoi asks before it starts") {
+    // Tried with prepared projects: the first three ran a program that a file of
+    // the project names, as soon as somebody opened or formatted a file there.
+    for (const char* id : {"vue", "buf", "cmake", "rust-analyzer", "astro", "prisma", "zls", "java", "csharp", "terraform", "php", "dart", "r", "odin"}) {
+        const auto found = std::find_if(recipes().begin(), recipes().end(), [id](const Recipe& recipe) { return recipe.id == id; });
+        REQUIRE_MESSAGE(found != recipes().end(), id);
+        CHECK_MESSAGE(!found->runs.empty(), id);
+    }
+    // This one runs svelte.config.js of the project, unless it is told not to.
+    const auto svelte = std::find_if(recipes().begin(), recipes().end(), [](const Recipe& recipe) { return recipe.id == "svelte"; });
+    REQUIRE(svelte != recipes().end());
+    CHECK((svelte->options.has("isTrusted") && !svelte->options["isTrusted"].as_bool(true)));
+}
+
 TEST_CASE("an entry with something wrong in it is left out or cannot be installed") {
     const test::OwnFolder own;
     CHECK(read(own, entry("good", install("https://example.com/a.tgz", kSha))).front().can_install());
