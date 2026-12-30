@@ -39,6 +39,11 @@ public:
     // The same with the field for the new words open. While somebody types in the
     // search it leaves their words alone and only opens or closes that field.
     void start_replacing(const std::string& words);
+    // For whoever closes the folder. In the middle of "Replace all" some files
+    // would keep the old words, and nobody would know which. `then` runs when
+    // all of it is done, or at once when nothing is being replaced. Asked a
+    // second time while it waits, it runs at once too: a disk may hang.
+    void when_replaced(std::function<void()> then);
 
 private:
     struct State;

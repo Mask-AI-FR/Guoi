@@ -11,6 +11,8 @@
 #include <cstdlib>
 #include <filesystem>
 #include <functional>
+#include <latch>
+#include <memory>
 #include <string>
 #include <thread>
 
@@ -47,6 +49,22 @@ struct Project {
         const auto bytes = platform::read_file(path / name);
         return bytes ? *bytes : "(" + bytes.reason() + ")";
     }
+};
+
+// While one is there, everything that goes to a helper thread has to wait, as on
+// a slow disk. Waiting for it meanwhile (`soon`, `sees`) would never end.
+class SlowDisk {
+public:
+    SlowDisk() {
+        constexpr int kMostHelpers = 6; // see platform/tasks.cpp
+        for (int i = 0; i < kMostHelpers; ++i) platform::in_background([over = m_over] { over->wait(); });
+    }
+    ~SlowDisk() { m_over->count_down(); }
+    SlowDisk(const SlowDisk&) = delete;
+    SlowDisk& operator=(const SlowDisk&) = delete;
+
+private:
+    std::shared_ptr<std::latch> m_over = std::make_shared<std::latch>(1);
 };
 
 // Changes on disk are noticed by a thread of its own, a moment later. How long

@@ -97,28 +97,39 @@ void SearchRun::look_into(std::size_t place, bool big, text::Matcher& matcher) {
         search(place, open->second.str(), matcher);
         return;
     }
-    std::error_code error;
-    const std::uintmax_t size = std::filesystem::file_size(path, error);
-    if (!big && !error && size > kWorthALook && nothing_to_search(path)) {
-        ++m_looked_at;
-        return;
-    }
-    if (!big && !error && size > kBigFile) {
-        const std::lock_guard lock(m_mutex);
-        m_big.emplace_back(size, place);
-        return;
-    }
-    if (!error && size > kLargestSearched) {
-        // It begins like text, so somebody may expect matches in it.
-        const std::lock_guard lock(m_mutex);
-        m_news.left_out.push_back(path);
-        ++m_looked_at;
-        return;
-    }
+    if (big ? leave_out(place) : put_off(place)) return;
     // A file that is gone or closed to us has nothing to show: the search goes on.
     const Contents contents = read_contents(path);
     if (contents.kind == Contents::Kind::text) search(place, contents.text, matcher);
     else ++m_looked_at;
+}
+
+// Pictures and programs are done with, big texts come last.
+bool SearchRun::put_off(std::size_t place) {
+    const std::string& path = (*m_job.files)[place];
+    std::error_code error; // then reading it fails as well
+    const std::uintmax_t size = std::filesystem::file_size(path, error);
+    if (error || size <= kWorthALook) return false;
+    if (nothing_to_search(path)) {
+        ++m_looked_at;
+        return true;
+    }
+    if (size <= kBigFile) return false;
+    const std::lock_guard lock(m_mutex);
+    m_big.emplace_back(size, place);
+    return true;
+}
+
+// A very big one begins like text, so somebody may expect matches in it: it is named.
+bool SearchRun::leave_out(std::size_t place) {
+    const std::string& path = (*m_job.files)[place];
+    std::error_code error; // then reading it fails as well
+    const std::uintmax_t size = std::filesystem::file_size(path, error);
+    if (error || size <= kLargestSearched) return false;
+    const std::lock_guard lock(m_mutex);
+    m_news.left_out.push_back(path);
+    ++m_looked_at;
+    return true;
 }
 
 void SearchRun::search(std::size_t place, std::string_view text, text::Matcher& matcher) {

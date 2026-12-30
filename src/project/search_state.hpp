@@ -72,6 +72,7 @@ struct SearchView::State : std::enable_shared_from_this<SearchView::State> {
     [[nodiscard]] bamboo::Element summary();
     [[nodiscard]] std::vector<bamboo::Element> notes();
     [[nodiscard]] bamboo::Element found();
+    [[nodiscard]] bamboo::Element nothing_found();
     [[nodiscard]] std::string field_key(const char* name) const { return key + " " + name; }
     [[nodiscard]] bool has_keyboard() const;
     void turn_over(bool text::SearchFor::*way);
@@ -139,6 +140,8 @@ struct SearchView::State : std::enable_shared_from_this<SearchView::State> {
     // search_replace.cpp
     struct Work;
     std::shared_ptr<Work> work; // while something is replaced
+    std::function<void()> after_replacing; // somebody waits for the end of it
+    void when_replaced(std::function<void()> then);
     [[nodiscard]] bool can_replace() const;
     [[nodiscard]] bool can_replace_all() const;
     [[nodiscard]] ReplaceOrder order_for(const Results::Row& row) const;
@@ -147,6 +150,7 @@ struct SearchView::State : std::enable_shared_from_this<SearchView::State> {
     void begin(std::vector<ReplaceOrder> orders);
     void stop_replacing();
     void go_on();
+    [[nodiscard]] bool still_the_same(const std::string& path, const std::optional<text::Text>& seen) const;
     void apply(std::vector<ReplacePlan> plans, const std::vector<ReplaceOrder>& orders);
     void count_replaced(ReplacePlan& plan);
     void show_replaced();

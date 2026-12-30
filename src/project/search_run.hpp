@@ -57,6 +57,9 @@ private:
     void work(const std::shared_ptr<text::Matcher>& matcher);
     [[nodiscard]] bool look_at_next(text::Matcher& matcher);
     void look_into(std::size_t place, bool big, text::Matcher& matcher);
+    // Both false when the file can be searched right now.
+    [[nodiscard]] bool put_off(std::size_t place);
+    [[nodiscard]] bool leave_out(std::size_t place);
     void search(std::size_t place, std::string_view text, text::Matcher& matcher);
     [[nodiscard]] text::Matcher::End collect(std::string_view text, text::Matcher& matcher, std::vector<Hit>& hits);
     void finish(End end, const std::string& trouble = {});

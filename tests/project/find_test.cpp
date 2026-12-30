@@ -152,6 +152,14 @@ TEST_CASE("a file opened a moment ago comes a little higher") {
     CHECK(find("", 3) == "c/viewer.py c/view.py top.md");
 }
 
+TEST_CASE("a file opened a moment ago comes higher too when better ones were looked at before it") {
+    const std::string opened = "shop/my-rather-long-name-for-one-more-good-view.py";
+    const Finder find({"shop/a-view.py", opened, "shop/z-view.py"});
+    CHECK(find("vi shop", 1) == "shop/a-view.py");
+    find.index->opened(find.project.full(opened));
+    CHECK(find("vi shop", 1) == opened);
+}
+
 TEST_CASE("only the newest question gets an answer") {
     const Finder find({"one.txt", "two.txt"});
     std::string answers;

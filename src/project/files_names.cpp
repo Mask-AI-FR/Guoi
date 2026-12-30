@@ -99,17 +99,23 @@ std::optional<FilesView::State::FieldPlace> FilesView::State::field_place() {
 
 bool FilesView::State::at_the_field() const { return ui && ui->focused_edit_key() == field_key(); }
 
-// Runs at each drawing. Gives a new field the keyboard, and takes the name when
-// somebody goes on somewhere else, as a file manager does.
+bool FilesView::State::names_a_folder() {
+    if (naming->what != Naming::What::new_name) return naming->what == Naming::What::folder;
+    return field_at && tree.rows()[field_at->row].entry->folder;
+}
+
+// The new field comes into sight and gets the keyboard.
+void FilesView::State::begin_typing() {
+    naming->placed = true;
+    if (field_at) list.reveal(*ui, field_at->row, row_count());
+    look::fill_field(*ui, field_key(), naming->typed, 0, stem_of(naming->typed, names_a_folder()));
+}
+
+// Runs at each drawing. Takes the name when somebody goes on somewhere else, as a
+// file manager does.
 void FilesView::State::watch_field() {
     if (!naming) return;
-    if (!naming->placed) {
-        naming->placed = true;
-        if (field_at) list.reveal(*ui, field_at->row, row_count());
-        const bool folder = naming->what == Naming::What::new_name && tree.is_open(naming->from);
-        look::fill_field(*ui, field_key(), naming->typed, 0, stem_of(naming->typed, folder));
-        return;
-    }
+    if (!naming->placed) return begin_typing();
     if (at_the_field()) naming->had_keyboard = true;
     if (at_the_field() || naming->busy || !naming->had_keyboard) return;
     platform::on_window([weak = weak_from_this(), left = naming] {
@@ -121,8 +127,7 @@ void FilesView::State::watch_field() {
 Element FilesView::State::field_row() {
     const auto above = tree.place_of(naming->folder);
     const int depth = above ? tree.rows()[*above].depth + 1 : 0;
-    const bool again = naming->what == Naming::What::new_name;
-    const bool folder = naming->what == Naming::What::folder || (again && tree.rows()[field_at->row].entry->folder);
+    const bool folder = names_a_folder();
     look::Field field;
     field.key = field_key();
     field.value = naming->typed;
@@ -144,9 +149,7 @@ Element FilesView::State::field_row() {
     };
     Element out = div().flex_row().items_center().h(px(look::kRow)).gap(6).shrink(0);
     out.pl((folder ? 23.0f : 9.0f) + step_in(depth));
-    // "docs/" makes a folder too.
-    const bool becomes_folder = folder || (!again && naming->typed.ends_with('/'));
-    out.child(becomes_folder ? look::icon("Folder", 16, tokens().soft) : look::file_icon(naming->typed));
+    out.child(folder || makes_folder(*naming, naming->typed) ? look::icon("Folder", 16, tokens().soft) : look::file_icon(naming->typed));
     Element box = div().flex_col().grow().min_w(px(0)).child(look::field(*ui, field));
     if (!naming->trouble.empty()) {
         Element trouble = div().absolute().left(0).top(26).right(0).index(20).px(9).py(6).rounded(7).bg(tokens().lift);
@@ -188,9 +191,13 @@ void FilesView::State::accept_name() {
         naming->trouble = trouble;
         return platform::repaint();
     }
+    send_to_disk(path_in(naming->folder, name), folder);
+}
+
+// The field stays until the disk has answered, which may be slow.
+void FilesView::State::send_to_disk(const std::string& path, bool folder) {
     naming->busy = true;
     if (folder) naming->what = Naming::What::folder;
-    const std::string path = path_in(naming->folder, name);
     platform::in_background([now = *naming, path, folder] { return carry_out(now, path, folder); },
                             [weak = weak_from_this(), done = naming, path](const platform::Result<platform::Done>& result) {
                                 if (const auto state = weak.lock()) state->finish_name(done, path, result);
@@ -206,18 +213,18 @@ void FilesView::State::finish_name(const std::shared_ptr<Naming>& done, const st
     }
     if (still_open) close_field();
     if (!result) return look::say(result.reason(), true); // nobody looks at the field any more
-    if (done->what == Naming::What::new_name) {
-        renamed(done->from, path);
-    } else {
-        index.touched(steps_to(path, done->folder));
-        tree.open_above(path);
-    }
-    if (!still_open || done->went_on) return;
+    if (done->what == Naming::What::new_name) renamed(done->from, path);
+    else index.touched(steps_to(path, done->folder));
+    if (still_open && !done->went_on) show_named(*done, path);
+}
+
+void FilesView::State::show_named(const Naming& done, const std::string& path) {
+    tree.open_above(path);
     choose(path, false);
     to_reveal = path;
     // Whoever clicked into a text while the name was typed goes on with that one:
     // letters must not end up in a file that came in front of it.
-    if (done->what == Naming::What::file && hooks.open && !keyboard_elsewhere()) hooks.open(path);
+    if (done.what == Naming::What::file && hooks.open && !keyboard_elsewhere()) hooks.open(path);
 }
 
 // The tree gets the keyboard from the field, but never from anything else.

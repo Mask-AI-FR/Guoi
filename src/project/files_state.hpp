@@ -69,6 +69,7 @@ struct FilesView::State : std::enable_shared_from_this<FilesView::State> {
     // files_keys.cpp
     [[nodiscard]] bool on_key(int pressed, int action, int mods);
     [[nodiscard]] bool on_letter(char32_t letter);
+    void jump_to_name(std::size_t start);
     void step_to(std::ptrdiff_t number);
     void step_right(std::size_t place);
     void step_left(std::size_t place);
@@ -93,10 +94,14 @@ struct FilesView::State : std::enable_shared_from_this<FilesView::State> {
     [[nodiscard]] bamboo::Element field_row();
     [[nodiscard]] std::string field_key() const { return key + " name"; }
     [[nodiscard]] bool at_the_field() const;
+    [[nodiscard]] bool names_a_folder();
+    void begin_typing();
     void watch_field();
     void typed(const std::string& text);
     void accept_name();
+    void send_to_disk(const std::string& path, bool folder);
     void finish_name(const std::shared_ptr<Naming>& done, const std::string& path, const platform::Result<platform::Done>& result);
+    void show_named(const Naming& done, const std::string& path);
     void close_field();
     [[nodiscard]] std::string folder_for_new();
     [[nodiscard]] std::string trouble_with(const std::string& name);

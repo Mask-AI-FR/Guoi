@@ -109,6 +109,12 @@ void SearchView::State::begin(std::vector<ReplaceOrder> orders) {
 
 void SearchView::State::stop_replacing() { work->stopped = true; }
 
+void SearchView::State::when_replaced(std::function<void()> then) {
+    const bool asked_before = std::exchange(after_replacing, nullptr) != nullptr;
+    if (phase != Phase::replacing || asked_before) return then();
+    after_replacing = std::move(then);
+}
+
 void SearchView::State::go_on() {
     const std::size_t end = std::min(work->next + kFilesAtOnce, work->orders.size());
     if (work->stopped || work->next == end) return finish();
@@ -131,6 +137,13 @@ void SearchView::State::go_on() {
         });
 }
 
+// While the plan was made somebody may have typed in the file, or closed it. One
+// that was planned from the disk has no words that are only on the screen.
+bool SearchView::State::still_the_same(const std::string& path, const std::optional<text::Text>& seen) const {
+    const auto now = hooks.open_text ? hooks.open_text(path) : std::nullopt;
+    return seen ? now && now->same_copy(*seen) : !now;
+}
+
 // Changes what is open, and sends the rest to the disk.
 void SearchView::State::apply(std::vector<ReplacePlan> plans, const std::vector<ReplaceOrder>& orders) {
     work->next += plans.size();
@@ -138,13 +151,7 @@ void SearchView::State::apply(std::vector<ReplacePlan> plans, const std::vector<
     for (std::size_t i = 0; i < plans.size(); ++i) {
         ReplacePlan& plan = plans[i];
         const std::optional<text::Text>& seen = orders[i].open;
-        if (seen && plan.trouble.empty()) {
-            // Somebody may have typed in it, or closed it, in the meantime.
-            const auto now = hooks.open_text(plan.path);
-            if (!now || !now->same_copy(*seen)) plan.trouble = "It changed after the search";
-        }
-        // Planned from the disk: words typed since then are only here.
-        if (!seen && plan.trouble.empty() && hooks.open_text && hooks.open_text(plan.path)) plan.trouble = "It changed after the search";
+        if (plan.trouble.empty() && !still_the_same(plan.path, seen)) plan.trouble = "It changed after the search";
         if (!plan.trouble.empty()) work->left_alone.emplace_back(plan.path, plan.trouble);
         else if (hooks.replace && hooks.replace(plan.path, plan.edits)) count_replaced(plan);
         else if (seen) work->left_alone.emplace_back(plan.path, "It was closed in the meantime");
@@ -197,6 +204,7 @@ void SearchView::State::finish() {
     if (!words.empty()) look::say(words, !done->left_alone.empty());
     platform::repaint();
     if (question != answer.question) ask_soon();
+    if (after_replacing) platform::on_window(std::exchange(after_replacing, nullptr));
 }
 
 } // namespace guoi::project

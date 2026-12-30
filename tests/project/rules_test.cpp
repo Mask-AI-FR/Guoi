@@ -73,71 +73,74 @@ void check_like_git(const Project& project, std::size_t at_least = 1) {
     CHECK_MESSAGE(only_in(we_say, git_says) == "", "Guoi hides these, Git does not");
 }
 
+// Each line is a pattern that is easy to get wrong.
+constexpr const char* kTrickyPatterns =
+    "# a comment\n"
+    "\n"
+    "*.log\n"
+    "!keep.log\n"
+    "/top.txt\n"
+    "build/\n"
+    "docs/*.pdf\n"
+    "docs/**/*.tmp\n"
+    "**/cache\n"
+    "a/**/z\n"
+    "logs/**\n"
+    "\\#sharp\n"
+    "\\!bang\n"
+    "space \n"
+    "kept\\ \n"
+    "tab\t\n"
+    "[Bb]in\n"
+    "x[!0-9].dat\n"
+    "q?.dat\n"
+    "*.py[co]\n"
+    "[[:digit:]]x\n"
+    "[]-]odd\n"
+    "[a-\n"
+    "back\\\\slash\n"
+    "sub/\n"
+    "!sub/\n"
+    "deep/er/\n"
+    "foo*bar*baz\n"
+    "**foo\n"
+    "mid**dle\n"
+    "/anchored/**\n"
+    "!/anchored/keep\n"
+    "crlf.txt\r\n"
+    "é*.txt\n"
+    "/only/\n"
+    "nothing/**/\n"
+    "/\n"
+    "!\n"
+    "a/b/c/../d\n"
+    "trail/**/\n";
+
+// Names that show whether it was: most patterns hide one of them and spare another.
+const std::vector<const char*> kTrickyNames = {
+    "one.log", "keep.log", "deep/keep.log", "deep/two.log", "top.txt", "deep/top.txt", "build/out.o", "deep/build/a.o",
+    "file/build", "docs/a.pdf", "docs/sub/a.pdf", "docs/x.tmp", "docs/a/b/c.tmp", "docs/read.md", "docs/deeper/read.md",
+    "docs/deeper/more.txt", "cache/x", "deep/cache/y", "a/z", "a/b/z", "a/b/c/z", "b/a/z", "logs/one", "logs/two/three",
+    "#sharp", "!bang", "space", "space ", "kept", "kept ", "tab", "tab\t", "bin/x", "Bin/x", "BIN/x", "xa.dat", "x1.dat",
+    "q1.dat", "q12.dat", "one.pyc", "one.pyd", "7x", "ax", "]odd", "-odd", "zodd", "[a-", "back\\slash", "sub/file",
+    "deep/er/x", "x/deep/er/x", "foo1bar2baz", "foobarbaz", "foobar", "afoo", "x/bfoo", "foo", "middle", "midXXdle",
+    "mid/dle", "anchored/x", "anchored/keep", "anchored/sub/keep", "x/anchored/y", "crlf.txt", "été.txt", "ete.txt",
+    "only/x", "x/only/y", "only2", "nothing/a/b", "nothing/c", "a/b/c/d", "a/d", "trail/x/y", "trail/z", "web/dist/a.js",
+    "web/src/dist/a.js", "web/node_modules/p/i.js", "web/src/node_modules/i.js", "web/important.log", "web/src/important.log",
+    "web/other.log", "web/a.map", "web/keep.map", "web/src/keep.map", "web/src/b.map", "web/src/x/y/z", "web/src/x/q",
+    "secret.txt", "secret.pub", "deep/secret/x", "other.pub", "line\nbreak.log", "with space.txt", "x[!0-9].dat"};
+
 } // namespace
 
 TEST_CASE("a file is hidden exactly when Git ignores it") {
     const Project project;
     REQUIRE(git(project.path, {"init", "-q"}).code == 0);
-    // Each line below is a pattern that is easy to get wrong.
-    project.write(".gitignore",
-                  "# a comment\n"
-                  "\n"
-                  "*.log\n"
-                  "!keep.log\n"
-                  "/top.txt\n"
-                  "build/\n"
-                  "docs/*.pdf\n"
-                  "docs/**/*.tmp\n"
-                  "**/cache\n"
-                  "a/**/z\n"
-                  "logs/**\n"
-                  "\\#sharp\n"
-                  "\\!bang\n"
-                  "space \n"
-                  "kept\\ \n"
-                  "tab\t\n"
-                  "[Bb]in\n"
-                  "x[!0-9].dat\n"
-                  "q?.dat\n"
-                  "*.py[co]\n"
-                  "[[:digit:]]x\n"
-                  "[]-]odd\n"
-                  "[a-\n"
-                  "back\\\\slash\n"
-                  "sub/\n"
-                  "!sub/\n"
-                  "deep/er/\n"
-                  "foo*bar*baz\n"
-                  "**foo\n"
-                  "mid**dle\n"
-                  "/anchored/**\n"
-                  "!/anchored/keep\n"
-                  "crlf.txt\r\n"
-                  "é*.txt\n"
-                  "/only/\n"
-                  "nothing/**/\n"
-                  "/\n"
-                  "!\n"
-                  "a/b/c/../d\n"
-                  "trail/**/\n");
+    project.write(".gitignore", kTrickyPatterns);
     project.write("docs/.gitignore", "*\n!*.md\n!.gitignore\n!deeper/\n");
     project.write("web/.gitignore", "/dist\nnode_modules\n!important.log\n*.map\n!/keep.map\n");
     project.write("web/src/.gitignore", "!*.map\n/x/y\n");
     project.write(".git/info/exclude", "secret*\n!secret.pub\n*.pub\n");
-    for (const char* name :
-         {"one.log", "keep.log", "deep/keep.log", "deep/two.log", "top.txt", "deep/top.txt", "build/out.o", "deep/build/a.o",
-          "file/build", "docs/a.pdf", "docs/sub/a.pdf", "docs/x.tmp", "docs/a/b/c.tmp", "docs/read.md", "docs/deeper/read.md",
-          "docs/deeper/more.txt", "cache/x", "deep/cache/y", "a/z", "a/b/z", "a/b/c/z", "b/a/z", "logs/one", "logs/two/three",
-          "#sharp", "!bang", "space", "space ", "kept", "kept ", "tab", "tab\t", "bin/x", "Bin/x", "BIN/x", "xa.dat", "x1.dat",
-          "q1.dat", "q12.dat", "one.pyc", "one.pyd", "7x", "ax", "]odd", "-odd", "zodd", "[a-", "back\\slash", "sub/file",
-          "deep/er/x", "x/deep/er/x", "foo1bar2baz", "foobarbaz", "foobar", "afoo", "x/bfoo", "foo", "middle", "midXXdle",
-          "mid/dle", "anchored/x", "anchored/keep", "anchored/sub/keep", "x/anchored/y", "crlf.txt", "été.txt", "ete.txt",
-          "only/x", "x/only/y", "only2", "nothing/a/b", "nothing/c", "a/b/c/d", "a/d", "trail/x/y", "trail/z", "web/dist/a.js",
-          "web/src/dist/a.js", "web/node_modules/p/i.js", "web/src/node_modules/i.js", "web/important.log", "web/src/important.log",
-          "web/other.log", "web/a.map", "web/keep.map", "web/src/keep.map", "web/src/b.map", "web/src/x/y/z", "web/src/x/q",
-          "secret.txt", "secret.pub", "deep/secret/x", "other.pub", "line\nbreak.log", "with space.txt", "x[!0-9].dat"}) {
-        project.write(name);
-    }
+    for (const char* name : kTrickyNames) project.write(name);
     fs::create_symlink("deep", project.path / "linked");
     fs::create_symlink("docs", project.path / "build2");
     fs::create_directory(project.path / "empty");

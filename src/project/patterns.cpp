@@ -103,13 +103,7 @@ private:
     // One member of a set: a character, the end of a range, or a [:kind:].
     bool add_to_set(std::bitset<256>& set, int& previous) {
         char c = m_text[m_at];
-        if (c == '-' && previous != 0 && peek(1) != '\0' && peek(1) != ']') {
-            ++m_at;
-            if (!take_character(c)) return false;
-            for (int i = previous; i <= static_cast<unsigned char>(c); ++i) set.set(static_cast<std::size_t>(i));
-            previous = 0;
-            return true;
-        }
+        if (c == '-' && previous != 0 && peek(1) != '\0' && peek(1) != ']') return add_range(set, std::exchange(previous, 0));
         if (c == '[' && peek(1) == ':') {
             const std::size_t end = m_text.find(']', m_at + 2);
             if (end == std::string_view::npos) return false;
@@ -121,6 +115,15 @@ private:
         if (!take_character(c)) return false;
         previous = static_cast<unsigned char>(c);
         set.set(static_cast<std::size_t>(previous));
+        return true;
+    }
+
+    // The "-z" of "a-z"; the "a" is known.
+    bool add_range(std::bitset<256>& set, int from) {
+        char to = 0;
+        ++m_at;
+        if (!take_character(to)) return false;
+        for (int i = from; i <= static_cast<unsigned char>(to); ++i) set.set(static_cast<std::size_t>(i));
         return true;
     }
 
@@ -226,6 +229,9 @@ std::string_view without_last_spaces(std::string_view line) {
     return line.substr(0, end);
 }
 
+// "*.log": a star, and no other special character after it.
+bool is_ending(std::string_view line) { return line.starts_with('*') && line.find_first_of(kSpecial, 1) == std::string_view::npos; }
+
 } // namespace
 
 Patterns::Patterns(std::string_view lines) {
@@ -253,7 +259,7 @@ void Patterns::add(std::string_view line) {
     if (line.empty()) return;
     one.name_only = line.find('/') == std::string_view::npos;
     if (line.front() == '/') line.remove_prefix(1);
-    if (one.name_only && line.front() == '*' && line.find_first_of(kSpecial, 1) == std::string_view::npos) {
+    if (one.name_only && is_ending(line)) {
         one.only_ending = true;
         one.start = line.substr(1);
         m_all.push_back(std::move(one));

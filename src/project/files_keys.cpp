@@ -108,16 +108,19 @@ bool FilesView::State::on_letter(char32_t letter) {
     // The same letter again: on to the next name with it.
     const bool again = letters == one;
     if (!again) letters += one;
+    jump_to_name(chosen_place().value_or(0) + (again || letters == one ? 1 : 0));
+    return true;
+}
+
+// The next name that begins with the letters, from the row `start` on and then
+// from the top.
+void FilesView::State::jump_to_name(std::size_t start) {
     const Fit fit(letters);
     const std::vector<Tree::Row>& rows = tree.rows();
-    const std::size_t start = chosen_place().value_or(0) + (again || letters == one ? 1 : 0);
     for (std::size_t i = 0; i < rows.size(); ++i) {
         const Tree::Row& row = rows[(start + i) % rows.size()];
-        if (!row.entry || fit.whole(row.entry->name) == Fit::Whole::no) continue;
-        choose(row.entry->path, true);
-        break;
+        if (row.entry && fit.whole(row.entry->name) != Fit::Whole::no) return choose(row.entry->path, true);
     }
-    return true;
 }
 
 } // namespace guoi::project

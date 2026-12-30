@@ -90,6 +90,21 @@ TEST_CASE("a file gets a new name with F2, and the window hears of it") {
     CHECK(desk.noted("moved orders.py sales.py"));
 }
 
+TEST_CASE("all of the name of a folder is chosen when it gets a new one, also what looks like an ending") {
+    Desk desk;
+    desk.bakery.write("v1.2/orders.py");
+    desk.open();
+    if (!desk.stage->works()) return;
+    REQUIRE(desk.sees("v1.2"));
+    REQUIRE(desk.stage->right_click("v1.2"));
+    REQUIRE(desk.stage->click("Rename"));
+    desk.stage->type("v2");
+    desk.stage->press(keys::kEnter);
+    desk.finish();
+    CHECK(desk.stage->shows("v2"));
+    CHECK(test::fs::exists(desk.bakery.path / "v2/orders.py"));
+}
+
 TEST_CASE("clicking another file takes the name that was typed, and shows the file that was clicked") {
     Desk desk;
     desk.bakery.write("orders.py");
@@ -102,6 +117,22 @@ TEST_CASE("clicking another file takes the name that was typed, and shows the fi
     CHECK(test::fs::exists(desk.bakery.path / "notes.txt"));
     CHECK(desk.stage->shows("notes.txt"));
     CHECK(desk.notes == Notes{"open orders.py"});
+}
+
+TEST_CASE("a folder that is closed with a click while a name is typed in it stays closed") {
+    Desk desk;
+    desk.bakery.write("shop/orders.py");
+    desk.open();
+    if (!desk.stage->works()) return;
+    REQUIRE(desk.sees("shop"));
+    REQUIRE(desk.stage->right_click("shop"));
+    REQUIRE(desk.stage->click("New file"));
+    REQUIRE(desk.sees("orders.py"));
+    desk.stage->type("notes.txt");
+    REQUIRE(desk.stage->click("shop"));
+    desk.finish();
+    CHECK(test::fs::exists(desk.bakery.path / "shop/notes.txt"));
+    CHECK_FALSE(desk.stage->shows("orders.py"));
 }
 
 TEST_CASE("clicking below the files takes the name that was typed, and shows the new file") {

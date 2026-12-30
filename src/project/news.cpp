@@ -19,6 +19,17 @@ std::string rules_changed_in(const std::string& path) {
     return {};
 }
 
+// The folders whose rules are not what they were.
+std::set<std::string> other_rules_in(const Watcher::News& news) {
+    std::set<std::string> folders;
+    for (const auto* paths : {&news.moved, &news.written}) {
+        for (const std::string& path : *paths) {
+            if (const std::string folder = rules_changed_in(path); !folder.empty()) folders.insert(folder);
+        }
+    }
+    return folders;
+}
+
 bool inside_git(const std::string& path) { return path.ends_with("/.git") || path.find("/.git/") != std::string::npos; }
 
 } // namespace
@@ -40,18 +51,12 @@ Update Reader::take_in(const Watcher::News& news) {
         look_into(root, {}, update); // the rest follows, but this is on screen
         return update;
     }
-    std::set<std::string> other_rules;
-    for (const auto* paths : {&news.moved, &news.written}) {
-        for (const std::string& path : *paths) {
-            if (const std::string folder = rules_changed_in(path); !folder.empty()) other_rules.insert(folder);
-        }
-    }
     std::map<std::string, std::vector<std::string>> moved_in;
     for (const std::string& path : news.moved) {
         if (is_inside(path, root) && !inside_git(path)) moved_in[parent_of(path)].push_back(path);
     }
     for (const auto& [folder, moved] : moved_in) look_into(folder, moved, update);
-    for (const std::string& folder : other_rules) {
+    for (const std::string& folder : other_rules_in(news)) {
         rescan(folder);
         update.stale.push_back(folder);
     }

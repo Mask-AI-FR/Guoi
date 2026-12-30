@@ -37,6 +37,11 @@ int worth_after(char32_t before, char32_t now) {
     return is_digit(now) && !is_digit(before) ? kDigit : 0;
 }
 
+// The "S" of "HTTPServer" starts a word: only its next letter tells.
+bool word_began_before(char32_t before_that, char32_t before, char32_t now) {
+    return is_capital(before_that) && is_capital(before) && is_small(now);
+}
+
 } // namespace
 
 Fit::Fit(std::string_view typed) {
@@ -69,10 +74,7 @@ bool Fit::read(std::string_view text) {
         at += static_cast<std::size_t>(one.bytes);
         if (letter == 0) continue;
         if (found < m_wanted.size() && letter == m_wanted[found]) ++found;
-        // The "S" of "HTTPServer" starts a word: only its next letter tells.
-        if (is_small(one.codepoint) && is_capital(before) && is_capital(before_that) && !m_text.empty()) {
-            m_text.back().worth = kCapital;
-        }
+        if (!m_text.empty() && word_began_before(before_that, before, one.codepoint)) m_text.back().worth = kCapital;
         if (found == 0) ++m_skipped;
         else m_text.push_back({letter, worth_after(before, one.codepoint), byte, one.bytes});
         before_that = before;
@@ -110,8 +112,16 @@ std::vector<int> Fit::places(std::string_view text) {
     if (!read(text)) return {};
     if (m_rows.size() < std::max<std::size_t>(m_wanted.size(), 2)) m_rows.resize(m_wanted.size());
     for (std::size_t i = 0; i < m_wanted.size(); ++i) fill(m_rows[i], i == 0 ? nullptr : &m_rows[i - 1], i);
+    const std::vector<std::size_t> letters = best_places();
+    std::vector<int> bytes;
+    for (auto one = letters.rbegin(); one != letters.rend(); ++one) {
+        for (int i = 0; i < m_text[*one].bytes; ++i) bytes.push_back(m_text[*one].byte + i);
+    }
+    return bytes;
+}
 
-    // Back from the last letter: each one sits at the last place that gives the best score.
+// Back from the last letter: each one sits at the last place that gives the best score.
+std::vector<std::size_t> Fit::best_places() const {
     std::vector<std::size_t> letters;
     bool right_before = false; // the letter found last counted as "next to this one"
     std::size_t at = m_text.size();
@@ -122,11 +132,7 @@ std::vector<int> Fit::places(std::string_view text) {
         letters.push_back(at);
         right_before = i > 0 && at > 0 && row.here[at] == m_rows[i - 1].here[at - 1] + kNext;
     }
-    std::vector<int> bytes;
-    for (auto one = letters.rbegin(); one != letters.rend(); ++one) {
-        for (int i = 0; i < m_text[*one].bytes; ++i) bytes.push_back(m_text[*one].byte + i);
-    }
-    return bytes;
+    return letters;
 }
 
 Fit::Whole Fit::whole(std::string_view name) const {

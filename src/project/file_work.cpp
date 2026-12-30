@@ -50,6 +50,16 @@ bool same_thing(const std::string& a, const std::string& b) {
            first.st_ino == second.st_ino && S_ISDIR(first.st_mode) == S_ISDIR(second.st_mode);
 }
 
+// For disks (over a network, mostly) that can not check and move in one step.
+// Looking first leaves a very short moment in which another program could make
+// that file; without this nothing could be moved there at all.
+Result<Done> look_then_move(const std::string& from, const std::string& to) {
+    struct stat there {};
+    if (::lstat(to.c_str(), &there) == 0) return failed(EEXIST);
+    if (::rename(from.c_str(), to.c_str()) != 0) return failed(errno);
+    return Done{};
+}
+
 } // namespace
 
 Result<Done> make_file(const std::string& path) {
@@ -74,14 +84,7 @@ Result<Done> move_file(const std::string& from, const std::string& to) {
     const int code = errno;
     const bool only_letters = code == EEXIST && parent_of(from) == parent_of(to) && same_thing(from, to);
     if (only_letters && ::rename(from.c_str(), to.c_str()) == 0) return Done{};
-    if (code != EINVAL && code != ENOSYS) return failed(code);
-    // Some disks (over a network, mostly) can not check and move in one step.
-    // Looking first leaves a very short moment in which another program could
-    // make that file; without this nothing could be moved there at all.
-    struct stat there {};
-    if (::lstat(to.c_str(), &there) == 0) return failed(EEXIST);
-    if (::rename(from.c_str(), to.c_str()) != 0) return failed(errno);
-    return Done{};
+    return code == EINVAL || code == ENOSYS ? look_then_move(from, to) : failed(code);
 }
 
 std::string trouble_with_name(std::string_view name, bool folders) {

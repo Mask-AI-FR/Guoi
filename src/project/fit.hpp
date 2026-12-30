@@ -49,6 +49,8 @@ private:
     // Reads the part of a text that can matter. False when a letter is missing.
     [[nodiscard]] bool read(std::string_view text);
     void fill(Row& row, const Row* above, std::size_t wanted);
+    // Where in `m_text` the letters sit, the last one first. All rows are filled.
+    [[nodiscard]] std::vector<std::size_t> best_places() const;
 
     std::vector<char32_t> m_wanted;
     std::size_t m_name_from = 0; // the first wanted letter after the last slash

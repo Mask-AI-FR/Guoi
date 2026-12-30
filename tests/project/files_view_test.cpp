@@ -69,8 +69,12 @@ TEST_CASE("whoever writes in a text again keeps the keyboard when the trash is d
     REQUIRE(desk.sees("orders.py"));
     desk.stage->click("orders.py");
     desk.stage->press(keys::kDelete);
-    REQUIRE(desk.stage->click("Move to the trash"));
-    REQUIRE(desk.stage->click("Some text"));
+    {
+        const test::SlowDisk slow;
+        REQUIRE(desk.stage->click("Move to the trash"));
+        REQUIRE(desk.stage->click("Some text"));
+        CHECK_FALSE(desk.noted("deleted orders.py"));
+    }
     desk.finish();
     CHECK(desk.noted("deleted orders.py"));
     CHECK(desk.stage->keyboard() == "text");

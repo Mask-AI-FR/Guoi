@@ -207,19 +207,22 @@ std::vector<Element> SearchView::State::notes() {
     return out;
 }
 
+// What stands there instead of results.
+Element SearchView::State::nothing_found() {
+    // The last result went while the keyboard was on it.
+    if (ui->surface_focused(key)) go_to_words();
+    if (question.wanted.words.empty()) return look::empty_state(*ui, "Search", "Results appear as you type");
+    if (!answer.trouble.empty()) return look::empty_state(*ui, "AlertTriangle", answer.trouble);
+    // Nothing is known yet.
+    if (answer.question.wanted.words.empty() || takes_long() || answer.end == SearchRun::End::too_hard) return div().grow();
+    if (answer.all_replaced) return look::empty_state(*ui, "Checkmark", "Nothing left to replace");
+    const std::string names = left_out(index.folder(index.root()));
+    return look::empty_state(*ui, "Search", names.empty() ? "Nothing found" : "Nothing found. Not searched: " + names);
+}
+
 Element SearchView::State::found() {
+    if (answer.results.empty()) return nothing_found();
     const std::weak_ptr<State> weak = weak_from_this();
-    if (answer.results.empty()) {
-        // The last result went while the keyboard was on it.
-        if (ui->surface_focused(key)) go_to_words();
-        if (question.wanted.words.empty()) return look::empty_state(*ui, "Search", "Results appear as you type");
-        if (!answer.trouble.empty()) return look::empty_state(*ui, "AlertTriangle", answer.trouble);
-        // Nothing is known yet.
-        if (answer.question.wanted.words.empty() || takes_long() || answer.end == SearchRun::End::too_hard) return div().grow();
-        if (answer.all_replaced) return look::empty_state(*ui, "Checkmark", "Nothing left to replace");
-        const std::string names = left_out(index.folder(index.root()));
-        return look::empty_state(*ui, "Search", names.empty() ? "Nothing found" : "Nothing found. Not searched: " + names);
-    }
     Element out = list.build(*ui, answer.results.rows(), [this](std::size_t number) { return row(number); });
     out.key(key).focusable();
     out.on_key([weak](int pressed, int action, int mods) {
@@ -274,6 +277,8 @@ void SearchView::start(const std::string& words) {
     m_state->question.wanted.words = first_line;
     m_state->ask_soon();
 }
+
+void SearchView::when_replaced(std::function<void()> then) { m_state->when_replaced(std::move(then)); }
 
 void SearchView::start_replacing(const std::string& words) {
     // Somebody who is in here has typed the words already.

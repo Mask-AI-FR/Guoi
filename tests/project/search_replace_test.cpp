@@ -4,7 +4,6 @@
 
 #include <doctest/doctest.h>
 
-#include <latch>
 #include <string>
 
 using namespace guoi;
@@ -237,15 +236,60 @@ TEST_CASE("a letter typed while the replacing is worked out does not move it to 
     desk.stage->type("cost");
     desk.stage->press(keys::kEnter, keys::kCtrl);
     REQUIRE(desk.sees("Replace 5 matches in 3 files?"));
-    // Every helper thread is busy until the letter is there.
-    std::latch typed(1);
-    for (int i = 0; i < 6; ++i) platform::in_background([&typed] { typed.wait(); });
-    desk.stage->press(keys::kEnter);
-    desk.type_in("shop/prices.py", "# PRICE = 3\n");
-    typed.count_down();
+    {
+        const test::SlowDisk slow;
+        desk.stage->press(keys::kEnter);
+        desk.type_in("shop/prices.py", "# PRICE = 3\n");
+    }
     CHECK(desk.sees("Replaced 4 matches in 2 files. prices.py was left alone: It changed after the search"));
     CHECK(desk.open_files[prices].text.str() == "# PRICE = 3\n");
     CHECK(desk.bakery.text("shop/prices.py") == "PRICE = 3\n");
+}
+
+TEST_CASE("whoever closes the folder in the middle of Replace all waits until every file is done") {
+    Desk desk;
+    desk.open();
+    if (!desk.stage->works()) return;
+    std::string closed;
+    desk.search->when_replaced([&] { closed += "at once, "; });
+    CHECK(closed == "at once, ");
+    desk.look_for("price");
+    REQUIRE(desk.sees("5 matches in 3 files"));
+    desk.stage->press('H', keys::kCtrl | keys::kShift);
+    desk.stage->type("cost");
+    desk.stage->press(keys::kEnter, keys::kCtrl);
+    REQUIRE(desk.sees("Replace 5 matches in 3 files?"));
+    {
+        const test::SlowDisk slow;
+        desk.stage->press(keys::kEnter);
+        desk.search->when_replaced([&] { closed += desk.bakery.text("web/cart.ts"); });
+        desk.stage->draw();
+        CHECK(closed == "at once, ");
+    }
+    CHECK(test::soon([&] { return closed == "at once, const cart = [];\nlet cost = 0;"; }));
+    CHECK(desk.bakery.text("shop/prices.py") == "cost = 3\n");
+}
+
+TEST_CASE("whoever closes the folder a second time does not wait for a disk that hangs") {
+    Desk desk;
+    desk.open();
+    if (!desk.stage->works()) return;
+    desk.look_for("price");
+    REQUIRE(desk.sees("5 matches in 3 files"));
+    desk.stage->press('H', keys::kCtrl | keys::kShift);
+    desk.stage->type("cost");
+    desk.stage->press(keys::kEnter, keys::kCtrl);
+    REQUIRE(desk.sees("Replace 5 matches in 3 files?"));
+    std::string closed;
+    {
+        const test::SlowDisk slow;
+        desk.stage->press(keys::kEnter);
+        desk.search->when_replaced([&] { closed += "first"; });
+        desk.search->when_replaced([&] { closed += "second"; });
+        CHECK(closed == "second");
+    }
+    CHECK(desk.sees("Replaced 5 matches in 3 files"));
+    CHECK(closed == "second");
 }
 
 TEST_CASE("the keyboard goes back to the field when the last result is replaced") {

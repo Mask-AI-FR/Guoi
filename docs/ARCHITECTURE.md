@@ -306,6 +306,8 @@ stopped (`MERGE_HEAD` and the like). Without it, every changed file is copied.
 * Replacing reads each closed file again and writes it only when the match is
   still the one on screen. Files that changed in between are left alone and
   named. Open files are changed in the editor, where it can be undone.
+  `SearchView::when_replaced()` tells when all of it is done: whoever closes the
+  folder before that would leave the old words in some of the files.
 * The list of results follows the disk, and what somebody types or takes back in
   an open file: what changed is searched again by itself, after "Stop" only the
   files in the list. What was replaced stays out of the list until somebody asks

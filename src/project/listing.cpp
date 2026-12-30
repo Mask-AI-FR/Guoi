@@ -48,6 +48,8 @@ Entry entry_of(DIR* folder, const dirent& raw) {
 
 // A link that leads to a folder it is in itself would never end.
 bool leads_back(const std::string& path) {
+    struct stat info {};
+    if (::lstat(path.c_str(), &info) != 0 || !S_ISLNK(info.st_mode)) return false;
     const std::string there = real_path(path);
     const std::string here = real_path(std::filesystem::path(path).parent_path().string());
     return !there.empty() && is_inside(here, there);
@@ -88,8 +90,7 @@ bool is_inside(std::string_view path, std::string_view folder) {
 Listing read_folder(const std::string& path, const RulesPtr& above) {
     Listing out;
     out.rules = above;
-    struct stat info {};
-    if (::lstat(path.c_str(), &info) == 0 && S_ISLNK(info.st_mode) && leads_back(path)) {
+    if (leads_back(path)) {
         out.trouble = "This link leads back to a folder above it";
         return out;
     }
