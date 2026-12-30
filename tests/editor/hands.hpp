@@ -31,7 +31,7 @@ public:
     float width() const override { return 800; }
     float height() const override { return 420; }
     int held_modifiers() const override { return held; }
-    void request_repaint() override {}
+    void request_repaint() override { asked = true; }
     void show_overlay(std::string, const bamboo::Props&, float, float) override {}
     void hide_overlay() override {}
     void request_focus(std::string key) override { focus = std::move(key); }
@@ -50,6 +50,7 @@ public:
     bamboo::PointerPosition pointer;
     std::map<std::string, float> scroll;
     int held = 0;
+    bool asked = false; // for a new drawing
     bamboo::ime::ImeService* input_method = nullptr;
 
 private:
@@ -90,6 +91,7 @@ public:
     void right_click(At at);
     bool wheel(float dx, float dy, int mods = 0); // true when the editor took it
     void glide(float distance); // the text moves up on the screen, before it is built again
+    void scroll_to(float top);  // with the scroll bar
     void rest(At at);      // moves the pointer there without pressing
     void leave_code();
     // The pointer lies there now, but nobody moved it: the window came to it.
@@ -102,6 +104,9 @@ public:
 
     // Builds the view again, as the window does after each of the above.
     void build();
+    // The window builds only when somebody asks. True when the picture became
+    // another one without that: a person would not see it before the next key.
+    [[nodiscard]] bool changed_silently() const { return m_silently; }
     [[nodiscard]] float scrolled() { return ui.scroll_offset("test/scroll"); }
     [[nodiscard]] std::pair<float, float> pixel(At at);
     // Everything written on the screen, row after row, and the boxes behind it.
@@ -128,6 +133,8 @@ private:
     bamboo::Rect m_area; // the place of the code in the window
     std::uint32_t m_generation = 0;
     bool m_placed = false;
+    std::size_t m_picture = 0; // all that could be seen after the last build
+    bool m_silently = false;
     std::vector<std::function<void()>> m_waiting;
 };
 

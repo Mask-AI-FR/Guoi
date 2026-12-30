@@ -81,13 +81,10 @@ bamboo::Rect fold_button(const Pane& pane, int line) {
 }
 
 Scene scene_of(Pane& pane) {
-    Scene scene{pane, std::max(pane.screen.first_row() - Screen::kSpareRows, 0), {}, {}, pane.screen.area().w, composing(pane)};
+    const auto [first, end] = pane.screen.drawn_rows();
+    Scene scene{pane, first, {}, {}, pane.screen.area().w, composing(pane)};
     if (scene.width <= 0) scene.width = pane.ui ? pane.ui->width() : 0;
-    const int end = std::min(pane.screen.last_row() + Screen::kSpareRows + 1, pane.layout.rows());
-    for (int row = scene.first_row; row < end; ++row) {
-        scene.rows.push_back(pane.layout.row(row));
-        if (scene.rows.back().last) pane.screen.seen(pane.layout.line(scene.rows.back().line).cells());
-    }
+    for (int row = first; row < end; ++row) scene.rows.push_back(pane.layout.row(row));
     if (scene.rows.empty()) return scene;
     scene.bars = bars(pane.syntax.symbols(), pane.syntax.folds(), pane.text(), scene.rows.front().line, scene.rows.back().line);
     return scene;

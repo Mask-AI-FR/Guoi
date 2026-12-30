@@ -94,6 +94,10 @@ int Screen::last_row() const {
     return std::clamp(row, 0, std::max(m_layout.rows() - 1, 0));
 }
 
+std::pair<int, int> Screen::drawn_rows() const {
+    return {std::max(first_row() - kSpareRows, 0), std::min(last_row() + kSpareRows + 1, m_layout.rows())};
+}
+
 int Screen::row_at(float y) const { return static_cast<int>(std::floor((y + scroll_y() - top_of(0)) / m_sizes.row)); }
 
 text::Position Screen::place_at(float x, float y) const {
@@ -162,18 +166,22 @@ float Screen::left_for(const Wish& wish) const {
 }
 
 void Screen::settle() {
-    // The long line that was scrolled to may be gone, or go on below now.
-    if (m_widest > 0) scroll_x_to(m_left);
     if (m_wish && m_area.h > 0) {
         const Wish wish = *std::exchange(m_wish, std::nullopt);
-        seen(m_layout.spot(wish.place).cell);
         m_wanted_top = top_for(wish);
-        scroll_x_to(left_for(wish));
+        m_left = left_for(wish);
     }
-    if (!m_wanted_top || !m_ui) return;
-    const float most = std::max(content_height() - height(), 0.0f);
-    m_ui->set_scroll_offset(m_scroll_key, std::round(std::clamp(*m_wanted_top, 0.0f, most)));
-    m_wanted_top.reset();
+    if (m_wanted_top && m_ui) {
+        const float most = std::max(content_height() - height(), 0.0f);
+        m_ui->set_scroll_offset(m_scroll_key, std::round(std::clamp(*m_wanted_top, 0.0f, most)));
+        m_wanted_top.reset();
+    }
+    // The long line that was scrolled to may be gone, or go on below now. This
+    // must be known before anything is drawn: later the text would jump.
+    if (!std::exchange(m_widest_known, true)) m_widest = 0;
+    const auto [first, end] = drawn_rows();
+    for (int row = first; row < end; ++row) m_widest = std::max(m_widest, m_layout.line(m_layout.row(row).line).cells());
+    scroll_x_to(m_left);
 }
 
 } // namespace guoi::editor

@@ -8,6 +8,7 @@
 
 #include <optional>
 #include <string>
+#include <utility>
 
 namespace guoi::editor {
 
@@ -59,13 +60,14 @@ public:
     // A wheel turn glides for a moment, and nothing new is drawn meanwhile.
     // What the user types must be seen at once, so it ends the glide.
     void stop_gliding();
-    void seen(int cells) { m_widest = std::max(m_widest, cells); } // how wide the text is, as far as known
-    void forget_widest() { m_widest = 0; }
+    void forget_widest() { m_widest_known = false; } // the text changed: settle() measures it again
     [[nodiscard]] float widest_x() const; // the most that scroll_x can be
 
     [[nodiscard]] int first_row() const; // the first one seen, even in part
     [[nodiscard]] int top_row() const;   // the same, but one that is cut in half does not count
     [[nodiscard]] int last_row() const;
+    // The rows to draw, those just outside the window too: first and one past the last.
+    [[nodiscard]] std::pair<int, int> drawn_rows() const;
     [[nodiscard]] int row_at(float y) const; // in the code area; may be outside the text
 
     [[nodiscard]] text::Position place_at(float x, float y) const;
@@ -110,7 +112,8 @@ private:
     bamboo::Rect m_area{};
     float m_left = 0;
     float m_room = 0; // free space above the text
-    int m_widest = 0;
+    int m_widest = 0; // in cells, of the lines drawn since the text changed
+    bool m_widest_known = false;
     std::optional<float> m_wanted_top; // taken over at the next build
     std::optional<Wish> m_wish;
 };

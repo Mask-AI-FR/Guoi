@@ -98,6 +98,10 @@ only while building calls `look::hold_typing()` when it opens.
 * What somebody reads stays where it is. When the letters get bigger, a panel
   opens or parts are folded, the line of the caret keeps its place in the window,
   or the line at the top when the caret is not seen (`Pane::keep_place`).
+* Where the text is scrolled to is settled before anything is drawn
+  (`Screen::settle`). What came out only while drawing would show at the next
+  drawing, and nobody asks for that one. The random test of the editor fails when
+  the screen changes although nobody asked.
 * The find bar and the cards (suggestions, help) are neighbours of the code, not
   inside it: a press inside the code takes the keyboard. Cards may hang over the
   edge of the code, so nothing around a `View` may clip. They never cover each

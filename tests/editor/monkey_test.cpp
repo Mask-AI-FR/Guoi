@@ -77,14 +77,14 @@ public:
 
     // Does one thing and says which.
     std::string act() {
-        static constexpr std::array<std::pair<std::string_view, void (Monkey::*)()>, 25> kThings = {{
+        static constexpr std::array<std::pair<std::string_view, void (Monkey::*)()>, 26> kThings = {{
             {"type", &Monkey::type}, {"type", &Monkey::type}, {"type", &Monkey::type}, {"type", &Monkey::type},
             {"key", &Monkey::key}, {"key", &Monkey::key}, {"key", &Monkey::key}, {"key", &Monkey::key}, {"key", &Monkey::key},
             {"command", &Monkey::command}, {"command", &Monkey::command}, {"command", &Monkey::command}, {"command", &Monkey::command},
             {"click", &Monkey::click}, {"click", &Monkey::click}, {"drag", &Monkey::drag}, {"margin", &Monkey::margin},
             {"scroll", &Monkey::scroll}, {"options", &Monkey::options}, {"edits from outside", &Monkey::outside},
             {"another text on disk", &Monkey::disk}, {"snippet", &Monkey::snippet}, {"pointer", &Monkey::pointer}, {"card and marks", &Monkey::extras},
-            {"another size", &Monkey::resize},
+            {"another size", &Monkey::resize}, {"told by others", &Monkey::told},
         }};
         const auto& [name, thing] = kThings[static_cast<std::size_t>(number(0, static_cast<int>(kThings.size()) - 1))];
         m_said = name;
@@ -152,7 +152,15 @@ private:
     void margin() { m_hands.click_pixel(static_cast<float>(number(-3, 58)), static_cast<float>(number(-20, 820)), mods()); }
     void scroll() {
         if (m_hands.wheel(static_cast<float>(number(-3, 3)), static_cast<float>(number(-3, 3)), mods())) return;
-        m_hands.ui.set_scroll_offset("test/scroll", static_cast<float>(number(0, 900)));
+        m_hands.scroll_to(static_cast<float>(number(0, 900)));
+    }
+    void told() { // what the window and smart help do with a view
+        switch (number(0, 3)) {
+        case 0: m_hands.view.insert(number(0, 1) == 0 ? "two\nlines" : "word"); break;
+        case 1: m_hands.view.select(range()); break;
+        case 2: m_hands.view.scroll_to_line(number(-2, 60)); break;
+        default: m_hands.view.focus();
+        }
         m_hands.build();
     }
     void options() {
@@ -251,7 +259,8 @@ void play(unsigned seed, int steps) {
     std::string story;
     const auto trouble = [&] {
         const std::string heard = follower.known() == hands.text() ? "" : "a change nobody heard of";
-        return follower.trouble() + trouble_with(hands.document) + trouble_with_cards(hands) + heard;
+        const std::string seen = hands.changed_silently() ? "another picture, and nobody asked for a new drawing" : "";
+        return follower.trouble() + trouble_with(hands.document) + trouble_with_cards(hands) + heard + seen;
     };
     for (int step = 0; step < steps; ++step) {
         const std::string did = monkey.act();

@@ -66,6 +66,22 @@ const syntax::Language& language_of(std::string_view file) {
     return syntax::plain_text();
 }
 
+// Words, places and colours, as one number.
+std::size_t picture_of(const bamboo::Frame& frame) {
+    std::size_t out = 0;
+    const auto add = [&out](auto value) { out = (out * 1000003) ^ std::hash<decltype(value)>{}(value); };
+    for (bamboo::NodeId id = 0; id < static_cast<bamboo::NodeId>(frame.node_count()); ++id) {
+        const bamboo::Node& node = frame.node(id);
+        add(std::string_view(node.text));
+        for (const float edge : {node.style.left, node.style.top, node.style.width.value, node.style.height.value}) add(edge);
+        for (const float part : {node.style.bg.r, node.style.bg.g, node.style.bg.b, node.style.bg.a}) add(part);
+        for (const bamboo::RectPaint& paint : node.paint_rects) {
+            for (const float edge : {paint.rect.x, paint.rect.y, paint.rect.w, paint.rect.h}) add(edge);
+        }
+    }
+    return out;
+}
+
 } // namespace
 
 Hands::Hands(std::string_view marked, const std::string& file, const editor::Options& options) : Hands(marked, language_of(file), options) {}
@@ -76,12 +92,12 @@ Hands::Hands(std::string_view marked, const syntax::Language& language, const ed
 }
 
 Hands::Hands(const text::Text& text, const syntax::Language& language, const editor::Options& options)
-    : document(text), syntax(language, [] {}), view("test", document, syntax) {
+    : document(text), syntax(language, [this] { ui.asked = true; }), view("test", document, syntax) {
     syntax.reset(document.text());
     document.listen([this](const text::Text& now, const std::vector<text::Change>& changes) { syntax.changed(now, changes); });
     view.set_options(options);
     look::set_window(ui); // messages ask it where the pointer is
-    platform::set_window_hooks({[] {}, [] {}, [this](float, std::function<void()> task) { m_waiting.push_back(std::move(task)); }});
+    platform::set_window_hooks({[] {}, [this] { ui.asked = true; }, [this](float, std::function<void()> task) { m_waiting.push_back(std::move(task)); }});
     view.focus();
     build();
     build(); // the first one did not know how big the window is
@@ -94,12 +110,15 @@ Hands::~Hands() {
 }
 
 void Hands::build() {
+    const bool asked = std::exchange(ui.asked, false);
     bamboo::detail::set_frame(&m_frame);
     m_frame.begin(ui.width(), ui.height(), ++m_generation);
     const bamboo::Element built = view.build(ui);
     (void)built;
     if (!m_placed) lay_out({0, 0, ui.width(), ui.height()});
     m_placed = true;
+    const std::size_t before = std::exchange(m_picture, picture_of(m_frame));
+    if (!asked && before != m_picture) m_silently = true;
     tell_pointer();
 }
 
@@ -241,6 +260,12 @@ void Hands::glide(float distance) {
     for (bamboo::NodeId id = 0; id < static_cast<bamboo::NodeId>(m_frame.node_count()); ++id) {
         if (const auto tell = m_frame.node(id).on_scroll) return tell(top, 0, 0, 0);
     }
+}
+
+void Hands::scroll_to(float top) {
+    ui.set_scroll_offset("test/scroll", top);
+    ui.asked = true;
+    build();
 }
 
 void Hands::rest(At at) {

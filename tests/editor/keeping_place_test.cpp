@@ -6,9 +6,11 @@
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <initializer_list>
 #include <string>
+#include <vector>
 
 using guoi::editor::Options;
 using guoi::text::Position;
@@ -233,7 +235,9 @@ TEST_CASE("a long line that is gone leaves no empty window") {
     reader.wheel(-10, 0);
     reader.document.replace_all(guoi::text::Text("all\nshort"));
     reader.build();
-    reader.build();
+    // At once: nobody asks for another drawing.
+    const std::vector<std::string> rows = reader.written();
+    CHECK(std::find(rows.begin(), rows.end(), "short") != rows.end());
     CHECK(reader.start_of_row(1) == Position{1, 0});
 }
 
@@ -248,4 +252,23 @@ TEST_CASE("lines that a server puts above the caret do not push it out of the wi
     reader.build();
     CHECK(reader.view.caret().line == 155);
     CHECK(reader.caret_in(420));
+}
+
+TEST_CASE("typing in the middle of a long line does not move the text sideways") {
+    Reader reader(std::string(400, 'a') + "\nshort");
+    reader.wheel(-40, 0);
+    const int left = reader.start_of_row(0).column;
+    REQUIRE(left > 60);
+    reader.caret_to({0, left + 30});
+    REQUIRE(reader.start_of_row(0).column == left);
+    reader.type("b");
+    CHECK(reader.start_of_row(0).column == left);
+    reader.press(guoi::keys::kLeft);
+    CHECK(reader.start_of_row(0).column == left);
+    reader.run("undo");
+    CHECK(reader.start_of_row(0).column == left);
+    // Both before the next drawing.
+    reader.view.insert("b");
+    reader.wheel(-1, 0);
+    CHECK(reader.start_of_row(0).column == left + 6);
 }
