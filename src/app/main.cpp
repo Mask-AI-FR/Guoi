@@ -3,6 +3,7 @@
 #include "window/window.hpp"
 
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <string_view>
 #include <system_error>
@@ -35,5 +36,10 @@ int main(int count, char** words) {
         if (std::filesystem::is_directory(word, error)) start.folder = std::filesystem::absolute(word, error).lexically_normal().string();
         else start.files.emplace_back(word);
     }
-    return guoi::window::run(start);
+    const int result = guoi::window::run(start);
+    // Helper threads may still read a file or an answer of Git; they only end
+    // with the program. A plain return would first take apart the lists they
+    // are reading. All that had to be finished is finished by now.
+    std::fflush(nullptr);
+    std::_Exit(result);
 }

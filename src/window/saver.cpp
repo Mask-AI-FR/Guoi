@@ -25,7 +25,9 @@ WriteJob job_for(const TextFile& file, const std::string& path) { return {path, 
 
 void Saver::save(TextFile& file, Then then) {
     if (file.path().empty()) return save_as(file, std::move(then));
-    if (file.writing()) return m_waiting.push_back({file.number(), std::move(then)});
+    // One after the other: the second would take what the first one wrote for
+    // the work of another program, and ask about it.
+    if (file.writing() || tidying(file)) return m_waiting.push_back({file.number(), std::move(then)});
     if (!file.unsaved()) return tell(then, true);
     tidy(file, std::move(then));
 }
@@ -57,17 +59,26 @@ void Saver::save_all(const std::vector<TextFile*>& files, Then then) {
     (*next)(0);
 }
 
+// A text that is still being tidied up is written as it is at the end of that.
+bool Saver::on_its_way(const TextFile& file) const { return tidying(file) || (file.writing() && !file.typed_since_try()); }
+
 void Saver::when_written(const TextFile& file, Then then) { m_watching.push_back({file.number(), std::move(then)}); }
 
 // ── Before writing ─────────────────────────────────────────────────────────
 
+bool Saver::tidying(const TextFile& file) const { return std::ranges::find(m_tidying, file.number()) != m_tidying.end(); }
+
+// The smart help answers once in any case, at the latest after some seconds and
+// then without a change: a server that hangs does not keep a text from the disk.
 void Saver::tidy(TextFile& file, Then then) {
-    auto go_on = m_lifetime.guard([this, file = file.weak_from_this(), then = std::move(then)] {
+    auto go_on = m_lifetime.guard([this, file = file.weak_from_this(), number = file.number(), then = std::move(then)] {
+        std::erase(m_tidying, number);
         const auto open = file.lock();
         if (!open) return;
         if (settings::current().trim_on_save) trim(*open);
         write(*open, job_for(*open, open->path()), then);
     });
+    m_tidying.push_back(file.number());
     if (settings::current().format_on_save) file.help().format(file.indent().size, file.indent().tabs, go_on);
     else go_on();
 }

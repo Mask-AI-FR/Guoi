@@ -30,12 +30,13 @@ int take_lock(const fs::path& folder, bool make) {
     return -1;
 }
 
-bool has_notes(const fs::path& folder) {
+// Yes when nobody can tell: such a folder is not thrown away.
+bool may_have_notes(const fs::path& folder) {
     std::error_code error;
-    for (const fs::directory_entry& entry : fs::directory_iterator(folder, error)) {
-        if (entry.path().extension() == kEnding) return true;
+    for (fs::directory_iterator at(folder, error), end; !error && at != end; at.increment(error)) {
+        if (at->path().extension() == kEnding) return true;
     }
-    return false;
+    return static_cast<bool>(error);
 }
 
 std::uint64_t number_of(const std::string& digits) {
@@ -82,7 +83,10 @@ std::unique_ptr<NoteFolder> NoteFolder::make(const fs::path& above) {
         const fs::path folder = above / (std::to_string(::getpid()) + "-" + std::to_string(attempt));
         if (::mkdir(folder.c_str(), 0700) != 0) continue;
         const int lock = take_lock(folder, true);
-        if (lock >= 0) return std::unique_ptr<NoteFolder>(new NoteFolder(folder, lock));
+        if (lock < 0) continue;
+        auto out = std::unique_ptr<NoteFolder>(new NoteFolder(folder, lock));
+        // Another window that starts just now may have taken it for an old, empty one.
+        if (fs::exists(folder / "lock", error)) return out;
     }
     return nullptr;
 }
@@ -90,13 +94,13 @@ std::unique_ptr<NoteFolder> NoteFolder::make(const fs::path& above) {
 std::vector<std::unique_ptr<NoteFolder>> NoteFolder::left_behind(const fs::path& above) {
     std::vector<std::unique_ptr<NoteFolder>> out;
     std::error_code error;
-    for (const fs::directory_entry& entry : fs::directory_iterator(above, error)) {
+    for (const fs::directory_entry& entry : platform::entries_in(above)) {
         if (!entry.is_directory(error)) continue;
         const int lock = take_lock(entry.path(), false);
         if (lock < 0) continue;
         auto folder = std::unique_ptr<NoteFolder>(new NoteFolder(entry.path(), lock));
-        if (!has_notes(entry.path())) folder->remove_all();
-        else if (!folder->read().empty()) out.push_back(std::move(folder));
+        if (may_have_notes(entry.path())) out.push_back(std::move(folder));
+        else folder->remove_all();
     }
     return out;
 }
@@ -112,17 +116,24 @@ void NoteFolder::remove(int number) const {
     fs::remove(m_path / (std::to_string(number) + std::string(kEnding)), error);
 }
 
-std::vector<Note> NoteFolder::read() const {
+std::vector<Note> NoteFolder::read() {
     std::vector<Note> out;
-    std::error_code error;
-    for (const fs::directory_entry& entry : fs::directory_iterator(m_path, error)) {
+    m_read.clear();
+    for (const fs::directory_entry& entry : platform::entries_in(m_path)) {
         if (entry.path().extension() != kEnding) continue;
         const platform::Result<std::string> bytes = platform::read_file(entry.path());
-        if (!bytes) continue;
-        // A note that makes no sense stays where it is: a person may still read it.
-        if (std::optional<Note> note = note_from_bytes(*bytes)) out.push_back(std::move(*note));
+        std::optional<Note> note = bytes ? note_from_bytes(*bytes) : std::nullopt;
+        if (!note) continue;
+        out.push_back(std::move(*note));
+        m_read.push_back(entry.path());
     }
     return out;
+}
+
+void NoteFolder::remove_read() {
+    std::error_code error; // what stays is offered again the next time
+    for (const fs::path& note : std::exchange(m_read, {})) fs::remove(note, error);
+    if (!may_have_notes(m_path)) remove_all();
 }
 
 void NoteFolder::remove_all() const {

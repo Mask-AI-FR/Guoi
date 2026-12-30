@@ -90,7 +90,7 @@ void Recovery::take_over(std::vector<std::unique_ptr<NoteFolder>> left_behind) {
     m_disk.add([old, place = m_place] {
         // The old notes are the only copy when the new ones could not be written.
         if (!place->failed) {
-            for (const auto& folder : *old) folder->remove_all();
+            for (const auto& folder : *old) folder->remove_read();
         }
         old->clear();
     });

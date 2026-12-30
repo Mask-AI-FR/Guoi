@@ -1,6 +1,7 @@
 #include "window/window.hpp"
 
 #include "look/widgets.hpp"
+#include "lsp/farewell.hpp"
 #include "platform/tasks.hpp"
 #include "settings/settings.hpp"
 #include "window/beginning.hpp"
@@ -88,6 +89,7 @@ int run(const Start& start) {
     bamboo::before_window_ends([&opening] { opening.end(); });
     const int result = bamboo::App::run(options, [&opening](bamboo::Ui& ui) { return opening.window_for(ui).build(); });
     settings::finish();
+    lsp::wait_for_farewells();
     return result;
 }
 

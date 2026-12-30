@@ -46,14 +46,8 @@ Element search_box(Ui& ui, const TitleBar& bar) {
     return out;
 }
 
-float run_button_ends(const Ui& ui, const TitleBar& bar) {
-    const float buttons = bar.desktop.minimize ? 3 : 2;
-    return ui.width() - kRightEdge - buttons * kWindowButton - (buttons - 1) * kWindowGap - kBesideRun;
-}
-
 // Run and the small arrow beside it are one piece: the arrow chooses what runs.
 Element run_button(Ui& ui, const TitleBar& bar) {
-    const float right = run_button_ends(ui, bar);
     Element start = div().flex_row().items_center().gap(6).h(px(kControl)).pl(9).pr(bar.room.run_word ? 8 : 6).rounded(8);
     start.child(look::icon(bar.running ? "RecordStop" : "Play", 14, tokens().text));
     if (bar.room.run_word) start.child(look::label(bar.running ? "Stop" : "Run", tokens().text));
@@ -63,7 +57,7 @@ Element run_button(Ui& ui, const TitleBar& bar) {
 
     Element choose = div().flex_row().items_center().justify_center().w(px(22)).h(px(kControl)).rounded(8);
     choose.child(look::icon("ChevronDown", 12, tokens().soft));
-    choose.on_click([open = bar.run_menu, right] { open(right - 240, kMenuTop); }).cursor(bamboo::Cursor::Hand);
+    choose.on_click(bar.run_menu).cursor(bamboo::Cursor::Hand);
     hover_colour(choose, tokens().pick);
     look::tip(ui, choose, bar.choose_tip);
 
@@ -99,6 +93,11 @@ Element window_buttons(Ui& ui, bamboo::WindowAbilities desktop) {
 }
 
 } // namespace
+
+float run_button_end(const Ui& ui, bamboo::WindowAbilities desktop) {
+    const float buttons = desktop.minimize ? 3 : 2;
+    return ui.width() - kRightEdge - buttons * kWindowButton - (buttons - 1) * kWindowGap - kBesideRun;
+}
 
 Element title_bar(Ui& ui, const TitleBar& bar) {
     Element out = div().flex_row().items_center().h(px(look::kTitleBar)).shrink(0).pr(kRightEdge);

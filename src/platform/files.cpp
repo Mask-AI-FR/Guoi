@@ -300,6 +300,15 @@ Result<Done> write_private_file(const fs::path& path, std::string_view bytes) {
     return write(path, bytes, 0600);
 }
 
+std::vector<fs::directory_entry> entries_in(const fs::path& folder) {
+    std::vector<fs::directory_entry> out;
+    std::error_code error;
+    // A plain `for (entry : directory_iterator)` throws when the disk goes away in
+    // the middle, and in a helper thread that would end the app.
+    for (fs::directory_iterator at(folder, error), end; !error && at != end; at.increment(error)) out.push_back(*at);
+    return out;
+}
+
 std::uint64_t stamp(const fs::path& path) {
     struct stat info {};
     if (::stat(path.c_str(), &info) != 0) return 0;

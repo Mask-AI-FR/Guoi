@@ -42,12 +42,17 @@ public:
 
     [[nodiscard]] bool write(int number, const Note& note) const;
     void remove(int number) const;
-    [[nodiscard]] std::vector<Note> read() const;
+    // A file that cannot be read, or makes no sense, is left out here.
+    [[nodiscard]] std::vector<Note> read();
+    // Takes away what read() gave. What it left out stays where it is: a person
+    // may still find their words in it.
+    void remove_read();
     void remove_all() const;
 
 private:
     NoteFolder(std::filesystem::path path, int lock) : m_path(std::move(path)), m_lock(lock) {}
     std::filesystem::path m_path;
+    std::vector<std::filesystem::path> m_read;
     int m_lock;
 };
 

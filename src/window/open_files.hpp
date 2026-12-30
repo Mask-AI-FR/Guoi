@@ -54,7 +54,8 @@ public:
     void reopen();
 
     // This text is about to be written under another name. A tab that already
-    // shows that file goes: it was agreed that its text is replaced.
+    // shows that file goes: it was agreed that its text is replaced. Words in it
+    // that nobody saved stay, as a new text.
     void placed(TextFile& file, const std::string& path);
     // A file or a folder has another name now.
     void moved(const std::string& from, const std::string& to);
@@ -79,6 +80,7 @@ private:
     void ask_about_size(Request request, std::uintmax_t size);
     void give_up(const Request& request, const std::string& reason);
     void finish(const Request& request, int number, std::shared_ptr<Page> page);
+    void give_way(int tab);
     [[nodiscard]] std::shared_ptr<Page> make_page(const std::string& path, Content content);
     [[nodiscard]] std::shared_ptr<TextFile> make_text(const std::string& path, TextContent content);
     void typed(TextFile& file);

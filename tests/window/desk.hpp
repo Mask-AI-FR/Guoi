@@ -2,6 +2,7 @@
 // here, and the test answers.
 #pragma once
 
+#include "lsp/recipe.hpp"
 #include "lsp/servers.hpp"
 #include "platform/tasks.hpp"
 #include "window/closing.hpp"
@@ -25,14 +26,16 @@ struct Desk {
     TemporaryFolder folder;
     std::deque<look::Question> questions;
     std::vector<std::string> messages;
+    std::vector<std::string> typed; // where the texts are that the notes for a crash hear about
     std::vector<std::function<void()>> timers;
     std::string place_for_new; // what the person answers to "where?"
+    std::vector<lsp::Recipe> recipes; // none: no smart help, whatever this computer has
 
-    lsp::Servers servers{folder.path(), {[](const std::string&) {}, [] {}, [](const std::vector<lsp::FileEdit>&) { return false; }}};
+    lsp::Servers servers{folder.path(), {[](const std::string&) {}, [] {}, [](const std::vector<lsp::FileEdit>&) { return false; }}, &recipes};
     window::OpenFiles files{servers,
                             {.changed = [] {},
                              .shown = [] {},
-                             .typed = [](window::TextFile&) {},
+                             .typed = [this](window::TextFile& file) { typed.push_back(file.path()); },
                              .closing = [](window::TextFile&) {},
                              .ask = [this](look::Question question) { questions.push_back(std::move(question)); },
                              .say = [this](std::string words, bool) { messages.push_back(std::move(words)); }},
@@ -51,7 +54,7 @@ struct Desk {
                             .say = [this](std::string words, bool) { messages.push_back(std::move(words)); },
                             .changed = [] {}}};
 
-    Desk() {
+    explicit Desk(std::vector<lsp::Recipe> smart_help = {}) : recipes(std::move(smart_help)) {
         platform::set_window_hooks({[] {}, [] {}, [this](float, std::function<void()> task) { timers.push_back(std::move(task)); }});
     }
     ~Desk() {

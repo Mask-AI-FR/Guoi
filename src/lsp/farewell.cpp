@@ -18,19 +18,9 @@ struct Door {
     int leaving = 0;
 };
 
-// Runs when the app ends: main() has returned, the window is gone.
-struct LastLook {
-    Door& door;
-    ~LastLook() {
-        std::unique_lock lock(door.mutex);
-        door.empty.wait_for(lock, kAtTheEnd, [this] { return door.leaving == 0; });
-    }
-};
-
 Door& door() {
     // Never destroyed: a thread that takes longer may still come by.
     static auto* only = new Door;
-    static const LastLook last_look{*only};
     return *only;
 }
 
@@ -57,6 +47,12 @@ void see_off(std::unique_ptr<platform::Process> process) {
             std::this_thread::sleep_for(std::chrono::milliseconds(20));
         }
     });
+}
+
+void wait_for_farewells() {
+    Door& out = door();
+    std::unique_lock lock(out.mutex);
+    out.empty.wait_for(lock, kAtTheEnd, [&out] { return out.leaving == 0; });
 }
 
 } // namespace guoi::lsp

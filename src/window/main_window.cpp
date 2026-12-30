@@ -114,7 +114,7 @@ TitleBar MainWindow::State::title(const Layout& layout) {
     out.folder_menu = [this](float x, float y) { open_folder_menu(now, x, y); };
     out.find = [this] { now.palette.open(); };
     out.run = [this] { now.runner.running() ? now.runner.stop() : now.runner.start(); };
-    out.run_menu = [this](float x, float y) { now.runner.open_menu(x, y); };
+    out.run_menu = [this] { open_run_menu(now); };
     return out;
 }
 

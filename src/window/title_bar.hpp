@@ -24,8 +24,11 @@ struct TitleBar {
     std::function<void(float x, float y)> folder_menu;
     std::function<void()> find;
     std::function<void()> run; // or stop, while it is running
-    std::function<void(float x, float y)> run_menu;
+    std::function<void()> run_menu;
 };
 [[nodiscard]] bamboo::Element title_bar(bamboo::Ui& ui, const TitleBar& bar);
+
+// Where the Run button ends on the right; its menu ends there too.
+[[nodiscard]] float run_button_end(const bamboo::Ui& ui, bamboo::WindowAbilities desktop);
 
 } // namespace guoi::window

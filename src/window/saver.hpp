@@ -36,11 +36,14 @@ public:
     void save_as(TextFile& file, Then then = {});
     // One after the other. Stops at the first that does not work.
     void save_all(const std::vector<TextFile*>& files, Then then = {});
-    // For a text that is being written right now: says how that ends.
+    // True when all that was typed so far reaches the disk without another key.
+    [[nodiscard]] bool on_its_way(const TextFile& file) const;
+    // For such a text: says how that ends.
     void when_written(const TextFile& file, Then then);
 
 private:
     using File = std::weak_ptr<TextFile>; // it can be closed while we wait
+    [[nodiscard]] bool tidying(const TextFile& file) const;
     void tidy(TextFile& file, Then then);
     void trim(TextFile& file);
     void write(TextFile& file, WriteJob job, Then then);
@@ -57,6 +60,7 @@ private:
     };
     [[nodiscard]] static std::vector<Then> taken(std::vector<Waiting>& line, int number);
     Hooks m_hooks;
+    std::vector<int> m_tidying;      // numbers of texts that are written when that is done
     std::vector<Waiting> m_waiting;  // to save it once more
     std::vector<Waiting> m_watching; // only to hear how the write ends
     Lifetime m_lifetime;

@@ -243,6 +243,8 @@ TEST_CASE("the page installs, removes, and says where the others come from" * kS
     REQUIRE(bar.sees("Remove"));
     CHECK(bar.stage->shows("Helper 1.0"));
     REQUIRE(bar.stage->click("Remove"));
+    // Waiting for "Install" would not wait: the sentence at the top of the page has that word all the time.
+    CHECK(test::until(*bar.stage, [&] { return !bar.stage->shows("Remove"); }));
     CHECK(bar.sees("Install"));
     CHECK(fs::is_empty(bar.own.path() / "data" / "guoi" / "servers"));
 }

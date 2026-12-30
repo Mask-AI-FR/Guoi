@@ -124,11 +124,11 @@ void Runner::launch(const std::string& command) {
     }));
 }
 
-void Runner::open_menu(float x, float y) {
-    guess([this, x, y](const Guesses& guesses) { show_menu(x, y, guesses); });
+void Runner::open_menu(float right, float y) {
+    guess([this, right, y](const Guesses& guesses) { show_menu(right, y, guesses); });
 }
 
-void Runner::show_menu(float x, float y, const Guesses& guesses) {
+void Runner::show_menu(float right, float y, const Guesses& guesses) {
     const RunChoice& now = m_workspace().run_choice();
     std::vector<look::MenuItem> items;
     const auto known = [&guesses](const std::string& command) {
@@ -156,7 +156,7 @@ void Runner::show_menu(float x, float y, const Guesses& guesses) {
     items.push_back({.words = "Another command", .icon = "Pencil", .run = m_lifetime.guard([this, start_with] {
         ask(start_with.command.empty() ? Guesses{} : Guesses{start_with});
     })});
-    look::open_menu(x, y, std::move(items));
+    look::open_menu_ending_at(right, y, std::move(items));
 }
 
 } // namespace guoi::window

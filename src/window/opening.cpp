@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
+#include <iterator>
 #include <system_error>
 #include <utility>
 
@@ -117,11 +118,11 @@ struct LeftBehind {
 };
 LeftBehind find_left_behind() {
     LeftBehind out;
-    out.folders = NoteFolder::left_behind(platform::state_folder() / "unsaved");
-    for (const auto& folder : out.folders) {
-        for (Note& note : folder->read()) out.notes.push_back(std::move(note));
-        // Nothing to give back: such a folder only takes room.
-        if (out.notes.empty()) folder->remove_all();
+    for (auto& folder : NoteFolder::left_behind(platform::state_folder() / "unsaved")) {
+        std::vector<Note> notes = folder->read();
+        if (notes.empty()) continue;
+        std::ranges::move(notes, std::back_inserter(out.notes));
+        out.folders.push_back(std::move(folder));
     }
     return out;
 }
@@ -238,7 +239,7 @@ void offer_unsaved_texts(WindowState& state) {
         const auto bring = [&state, left] { state.workspace->bring_back(std::move(left->notes), std::move(left->folders)); };
         const auto forget = [left] {
             platform::in_background([left] {
-                for (const auto& folder : left->folders) folder->remove_all();
+                for (const auto& folder : left->folders) folder->remove_read();
             });
         };
         // Escape keeps them for the next time.

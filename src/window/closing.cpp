@@ -54,7 +54,7 @@ void Closing::leave(const std::function<void()>& then) {
 // and a question about them would be out of date before it is read. Whoever
 // closes a second time, because a slow disk takes long, is asked after all.
 bool Closing::waits(const std::vector<TextFile*>& unsaved, const std::function<void()>& again) {
-    const auto on_its_way = [](const TextFile* file) { return file->writing() && !file->typed_since_try(); };
+    const auto on_its_way = [this](const TextFile* file) { return m_saver.on_its_way(*file); };
     if (std::exchange(m_waits, false) || !std::ranges::all_of(unsaved, on_its_way)) return false;
     m_waits = true;
     m_saver.when_written(*unsaved.front(), m_lifetime.guard([this, again](bool saved) {

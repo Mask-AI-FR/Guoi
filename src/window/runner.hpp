@@ -21,8 +21,8 @@ public:
     void start();
     void stop();
     [[nodiscard]] bool running() const;
-    // Every command that would make sense here, and one's own.
-    void open_menu(float x, float y);
+    // Every command that would make sense here, and one's own. The menu ends at `right`.
+    void open_menu(float right, float y);
     [[nodiscard]] std::string tip() const; // what a press on the button does now
     void ended(int code);
 
@@ -34,7 +34,7 @@ private:
     void ask(const Guesses& guesses);
     void choose(RunChoice choice);
     void launch(const std::string& command);
-    void show_menu(float x, float y, const Guesses& guesses);
+    void show_menu(float right, float y, const Guesses& guesses);
 
     std::function<Workspace&()> m_workspace;
     Lifetime m_lifetime;

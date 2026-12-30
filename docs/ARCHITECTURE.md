@@ -76,20 +76,30 @@ corners stay filled. A window that fills the screen has square ones.
 * **Saving never loses words.** A text counts as saved only once the new file is
   in its place. Before that, the file is compared with how it was last read or
   written (`write_text`): when somebody else changed it, the user decides. A
-  file that changed on disk replaces only a text that nobody touched here.
+  file that changed on disk replaces only a text that nobody touched here. When a
+  text is saved over a file that is open with unsaved words, those become a new
+  text.
 * Words that are not saved are on the disk too, a second after the last letter,
   in `~/.local/state/guoi/unsaved/` (`Recovery`). Each window has a folder there
   with a lock. The system lets go of the lock however the program ends, so the
-  next start knows which texts to offer again.
+  next start knows which texts to offer again. What it cannot read stays there.
 * **Run starts nothing out of a folder before somebody has seen the command.**
   What was chosen is kept with the tabs of that folder in Guoi's own state
   folder, never in the project, so nothing from outside can put a command there.
 * Every view a text ever gets has the same name. The window keeps the keyboard
   and the place in the text under it, also when the first save makes the text
   another language and so gives it a new view.
+* The desktop decides what a window can do (`bamboo::window_abilities`). niri
+  has no minimising, and it lets X11 programs fill the screen only as full
+  screen. There the title bar has no button to minimise, and its square and a
+  double click use full screen: no button does nothing.
 * What holds on to the window (`Ui&`) ends before the window does
   (`bamboo::before_window_ends`), and after it is off the screen: closing takes
   no time to look at.
+* The program ends with `std::_Exit`, after the last settings are on the disk and
+  the language servers had a moment to leave (`lsp::wait_for_farewells`). A
+  helper thread that is still reading ends with it. A plain `return` would take
+  apart the lists it reads from first.
 
 ## The code on screen
 

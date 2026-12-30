@@ -6,6 +6,7 @@
 #include "settings/settings.hpp"
 #include "syntax/language.hpp"
 #include "window/commands.hpp"
+#include "window/title_bar.hpp"
 #include "window/view_actions.hpp"
 
 #include <algorithm>
@@ -107,7 +108,9 @@ void open_tab_menu(WindowState& state, int tab, float x, float y) {
     look::open_menu(x, y, std::move(items));
 }
 
-void open_run_menu(WindowState& state) { state.runner.open_menu(state.ui.width() - 106 - 240, look::kTitleBar - 5); }
+void open_run_menu(WindowState& state) {
+    state.runner.open_menu(run_button_end(state.ui, bamboo::window_abilities(state.ui)), look::kTitleBar - 5);
+}
 
 void show_branches(WindowState& state) {
     const auto repository = state.workspace->parts().repositories->current();

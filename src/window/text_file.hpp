@@ -79,7 +79,7 @@ public:
     void set_format(text::Format format);
     [[nodiscard]] std::uint64_t stamp() const { return m_stamp; } // 0: no file yet
     [[nodiscard]] bool gone() const { return m_gone; }
-    void set_rescued(); // typed before a crash, and never written
+    void set_rescued(); // typed before a crash or in a file that has another text now, and never written
     // Somebody deleted the file: the text here is now the only one. Or it is back.
     void set_gone(bool gone);
     // From here on the text counts as saved, but only when wrote() says so too.

@@ -177,7 +177,7 @@ std::vector<KnownPlace> known_places(const std::vector<std::string>& before) {
     // Where Linux puts disks and sticks that were plugged in.
     const char* user = std::getenv("USER");
     for (const std::string& above : {"/run/media/" + std::string(user ? user : ""), std::string("/mnt")}) {
-        for (const fs::directory_entry& disk : fs::directory_iterator(above, error)) add(disk.path().string(), {}, "HardDrive");
+        for (const fs::directory_entry& disk : platform::entries_in(above)) add(disk.path().string(), {}, "HardDrive");
     }
     return out;
 }

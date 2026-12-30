@@ -17,6 +17,9 @@ constexpr float kPatience = 0.25f;
 
 std::string name_of(const std::string& path) { return std::filesystem::path(path).filename().string(); }
 
+// What a tab says when its words belonged to a file that has others now.
+std::string another_text_of(const std::string& path) { return name_of(path) + ", another text"; }
+
 bool lies_in(const std::string& path, const std::string& folder) {
     return path.size() > folder.size() && path.starts_with(folder) && path[folder.size()] == '/';
 }
@@ -242,8 +245,22 @@ void OpenFiles::typed(TextFile& file) {
 
 // ── What happens to files outside ──────────────────────────────────────────
 
+void OpenFiles::give_way(int id) {
+    Tab& tab = *m_tabs.find(id);
+    TextFile* file = tab.page ? tab.page->text_file() : nullptr;
+    if (!file || !file->unsaved()) return close(id);
+    tab.title = another_text_of(tab.path);
+    tab.path.clear();
+    const syntax::Language& language = file->language();
+    file->set_path({});
+    file->set_language(language); // until now the name said it
+    file->set_gone(false);
+    file->set_rescued();
+    typed(*file);
+}
+
 void OpenFiles::placed(TextFile& file, const std::string& path) {
-    if (const Tab* other = m_tabs.find(TabKind::file, path); other && other->page.get() != &file) close(other->id);
+    if (const Tab* other = m_tabs.find(TabKind::file, path); other && other->page.get() != &file) give_way(other->id);
     for (const Tab& one : m_tabs.all()) {
         if (one.page.get() != &file) continue;
         Tab& tab = *m_tabs.find(one.id);
@@ -263,8 +280,10 @@ void OpenFiles::moved(const std::string& from, const std::string& to) {
         Tab& tab = *m_tabs.find(one.id);
         tab.path = to + tab.path.substr(from.size());
         if (tab.kind != TabKind::file) outdated.push_back(tab.id);
-        else if (TextFile* file = tab.page ? tab.page->text_file() : nullptr) file->set_path(tab.path);
-        else tab.page = nullptr; // read again under the new name
+        else if (TextFile* file = tab.page ? tab.page->text_file() : nullptr) {
+            file->set_path(tab.path);
+            if (file->unsaved()) m_hooks.typed(*file); // what is kept for a crash knows the new name
+        } else tab.page = nullptr; // read again under the new name
     }
     for (const int id : outdated) close(id);
     if (const Tab* now = m_tabs.current(); now && !now->page) show(now->id, false);
@@ -301,7 +320,7 @@ void OpenFiles::bring_back(const std::string& path, const std::string& title, Te
         // Two windows had this file, or an older text of it was left for later.
         // Both hold somebody's words, so the second one is a new text.
         if (there->text().str() == content.loaded.text.str()) return;
-        return bring_back({}, name_of(path) + ", another text", std::move(content));
+        return bring_back({}, another_text_of(path), std::move(content));
     }
     auto file = make_text(path, std::move(content));
     file->set_rescued();

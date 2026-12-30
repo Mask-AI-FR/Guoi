@@ -49,6 +49,44 @@ TEST_CASE("a new text asks where it should go and then has that name") {
     CHECK_FALSE(file.unsaved());
 }
 
+TEST_CASE("a text that takes the place of an open file leaves one tab") {
+    Desk desk;
+    const std::string path = desk.folder.write("notes.txt", "old\n");
+    desk.open(path);
+    desk.files.open_new();
+    TextFile& fresh = *desk.files.current_text();
+    Desk::type(fresh, "new\n");
+    desk.place_for_new = path;
+    CHECK(desk.save(fresh));
+    CHECK(desk.folder.read("notes.txt") == "new\n");
+    CHECK(desk.tab_names() == std::vector<std::string>{"notes.txt"});
+}
+
+TEST_CASE("words nobody saved stay when another text takes the place of their file") {
+    Desk desk;
+    const std::string path = desk.folder.write("notes.py", "old\n");
+    TextFile& notes = desk.open(path);
+    Desk::type(notes, "unsaved ");
+    desk.files.open_new();
+    TextFile& fresh = *desk.files.current_text();
+    Desk::type(fresh, "new\n");
+    desk.place_for_new = path;
+    desk.typed.clear();
+    CHECK(desk.save(fresh));
+    CHECK(desk.folder.read("notes.py") == "new\n");
+    CHECK(desk.tab_names() == std::vector<std::string>{"notes.py, another text", "notes.py"});
+    CHECK(notes.text().str() == "unsaved old\n");
+    CHECK(notes.language().id == "python");
+    CHECK(desk.typed == std::vector<std::string>{""}); // what is kept for a crash no longer names the file
+
+    // It has no file now, so saving asks where it should go.
+    CHECK(notes.unsaved());
+    desk.place_for_new = desk.folder.path() + "/both.py";
+    CHECK(desk.save(notes));
+    CHECK(desk.folder.read("both.py") == "unsaved old\n");
+    CHECK(desk.folder.read("notes.py") == "new\n");
+}
+
 TEST_CASE("a file somebody else changed is never overwritten without asking") {
     Desk desk;
     const std::string path = desk.folder.write("a.txt", "one\n");

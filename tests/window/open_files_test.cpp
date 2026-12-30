@@ -84,6 +84,7 @@ TEST_CASE("a renamed folder takes its open files along") {
     std::filesystem::rename(desk.folder.path() + "/old", desk.folder.path() + "/new");
     desk.files.moved(desk.folder.path() + "/old", desk.folder.path() + "/new");
     CHECK(file.path() == desk.folder.path() + "/new/a.py");
+    CHECK(desk.typed.back() == file.path());
     CHECK(file.unsaved());
     CHECK(desk.save(file));
     CHECK(desk.folder.read("new/a.py") == "xone");

@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace guoi::platform {
 
@@ -29,6 +30,10 @@ inline constexpr std::uintmax_t kLargestFile = 512ull * 1024 * 1024;
 // projects: new files and folders can only be read by the user. Many computers
 // let everybody look into a home folder.
 [[nodiscard]] Result<Done> write_private_file(const fs::path& path, std::string_view bytes);
+
+// What lies in a folder, in no order. Nothing when it cannot be read, and what
+// was read so far when that breaks off, such as on a disk that is pulled out.
+[[nodiscard]] std::vector<fs::directory_entry> entries_in(const fs::path& folder);
 
 // Changes when the file changes on disk. 0 when there is no such file.
 [[nodiscard]] std::uint64_t stamp(const fs::path& path);

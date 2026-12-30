@@ -224,6 +224,17 @@ TEST_CASE("reading says why it failed") {
     CHECK_FALSE(read_file(folder.path / "pipe"));
 }
 
+TEST_CASE("a folder says what lies in it, and nothing when it cannot be read") {
+    const Folder folder;
+    REQUIRE(write_file(folder.path / "notes.txt", ""));
+    REQUIRE(write_file(folder.path / "shop" / "orders.py", ""));
+    std::set<std::string> names;
+    for (const fs::directory_entry& entry : entries_in(folder.path)) names.insert(entry.path().filename().string());
+    CHECK(names == std::set<std::string>{"notes.txt", "shop"});
+    CHECK(entries_in(folder.path / "notes.txt").empty());
+    CHECK(entries_in(folder.path / "gone").empty());
+}
+
 TEST_CASE("a file that is out of reach says so in plain words") {
     if (::geteuid() == 0) return; // root may do everything
     const Folder folder;

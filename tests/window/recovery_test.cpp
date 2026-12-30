@@ -1,3 +1,4 @@
+#include "platform/files.hpp"
 #include "platform/tasks.hpp"
 #include "window/recovery.hpp"
 #include "window/temporary_folder.hpp"
@@ -70,6 +71,32 @@ TEST_CASE("after a crash the unsaved texts are found, once") {
     REQUIRE(found.size() == 1);
     CHECK(found[0]->read().size() == 2);
     CHECK(NoteFolder::left_behind(folder.path() + "/unsaved").empty()); // the first one has them
+}
+
+TEST_CASE("words that cannot be read stay on the disk, whatever happens to the others") {
+    const TemporaryFolder folder;
+    const std::string above = folder.path() + "/unsaved";
+    {
+        const auto window = NoteFolder::make(above);
+        REQUIRE(window);
+        CHECK(window->write(1, note("/p/a.py", "first")));
+        CHECK(window->write(2, note("/p/b.py", "second")));
+    }
+    const std::filesystem::path place = std::filesystem::directory_iterator(above)->path();
+    REQUIRE(platform::write_file(place / "2.txt", "half a note"));
+
+    // A folder that says nothing does not count as empty.
+    std::filesystem::permissions(place, std::filesystem::perms::owner_write | std::filesystem::perms::owner_exec);
+    (void)NoteFolder::left_behind(above);
+    std::filesystem::permissions(place, std::filesystem::perms::owner_all);
+    CHECK(std::filesystem::exists(place / "1.txt"));
+
+    const auto found = NoteFolder::left_behind(above);
+    REQUIRE(found.size() == 1);
+    CHECK(found[0]->read().size() == 1);
+    found[0]->remove_read();
+    CHECK_FALSE(std::filesystem::exists(place / "1.txt"));
+    CHECK(*platform::read_file(place / "2.txt") == "half a note");
 }
 
 TEST_CASE("notes are written after typing stops and go when the text is saved") {

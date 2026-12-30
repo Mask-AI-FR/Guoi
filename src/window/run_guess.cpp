@@ -70,7 +70,7 @@ void go(Look& look) {
     std::error_code error;
     if (look.has("main.go") && is_program(look, "main.go")) look.add("go run .", "go.mod");
     // Bigger projects keep one folder per program there.
-    for (const fs::directory_entry& one : fs::directory_iterator(look.root / "cmd", error)) {
+    for (const fs::directory_entry& one : platform::entries_in(look.root / "cmd")) {
         const std::string name = one.path().filename().string();
         if (one.is_directory(error) && fs::exists(one.path() / "main.go", error)) look.add("go run " + shell_word("./cmd/" + name), "go.mod");
     }
