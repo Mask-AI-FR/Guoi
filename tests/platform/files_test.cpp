@@ -31,8 +31,9 @@ struct Folder {
 
 // What `work` says in a child process that sees an empty disk of its own at
 // `where`; nobody else sees it. Nothing when this computer does not allow it.
+// `settings` are those of a tmpfs, such as "size=64k".
 template <typename Work>
-std::optional<bool> with_another_disk(const fs::path& where, Work work) {
+std::optional<bool> with_another_disk(const fs::path& where, Work work, const char* settings = nullptr) {
     constexpr int kNotAllowed = 2;
     const uid_t user = ::getuid();
     const gid_t group = ::getgid();
@@ -42,7 +43,7 @@ std::optional<bool> with_another_disk(const fs::path& where, Work work) {
         std::ofstream("/proc/self/setgroups") << "deny";
         std::ofstream("/proc/self/uid_map") << user << ' ' << user << " 1";
         std::ofstream("/proc/self/gid_map") << group << ' ' << group << " 1";
-        if (::mount("none", where.c_str(), "tmpfs", 0, nullptr) != 0) ::_exit(kNotAllowed);
+        if (::mount("none", where.c_str(), "tmpfs", 0, settings) != 0) ::_exit(kNotAllowed);
         ::_exit(work() ? 0 : 1);
     }
     int ended = 0;
@@ -78,6 +79,35 @@ TEST_CASE("permissions, links and second names survive a save") {
     fs::create_hard_link(file, folder.path / "twin");
     REQUIRE(write_file(file, "c"));
     CHECK(*read_file(folder.path / "twin") == "c");
+    CHECK(std::distance(fs::directory_iterator(folder.path), fs::directory_iterator()) == 3); // nothing else is left there
+}
+
+TEST_CASE("a full disk takes nothing away, not even from a file with two names") {
+    const Folder disk;
+    const auto unhurt = with_another_disk(disk.path, [&] {
+        const fs::path file = disk.path / "orders.txt", other = disk.path / "same.txt";
+        const std::string before(40'000, 'a');
+        if (!write_file(file, before)) return false;
+        fs::create_hard_link(file, other);
+        const auto saved = write_file(file, std::string(100'000, 'b'));
+        const auto files = std::distance(fs::directory_iterator(disk.path), fs::directory_iterator());
+        return !saved && saved.reason() == "The disk is full" && *read_file(file) == before && *read_file(other) == before && files == 2;
+    }, "size=64k");
+    // Here there is room for the new text once, but not twice.
+    const auto kept = with_another_disk(disk.path, [&] {
+        const fs::path file = disk.path / "orders.txt";
+        if (!write_file(file, "before")) return false;
+        fs::create_hard_link(file, disk.path / "same.txt");
+        const std::string after(36'000, 'b'), says = "The disk is full. The whole text is in ";
+        const std::string reason = write_file(file, after).reason();
+        return *read_file(file) == "before" && reason.starts_with(says) && *read_file(disk.path / reason.substr(says.size())) == after;
+    }, "size=64k");
+    if (!unhurt || !kept) {
+        MESSAGE("This computer allows no disk of one's own, so this was not tested");
+        return;
+    }
+    CHECK(*unhurt);
+    CHECK(*kept);
 }
 
 TEST_CASE("the start of a file is read without the rest") {

@@ -64,11 +64,17 @@ fs::path from_environment(const char* name, const fs::path& fallback) {
     return value && *value == '/' ? fs::path(value) : fallback;
 }
 
-// The plain way, for files that must stay the same file on disk.
+// The plain way, for files that must stay the same file on disk. Takes the room
+// before it changes anything, as far as the disk can promise it (Btrfs can not):
+// a disk that is full in the middle of it leaves half a file.
 Result<Done> write_over(const fs::path& target, std::string_view bytes) {
-    const FileHandle file(::open(target.c_str(), O_WRONLY | O_TRUNC | O_CLOEXEC));
+    const FileHandle file(::open(target.c_str(), O_WRONLY | O_CLOEXEC));
     if (file.get() < 0) return Result<Done>::failed(reason_of(errno, kMayNotChange));
-    if (!write_all(file.get(), bytes) || ::fsync(file.get()) != 0) return Result<Done>::failed(reason_of(errno));
+    const auto size = static_cast<off_t>(bytes.size());
+    const bool full = ::fallocate(file.get(), FALLOC_FL_KEEP_SIZE, 0, size) != 0 && (errno == ENOSPC || errno == EDQUOT);
+    if (full || !write_all(file.get(), bytes) || ::ftruncate(file.get(), size) != 0 || ::fsync(file.get()) != 0) {
+        return Result<Done>::failed(reason_of(errno));
+    }
     return Done{};
 }
 
@@ -225,7 +231,7 @@ Result<Done> write_file(const fs::path& path, std::string_view bytes) {
     const bool exists = ::stat(target.c_str(), &before) == 0;
     if (exists && ::access(target.c_str(), W_OK) != 0) return Out::failed(reason_of(errno, kMayNotChange));
     // A new file would lose another owner, and split a file with several names.
-    if (exists && (before.st_uid != ::geteuid() || before.st_nlink > 1)) return write_over(target, bytes);
+    const bool same_file = exists && (before.st_uid != ::geteuid() || before.st_nlink > 1);
 
     static std::atomic<unsigned> counter = 0;
     const std::string ending = ".guoi-" + std::to_string(::getpid()) + "-" + std::to_string(++counter);
@@ -239,6 +245,13 @@ Result<Done> write_file(const fs::path& path, std::string_view bytes) {
     if (!write_all(file.get(), bytes)) return give_up(errno);
     if (exists && ::fchmod(file.get(), before.st_mode & 07777) != 0) return give_up(errno);
     if (::fsync(file.get()) != 0) return give_up(errno);
+    if (same_file) {
+        // Until all of it is written, the new text is safe in the file beside it.
+        const Result<Done> over = write_over(target, bytes);
+        if (!over) return Out::failed(over.reason() + ". The whole text is in " + fs::path(name).filename().string());
+        ::unlink(name.c_str());
+        return over;
+    }
     if (::rename(name.c_str(), target.c_str()) != 0) return give_up(errno);
     return Done{};
 }
