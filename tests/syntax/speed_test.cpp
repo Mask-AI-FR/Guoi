@@ -1,5 +1,6 @@
 // A big file must feel like a small one.
 #include "syntax/open_file.hpp"
+#include "syntax/reader.hpp"
 #include "syntax/work.hpp"
 
 #include <doctest/doctest.h>
@@ -78,4 +79,50 @@ TEST_CASE("100,000 lines of Python: colours at once where somebody looks, and ty
     CHECK(keys[keys.size() / 2] < 2 * kSlower);
     platform::settle();
     CHECK(file.kind(kLooking + 1, "# in centss") == Kind::comment);
+}
+
+// A parser goes through the broken parts of a file each time it is asked.
+// Somebody who only scrolls or stops typing should not wait for that.
+TEST_CASE("a broken file is read once, and again only after an edit") {
+    std::string source = "function f( {\n";
+    for (int i = 0; i < 200; ++i) source += "  call(a, [1, 2]);\n";
+    const text::Text text(source);
+    syntax::Reader reader(syntax::language_by_id("javascript"));
+    int asked = 0; // more than nothing means that the parser worked
+    const syntax::Pause pause = [&] {
+        ++asked;
+        return false;
+    };
+    REQUIRE(reader.read(text, pause));
+    CHECK(asked > 0);
+    asked = 0;
+    reader.follow({});
+    REQUIRE(reader.read(text, pause));
+    CHECK(asked == 0);
+    const auto [longer, change] = text.apply({0, 0, "x"});
+    reader.follow({change});
+    REQUIRE(reader.read(longer, pause));
+    CHECK(asked > 0);
+}
+
+TEST_CASE("a parser that took too long for a file gets another chance after some edits") {
+    text::Text text("def add(a):\n    return a\n");
+    syntax::Reader reader(syntax::language_by_id("python"));
+    REQUIRE(reader.read(text));
+    const auto edits_until_it_reads = [&] {
+        int edits = 0;
+        while (!reader.tree() && edits < 1000) {
+            const auto [longer, change] = text.apply({text.size(), 0, "#"});
+            text = longer;
+            reader.follow({change});
+            REQUIRE(reader.read(text));
+            ++edits;
+        }
+        return edits;
+    };
+    CHECK(edits_until_it_reads() == 0);
+    reader.give_up();
+    CHECK(edits_until_it_reads() == 50);
+    reader.give_up();
+    CHECK(edits_until_it_reads() == 100);
 }

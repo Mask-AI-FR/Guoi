@@ -32,9 +32,11 @@ public:
     // Edits since the last read().
     void follow(const std::vector<text::Change>& changes);
 
-    // False when `pause` stopped it: the same call goes on from there.
+    // False when `pause` stopped it: the same call goes on from there. Nothing
+    // to do when no edit came since the last time.
     [[nodiscard]] bool read(const text::Text& text, const Pause& pause = {});
-    // Reading takes too long. From now on only simple colours.
+    // Reading takes too long. Only simple colours for the next edits, until the
+    // parser gets another chance.
     void give_up();
 
     // The lines that may look different since the last call.
@@ -52,6 +54,7 @@ private:
     [[nodiscard]] bool look_at(const Grammar& grammar, const TSTree* tree, Finds& finds) const;
     [[nodiscard]] bool look_through(const Layer& layer, Finds& finds);
 
+    void load(); // the parser, with the first file
     void find_slots(std::size_t size_before);
     void compare_slots(const std::vector<Slot>& before, std::size_t size_before);
     [[nodiscard]] Layer file() const;
@@ -66,6 +69,9 @@ private:
     Parser m_parser;
     Tree m_tree;
     bool m_stopped = false; // in the middle of a file
+    bool m_is_read = false; // to the end, and nothing changed since then
+    int m_last_wait = 0;    // how many edits the parser had to wait, the last time it was too slow
+    int m_wait = 0;         // how many are left now
     Embedded m_embedded;
     text::Text m_text;
     std::vector<Slot> m_slots;

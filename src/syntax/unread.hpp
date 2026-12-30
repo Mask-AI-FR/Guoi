@@ -1,5 +1,6 @@
 // The places of a text its parser could make nothing of: a dialect it does not
-// know, or a line somebody is still typing.
+// know, or a line somebody is still typing. And those nested so deep that the
+// search for colours does not go there.
 #pragma once
 
 #include <tree_sitter/api.h>

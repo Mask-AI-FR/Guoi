@@ -174,12 +174,12 @@ std::optional<Query::Condition> Query::condition(std::string_view name, const St
     return out;
 }
 
-bool Query::holds(const TSQueryMatch& match, NodeText& text) const {
+bool Query::holds(const TSQueryMatch& match, NodeText& text, Surroundings& around) const {
     return std::ranges::all_of(m_extras[match.pattern_index].conditions,
-                               [&](const Condition& condition) { return holds(condition, match, text); });
+                               [&](const Condition& condition) { return holds(condition, match, text, around); });
 }
 
-bool Query::holds(const Condition& condition, const TSQueryMatch& match, NodeText& text) const {
+bool Query::holds(const Condition& condition, const TSQueryMatch& match, NodeText& text, Surroundings& around) const {
     std::optional<std::string> other;
     if (condition.kind == Condition::Kind::same_as) {
         other = words_at(match, condition.other, text);
@@ -189,7 +189,7 @@ bool Query::holds(const Condition& condition, const TSQueryMatch& match, NodeTex
     for (std::uint16_t i = 0; i < match.capture_count; ++i) {
         if (match.captures[i].index != condition.capture) continue;
         const TSNode node = match.captures[i].node;
-        const bool fits = other ? text.of(node) == *other : node_fits(condition, node, text);
+        const bool fits = other ? text.of(node) == *other : node_fits(condition, node, text, around);
         if (condition.any && fits != condition.is_not) return true;
         if (!condition.any && fits == condition.is_not) return false;
         asked = true;
@@ -198,7 +198,7 @@ bool Query::holds(const Condition& condition, const TSQueryMatch& match, NodeTex
     return !condition.any || !asked;
 }
 
-bool Query::node_fits(const Condition& condition, TSNode node, NodeText& text) {
+bool Query::node_fits(const Condition& condition, TSNode node, NodeText& text, Surroundings& around) {
     const auto listed = [&](std::string_view word) {
         return std::binary_search(condition.words.begin(), condition.words.end(), word, std::less<>());
     };
@@ -209,14 +209,11 @@ bool Query::node_fits(const Condition& condition, TSNode node, NodeText& text) {
         // unnoticed, a wrong one everywhere does not.
         return condition.pattern && condition.pattern->fits(text.of(node));
     case Condition::Kind::directly_inside: {
-        const TSNode parent = ts_node_parent(node);
+        const TSNode parent = around.parent(node);
         return !ts_node_is_null(parent) && listed(ts_node_type(parent));
     }
     case Condition::Kind::inside:
-        for (TSNode up = ts_node_parent(node); !ts_node_is_null(up); up = ts_node_parent(up)) {
-            if (listed(ts_node_type(up))) return true;
-        }
-        return false;
+        return std::ranges::any_of(around.of(node), [&](TSNode outer) { return listed(ts_node_type(outer)); });
     case Condition::Kind::same_as: return false; // compared by the caller
     }
     return false;

@@ -77,16 +77,15 @@ struct Found {
 
 class Finder {
 public:
-    Finder(const Query& query, const Layer& layer) : m_query(query), m_layer(layer), m_words(layer.text) {}
+    Finder(const Query& query, const Layer& layer) : m_query(query), m_layer(layer), m_words(layer.text), m_around(ts_tree_root_node(layer.tree)) {}
 
     std::vector<Region> find(std::uint32_t from, std::uint32_t to) {
-        const Cursor cursor(ts_query_cursor_new());
-        ts_query_cursor_set_match_limit(cursor.get(), 256);
+        const Cursor cursor = new_cursor();
         ts_query_cursor_set_byte_range(cursor.get(), from, to);
         ts_query_cursor_exec(cursor.get(), m_query.get(), ts_tree_root_node(m_layer.tree));
         TSQueryMatch match;
         while (ts_query_cursor_next_match(cursor.get(), &match)) {
-            if (m_query.holds(match, m_words)) add(match);
+            if (m_query.holds(match, m_words, m_around)) add(match);
         }
         // The same part can be found by several patterns. The last pattern of the
         // file knows best, if it names a language we have.
@@ -121,8 +120,10 @@ private:
     void finish(const Found& found, std::uint32_t pattern) {
         if (is_comment(*found.content)) return;
         const bool is_piece = m_query.setting(pattern, "injection.combined").has_value();
-        if (is_piece && !m_joined.emplace(pattern, ts_node_parent(*found.content).id).second) return;
-        std::vector<TSRange> ranges = is_piece ? joined(*found.content, found.with_children) : pieces(*found.content, found.with_children);
+        const TSNode parent = is_piece ? m_around.parent(*found.content) : TSNode{};
+        // An empty piece has no parent here. The others are found on their own.
+        if (is_piece && (ts_node_is_null(parent) || !m_joined.emplace(pattern, parent.id).second)) return;
+        std::vector<TSRange> ranges = is_piece ? joined(parent, *found.content, found.with_children) : pieces(*found.content, found.with_children);
         if (const auto offset = m_query.offset(pattern)) shift(ranges, *offset);
         if (m_layer.ranges) ranges = common(ranges, *m_layer.ranges);
         std::erase_if(ranges, [](const TSRange& range) { return range.start_byte >= range.end_byte; });
@@ -154,9 +155,9 @@ private:
     // All pieces of a text that has code in the middle of it, wherever the
     // question found one of them: read alone, a piece behind the code would
     // open the quotes that it closes.
-    static std::vector<TSRange> joined(TSNode piece, bool with_children) {
+    static std::vector<TSRange> joined(TSNode parent, TSNode piece, bool with_children) {
         std::vector<TSRange> out;
-        TSTreeCursor cursor = ts_tree_cursor_new(ts_node_parent(piece));
+        TSTreeCursor cursor = ts_tree_cursor_new(parent);
         for (bool more = ts_tree_cursor_goto_first_child(&cursor); more; more = ts_tree_cursor_goto_next_sibling(&cursor)) {
             const TSNode child = ts_tree_cursor_current_node(&cursor);
             if (ts_node_symbol(child) != ts_node_symbol(piece)) continue;
@@ -190,6 +191,7 @@ private:
     const Query& m_query;
     const Layer& m_layer;
     NodeText m_words;
+    Surroundings m_around;
     std::vector<Part> m_found;
     std::set<std::pair<std::uint32_t, const void*>> m_joined; // question and the text around the pieces
 };

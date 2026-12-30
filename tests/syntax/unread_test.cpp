@@ -52,6 +52,16 @@ TEST_CASE("a dialect the parser does not know keeps its texts, numbers and keywo
     CHECK(sqlite.kind(0, "3") == Kind::number);
 }
 
+TEST_CASE("what is nested deeper than the search for colours goes keeps its texts and numbers too") {
+    std::string chain = "add(\"first\", 1)";
+    for (int i = 0; i < 3'000; ++i) chain += "(a)";
+    File file("javascript", chain + "(\"last\")\n");
+    platform::settle();
+    CHECK(file.kind(0, "\"first\"") == Kind::string); // three thousand levels down
+    CHECK(file.kind(0, "1") == Kind::number);
+    CHECK(file.kind(0, "\"last\"") == Kind::string);
+}
+
 TEST_CASE("a text that is still open is no row of keywords") {
     File script("javascript", "let t = `for in ${a}\n");
     File page("html", "<p>for if while</p>\n<div <p class=for>while 1 return</p>\n");

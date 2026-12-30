@@ -1,8 +1,18 @@
 A file with more than 200 open brackets made this scanner write behind the
 1,024 bytes tree-sitter has for what a scanner remembers, into the memory of
-the parser itself.
+the parser itself. And to take the last number off a list, it read the one
+behind it, which is not there when the list is exactly full.
 --- a/src/scanner.c
 +++ b/src/scanner.c
+@@ -174,7 +174,7 @@
+ static uint32_t vec_u32_pop(struct vec_u32* self) {
+ 	assert(self != NULL, "vec_u32_pop");
+ 	assert(self->len > 0, "vec_u32_pop: empty vec");
+-	return self->vec[self->len--];
++	return self->vec[--self->len]; // Changed for Guoi: was the one behind it
+ }
+ static size_t vec_u32_serialize(struct vec_u32* self, char* buffer) {
+ 	assert(self != NULL, "vec_u32_serialize");
 @@ -348,6 +348,12 @@
  ) {
  	struct scanner* self = payload;

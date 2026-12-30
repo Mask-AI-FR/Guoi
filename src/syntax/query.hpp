@@ -29,8 +29,8 @@ public:
 
     [[nodiscard]] bool is_ours(std::uint32_t pattern) const { return pattern >= m_first_of_ours; }
 
-    // Whether the words fit too.
-    [[nodiscard]] bool holds(const TSQueryMatch& match, NodeText& text) const;
+    // Whether the words and what is around them fit too.
+    [[nodiscard]] bool holds(const TSQueryMatch& match, NodeText& text, Surroundings& around) const;
     // What `#set!` says about a pattern. Nothing when it says nothing.
     [[nodiscard]] std::optional<std::string_view> setting(std::uint32_t pattern, std::string_view name) const;
     // `#offset!`: lines and columns to add to the start and to the end.
@@ -68,8 +68,8 @@ private:
     static std::string_view take_beginnings(std::string_view name, Condition& out);
     static void take_pattern(const std::string& source, bool is_lua, Condition& out);
     [[nodiscard]] std::string word(const Step& step) const;
-    [[nodiscard]] bool holds(const Condition& condition, const TSQueryMatch& match, NodeText& text) const;
-    [[nodiscard]] static bool node_fits(const Condition& condition, TSNode node, NodeText& text);
+    [[nodiscard]] bool holds(const Condition& condition, const TSQueryMatch& match, NodeText& text, Surroundings& around) const;
+    [[nodiscard]] static bool node_fits(const Condition& condition, TSNode node, NodeText& text, Surroundings& around);
 
     std::unique_ptr<TSQuery, Deleter> m_query;
     std::vector<std::string> m_names;

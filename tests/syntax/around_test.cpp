@@ -1,4 +1,5 @@
 #include "syntax/open_file.hpp"
+#include "syntax/work.hpp"
 
 #include <doctest/doctest.h>
 
@@ -16,6 +17,22 @@ std::string partner(const File& file, Position caret) {
     if (!pair) return "none";
     const Position other = pair->first.start == caret || pair->first.end == caret ? pair->second.start : pair->first.start;
     return std::to_string(other.line + 1) + ":" + std::to_string(other.column + 1);
+}
+
+std::string times(int count, std::string_view piece) {
+    std::string out;
+    for (int i = 0; i < count; ++i) out += piece;
+    return out;
+}
+
+// What the window has to do for the bracket at a place and for a selection
+// that grows twelve times from there.
+double work_at(const File& file, Position caret) {
+    const double begun = test::milliseconds_of(CLOCK_THREAD_CPUTIME_ID);
+    (void)file.colours.brackets(caret);
+    Range range{caret, caret};
+    for (int i = 0; i < 12; ++i) range = file.colours.grow(range);
+    return test::milliseconds_of(CLOCK_THREAD_CPUTIME_ID) - begun;
 }
 
 } // namespace
@@ -83,4 +100,79 @@ TEST_CASE("growing works without a parser too") {
     range = file.colours.grow(range);
     CHECK(range == Range{{0, 0}, {4, 0}});
     CHECK(file.colours.grow(range) == range);
+}
+
+TEST_CASE("a table with thousands of rows is no paragraph, so the selection grows from the row to the whole file") {
+    const File file("plaintext", times(3'000, "1 2\n"));
+    CHECK(file.colours.grow({{1'500, 0}, {1'500, 3}}) == Range{{0, 0}, {3'000, 0}});
+}
+
+TEST_CASE("growing takes the word first, also when the caret stands behind it") {
+    File file("python", "add(order.price, 1)\n");
+    platform::settle();
+    const auto step = [&](int column) {
+        const Range range = file.colours.grow({{0, column}, {0, column}});
+        return file.text.slice(file.text.offset(range.start), file.text.offset(range.end));
+    };
+    CHECK(step(15) == "price");
+    CHECK(step(12) == "price");
+    CHECK(step(10) == "price");
+    CHECK(step(9) == "order");
+    CHECK(step(3) == "add");
+}
+
+TEST_CASE("growing leaves out the spaces around a line, and a line of spaces is no step") {
+    const File file("plaintext", "one\n  two (2)  \n    \n");
+    CHECK(file.colours.grow({{1, 7}, {1, 8}}) == Range{{1, 2}, {1, 9}});
+    CHECK(file.colours.grow({{2, 1}, {2, 1}}) == Range{{0, 0}, {2, 4}});
+}
+
+// The window waits for these answers.
+TEST_CASE("a file that is nested very deep holds nobody up") {
+    const int levels = 20'000 / test::kSlower;
+    const double begun = test::milliseconds_of(CLOCK_PROCESS_CPUTIME_ID);
+    File file("json", times(levels, "[\n") + times(levels, "]\n"));
+    platform::settle();
+    CHECK(test::milliseconds_of(CLOCK_PROCESS_CPUTIME_ID) - begun < 5000);
+    // The innermost pair has nothing between its two lines.
+    CHECK(file.colours.folds().size() == static_cast<std::size_t>(levels - 1));
+    CHECK(partner(file, {levels - 1, 0}) == std::to_string(levels + 1) + ":1");
+    CHECK(work_at(file, {levels - 1, 0}) < 200);
+}
+
+TEST_CASE("functions inside of functions are found, nine hundred levels deep, and quickly") {
+    const int levels = 900 / test::kSlower;
+    const double begun = test::milliseconds_of(CLOCK_PROCESS_CPUTIME_ID);
+    File file("javascript", times(levels, "function inner() {\n") + times(levels, "}\n"));
+    platform::settle();
+    CHECK(test::milliseconds_of(CLOCK_PROCESS_CPUTIME_ID) - begun < 5000);
+    CHECK(file.colours.symbols().size() == static_cast<std::size_t>(levels));
+}
+
+TEST_CASE("brackets and growing are quick where a mistake puts everything into one place") {
+    const int count = 20'000 / test::kSlower;
+    // The first "[" is never closed.
+    File file("python", "x = [\n" + times(count, "    call(a, [1, 2]),\n"));
+    platform::settle();
+    CHECK(partner(file, {count / 2, 12}) == std::to_string(count / 2 + 1) + ":18");
+    CHECK(partner(file, {0, 4}) == "none");
+    for (const Position caret : {Position{0, 4}, Position{count / 2, 8}, Position{count, 12}}) CHECK(work_at(file, caret) < 200);
+}
+
+TEST_CASE("the partner of a bracket is looked for in long lines too, but not forever") {
+    const std::string line = std::string(10'000, 'a') + "\n";
+    const File near("plaintext", "(\n" + times(50, line) + ")\n");
+    const File far("plaintext", "(\n" + times(200, line) + ")\n");
+    CHECK(partner(near, {0, 0}) == "52:1");
+    CHECK(partner(far, {0, 0}) == "none");
+}
+
+// On nearly every level of this chain tree-sitter keeps a pattern that has
+// begun, and it goes through all of them at every node. It never came to an end.
+TEST_CASE("a chain of a hundred thousand calls does not keep the computer busy for hours") {
+    const double begun = test::milliseconds_of(CLOCK_PROCESS_CPUTIME_ID);
+    File file("javascript", "call\n" + times(1'000 / test::kSlower, times(100, "(\"a\") ") + "\n"));
+    platform::settle();
+    CHECK(test::milliseconds_of(CLOCK_PROCESS_CPUTIME_ID) - begun < 5000);
+    CHECK(file.kind(1, "\"a\"") == syntax::Kind::string);
 }

@@ -11,9 +11,14 @@ namespace {
 
 constexpr std::string_view kOpen = "([{<";
 constexpr std::string_view kClose = ")]}>";
+// A broken file can have everything it holds in one single node. With more in it
+// than this, the brackets are counted from line to line instead.
+constexpr std::uint32_t kMostChildren = 20'000;
 // Farther away than this, the other bracket is not on the screen anyway.
-constexpr int kMostSiblings = 2000;
 constexpr int kMostLines = 3000;
+constexpr std::size_t kMostBytes = 1'000'000;
+// A table or a list without an empty line for so long is no paragraph.
+constexpr int kLongestParagraph = 1000;
 
 struct Bytes {
     std::size_t from = 0;
@@ -37,6 +42,24 @@ bool is_sign(TSNode node, char sign) {
     return !ts_node_is_named(node) && type[0] == sign && type[1] == '\0';
 }
 
+// Goes through the children once. To ask each of them for the next one would
+// cost a walk through the tree every time.
+std::optional<TSNode> pair_among(TSNode parent, TSNode bracket, char open, char close) {
+    std::optional<TSNode> found;
+    std::vector<TSNode> waiting;
+    TSTreeCursor cursor = ts_tree_cursor_new(parent);
+    for (bool more = ts_tree_cursor_goto_first_child(&cursor); more && !found; more = ts_tree_cursor_goto_next_sibling(&cursor)) {
+        const TSNode child = ts_tree_cursor_current_node(&cursor);
+        if (is_sign(child, open)) waiting.push_back(child);
+        if (!is_sign(child, close) || waiting.empty()) continue;
+        if (ts_node_eq(child, bracket)) found = waiting.back();
+        if (ts_node_eq(waiting.back(), bracket)) found = child;
+        waiting.pop_back();
+    }
+    ts_tree_cursor_delete(&cursor);
+    return found;
+}
+
 std::optional<TSNode> partner_among(TSNode parent, TSNode bracket, char sign, char other) {
     const std::uint32_t count = ts_node_child_count(parent);
     const bool opens = kOpen.find(sign) != std::string_view::npos;
@@ -45,15 +68,8 @@ std::optional<TSNode> partner_among(TSNode parent, TSNode bracket, char sign, ch
     const TSNode own_edge = ts_node_child(parent, opens ? 0 : count - 1);
     if (ts_node_eq(own_edge, bracket) && is_sign(edge, other)) return edge;
     // Between other things "<" and ">" compare numbers.
-    if (sign == '<' || sign == '>') return std::nullopt;
-    int depth = 0;
-    TSNode next = bracket;
-    for (int i = 0; i < kMostSiblings && !ts_node_is_null(next); ++i) {
-        if (is_sign(next, sign)) ++depth;
-        if (is_sign(next, other) && --depth == 0) return next;
-        next = opens ? ts_node_next_sibling(next) : ts_node_prev_sibling(next);
-    }
-    return std::nullopt;
+    if (sign == '<' || sign == '>' || count > kMostChildren) return std::nullopt;
+    return opens ? pair_among(parent, bracket, sign, other) : pair_among(parent, bracket, other, sign);
 }
 
 std::optional<std::size_t> partner_by_tree(const TSTree* tree, std::size_t at, char sign) {
@@ -78,8 +94,10 @@ public:
         m_in_words = in_words(start);
         const int step = forward ? 1 : -1;
         int line = start.line;
-        for (int i = 0; i < kMostLines && line >= 0 && line < m_text.line_count(); ++i, line += step) {
+        std::size_t read = 0;
+        for (int i = 0; i < kMostLines && read < kMostBytes && line >= 0 && line < m_text.line_count(); ++i, line += step) {
             const std::string content = m_text.line(line);
+            read += content.size();
             const int size = static_cast<int>(content.size());
             int column = line == start.line ? start.column : (forward ? 0 : size - 1);
             for (; column >= 0 && column < size; column += step) {
@@ -96,9 +114,9 @@ private:
     [[nodiscard]] bool in_words(text::Position at) const {
         const std::vector<Span>* spans = m_colours.find(at.line);
         if (!spans) return false;
-        return std::ranges::any_of(*spans, [&](const Span& span) {
-            return (span.kind == Kind::string || span.kind == Kind::comment) && at.column >= span.from && at.column < span.to;
-        });
+        // They are in order, and a long line has thousands of them.
+        const auto span = std::ranges::upper_bound(*spans, at.column, {}, &Span::to);
+        return span != spans->end() && span->from <= at.column && (span->kind == Kind::string || span->kind == Kind::comment);
     }
 
     const text::Text& m_text;
@@ -125,37 +143,47 @@ Bytes word_at(const text::Text& text, text::Position at) {
 
 // The lines a range touches, without the spaces around their content.
 Bytes lines_of(const text::Text& text, text::Range range) {
-    std::size_t from = text.line_start(range.start.line);
-    std::size_t to = text.line_end(range.end.line);
-    while (from < to && (byte_at(text, from) == ' ' || byte_at(text, from) == '\t')) ++from;
-    while (to > from && (byte_at(text, to - 1) == ' ' || byte_at(text, to - 1) == '\t')) --to;
-    return {from, to};
+    const std::string first = text.line(range.start.line);
+    const std::string last = text.line(range.end.line);
+    const std::size_t from = text.line_start(range.start.line) + std::min(first.find_first_not_of(" \t"), first.size());
+    const std::size_t to = text.line_start(range.end.line) + last.find_last_not_of(" \t") + 1; // nothing there: 0
+    return {std::min(from, to), to};
 }
 
-// The lines around it up to the next empty ones.
+// The lines around it up to the next empty ones. Nothing when it is too long.
 Bytes paragraph(const text::Text& text, text::Range range) {
     int first = range.start.line;
     int last = range.end.line;
+    int more = 0;
     const auto filled = [&](int line) { return line >= 0 && line < text.line_count() && text.line_end(line) > text.line_start(line); };
-    for (int i = 0; i < kMostLines && filled(first - 1); ++i) --first;
-    for (int i = 0; i < kMostLines && filled(last + 1); ++i) ++last;
+    for (; more < kLongestParagraph && filled(first - 1); ++more) --first;
+    for (; more < kLongestParagraph && filled(last + 1); ++more) ++last;
+    if (more == kLongestParagraph) return {};
     return {text.line_start(first), text.line_end(last)};
 }
 
-void add_nodes(const TSTree* tree, Bytes range, std::vector<Bytes>& out) {
-    TSNode node = ts_node_descendant_for_byte_range(ts_tree_root_node(tree), static_cast<std::uint32_t>(range.from),
-                                                    static_cast<std::uint32_t>(range.to));
-    for (; !ts_node_is_null(node); node = ts_node_parent(node)) {
-        out.push_back({ts_node_start_byte(node), ts_node_end_byte(node)});
-        // First what is in the brackets, then the brackets too.
-        const std::uint32_t count = ts_node_child_count(node);
-        if (count < 2) continue;
-        const TSNode open = ts_node_child(node, 0);
-        const TSNode close = ts_node_child(node, count - 1);
-        const char sign = *ts_node_type(open);
-        if (partner(sign) != '\0' && is_sign(open, sign) && is_sign(close, partner(sign))) {
-            out.push_back({ts_node_end_byte(open), ts_node_start_byte(close)});
-        }
+// The smallest part around the range that is wider than it, and what is between
+// its brackets. All others around that one are wider still. From the top down:
+// each step up would be a walk down from the top again.
+void add_node(const TSTree* tree, Bytes range, std::vector<Bytes>& out) {
+    std::optional<TSNode> closest;
+    TSTreeCursor cursor = ts_tree_cursor_new(ts_tree_root_node(tree));
+    do {
+        const TSNode node = ts_tree_cursor_current_node(&cursor);
+        const Bytes bytes{ts_node_start_byte(node), ts_node_end_byte(node)};
+        if (bytes.from > range.from || bytes.to < range.to || bytes.size() <= range.size()) break;
+        closest = node;
+    } while (ts_tree_cursor_goto_first_child_for_byte(&cursor, static_cast<std::uint32_t>(range.from)) >= 0);
+    ts_tree_cursor_delete(&cursor);
+    if (!closest) return;
+    out.push_back({ts_node_start_byte(*closest), ts_node_end_byte(*closest)});
+    const std::uint32_t count = ts_node_child_count(*closest);
+    if (count < 2) return;
+    const TSNode open = ts_node_child(*closest, 0);
+    const TSNode close = ts_node_child(*closest, count - 1);
+    const char sign = *ts_node_type(open);
+    if (partner(sign) != '\0' && is_sign(open, sign) && is_sign(close, partner(sign))) {
+        out.push_back({ts_node_end_byte(open), ts_node_start_byte(close)});
     }
 }
 
@@ -180,9 +208,11 @@ std::optional<Pair> brackets_at(const text::Text& text, const TSTree* tree, cons
 
 text::Range grow_range(const text::Text& text, const TSTree* tree, text::Range range) {
     const Bytes now{text.offset(range.start), text.offset(range.end)};
-    std::vector<Bytes> wider{lines_of(text, range), paragraph(text, range), {0, text.size()}};
-    if (range.start.line == range.end.line) wider.push_back(word_at(text, range.start));
-    if (tree) add_nodes(tree, now, wider);
+    const Bytes word = range.start.line == range.end.line ? word_at(text, range.start) : Bytes{};
+    // Behind a word, the next sign would be the smaller step. Nobody means that.
+    if (now.size() == 0 && word.size() > 0) return {text.position(word.from), text.position(word.to)};
+    std::vector<Bytes> wider{word, lines_of(text, range), paragraph(text, range), {0, text.size()}};
+    if (tree) add_node(tree, now, wider);
     const Bytes* best = nullptr;
     for (const Bytes& next : wider) {
         const bool holds_it = next.from <= now.from && next.to >= now.to && next.size() > now.size();

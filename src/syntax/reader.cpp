@@ -22,6 +22,11 @@ constexpr std::size_t kLargestText = 16u << 20;
 // the result of a template, not one.
 constexpr std::size_t kLargestTemplate = 1u << 20;
 
+// A line that is not finished yet can send a parser on a detour for seconds. So
+// after it took too long, it gets another chance after so many edits, and after
+// twice as many each time that was in vain.
+constexpr int kFirstWait = 50;
+
 // Parsers take a zero byte for the end of the text. Some then never come back.
 bool holds_zero(const text::Text& text) {
     for (std::size_t at = 0; at < text.size();) {
@@ -42,6 +47,7 @@ bool holds_sentences(const Grammar& grammar, const Language& language) {
 void Reader::forget() {
     m_tree = nullptr;
     m_stopped = false;
+    m_is_read = false;
     m_slots.clear();
     m_embedded.forget();
     m_changed.clear();
@@ -50,6 +56,8 @@ void Reader::forget() {
 }
 
 void Reader::follow(const std::vector<text::Change>& changes) {
+    m_is_read = m_is_read && changes.empty();
+    m_wait = std::max(0, m_wait - static_cast<int>(changes.size()));
     for (const text::Change& change : changes) {
         m_changed.move(change);
         m_changed.add({change.start.line, change.new_end.line + 1});
@@ -60,12 +68,18 @@ void Reader::follow(const std::vector<text::Change>& changes) {
     }
 }
 
+void Reader::load() {
+    if (m_loaded || m_wait > 0 || m_language.parser.empty()) return;
+    m_loaded = true;
+    m_grammar = grammar(m_language.parser);
+    if (m_grammar) m_parser = new_parser(m_grammar->language);
+}
+
 bool Reader::read(const text::Text& text, const Pause& pause) {
-    if (!m_loaded) {
-        m_loaded = true;
-        if (!m_language.parser.empty()) m_grammar = grammar(m_language.parser);
-        if (m_grammar) m_parser = new_parser(m_grammar->language);
-    }
+    // Somebody looks at other lines or stopped typing. A parser goes through
+    // the broken parts of a file each time it is asked, and that can be seconds.
+    if (m_is_read) return true;
+    load();
     const text::Text before = std::exchange(m_text, text);
     if (!m_stopped && m_language.slots) find_slots(before.size());
     if (!m_grammar || text.size() > kLargestText || holds_zero(text)) {
@@ -74,6 +88,7 @@ bool Reader::read(const text::Text& text, const Pause& pause) {
         // that opens here may go on to the end, and a slot that closes here
         // began further up.
         if (!m_changed.empty()) m_changed.add({m_language.slots ? 0 : m_changed.parts().front().first, text.line_count()});
+        m_is_read = true;
         return true;
     }
     Tree next = parse(m_parser.get(), text, m_tree.get(), pause);
@@ -82,6 +97,7 @@ bool Reader::read(const text::Text& text, const Pause& pause) {
     const Tree old = std::exchange(m_tree, std::move(next));
     compare(old.get());
     m_embedded.update(file(), m_changed);
+    m_is_read = true;
     return true;
 }
 
@@ -158,6 +174,10 @@ void Reader::give_up() {
     m_tree = nullptr;
     m_embedded.forget();
     m_changed.add({0, m_text.line_count()});
+    m_loaded = false;
+    m_stopped = false;
+    m_last_wait = std::max(kFirstWait, m_last_wait * 2);
+    m_wait = m_last_wait;
 }
 
 LineSet Reader::take_changed() { return std::exchange(m_changed, {}); }

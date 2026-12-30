@@ -72,11 +72,13 @@ public:
         constexpr int kBetweenLooks = 4096;
         TSTreeCursor cursor = ts_tree_cursor_new(root);
         m_levels.assign(1, {});
+        TSNode node = root;
         bool down = ts_tree_cursor_goto_first_child(&cursor);
         bool done = false;
         for (int i = 1; !done && (i % kBetweenLooks != 0 || !m_stop || !m_stop()); ++i) {
-            if (down) m_levels.push_back({.fold_around = m_last_fold});
-            down = visit(ts_tree_cursor_current_node(&cursor)) && ts_tree_cursor_goto_first_child(&cursor);
+            if (down) m_levels.push_back({.parent = node, .fold_around = m_last_fold});
+            node = ts_tree_cursor_current_node(&cursor);
+            down = visit(node) && ts_tree_cursor_goto_first_child(&cursor);
             if (!down) done = !go_on(cursor);
         }
         ts_tree_cursor_delete(&cursor);
@@ -86,8 +88,10 @@ public:
 private:
     static constexpr int kNowhere = -2;
 
-    // Neighbours of one kind: lines of comments, or imports.
+    // The children of one node, and neighbours of one kind among them: lines of
+    // comments, or imports.
     struct Level {
+        TSNode parent{};
         Role run = Role::other;
         int first = 0;
         int last = 0;
@@ -159,9 +163,10 @@ private:
         const TSPoint start = ts_node_start_point(node);
         const bool begins_line = m_shape.first_column(first) == static_cast<int>(start.column);
         if (!begins_line || first == 0 || m_shape.blank(first - 1)) return first;
-        const TSNode parent = ts_node_parent(node);
-        const bool goes_on = !ts_node_is_null(parent) && !brackets(parent) && static_cast<int>(ts_node_start_point(parent).row) < first;
-        return goes_on && !ts_node_is_null(ts_node_parent(parent)) ? first - 1 : first;
+        const TSNode parent = m_levels.back().parent;
+        const bool is_file = m_levels.size() <= 2; // the first level holds the file itself
+        const bool goes_on = !is_file && !brackets(parent) && static_cast<int>(ts_node_start_point(parent).row) < first;
+        return goes_on ? first - 1 : first;
     }
 
     [[nodiscard]] int end_of_branch(TSNode node, Role here, int last) const {
@@ -188,14 +193,14 @@ private:
         }
         if (!counts && first <= level.last && level.count > 0) return; // a line break or ";" behind it
         end_run(level);
-        if (counts) level = {here, first, last, 1, level.fold_around};
+        if (counts) level = {level.parent, here, first, last, 1, level.fold_around};
     }
 
     void end_run(Level& level) {
         const bool several = level.count > 1 && level.last - level.first + 1 >= kSeveral;
         // "import (" folds all of them already.
         if (several && level.first != level.fold_around + 1) push(level.first, level.last);
-        level = {.fold_around = level.fold_around};
+        level = {.parent = level.parent, .fold_around = level.fold_around};
     }
 
     void push(int first, int last) {

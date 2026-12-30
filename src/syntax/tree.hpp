@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -27,6 +28,13 @@ using Parser = std::unique_ptr<TSParser, Deleter>;
 using Cursor = std::unique_ptr<TSQueryCursor, Deleter>;
 
 [[nodiscard]] Parser new_parser(const TSLanguage* language);
+
+// A search for patterns in a tree, with limits. It finds nothing that begins
+// deeper than kDeepestSearch: tree-sitter keeps what it has begun on each level
+// and goes through all of it at every node, so a chain of a million calls would
+// take days.
+inline constexpr std::uint32_t kDeepestSearch = 2'000;
+[[nodiscard]] Cursor new_cursor();
 
 // Goes on with a parse until it is done or `pause` says to stop; then nothing
 // comes back and the same call goes on where it stopped.
@@ -64,6 +72,29 @@ private:
     std::string_view m_block;
     std::size_t m_block_start = 0;
     std::string m_copy;
+};
+
+// What lies around the nodes of one tree, which has to stay as long as this
+// does. tree-sitter looks for a parent from the top of the file each time: where
+// things are nested ten thousand levels deep, to ask every node for its own
+// takes minutes. This remembers the way to the last node, and the next one is
+// mostly close to it.
+class Surroundings {
+public:
+    explicit Surroundings(TSNode root) : m_root(root) {}
+
+    // From the whole file down to the parent. Good until the next call. Nothing
+    // for the whole file, and nothing for an empty node: it has no letters to
+    // colour, and for those tree-sitter calls itself once for each level, until
+    // a deep file ends the program.
+    [[nodiscard]] std::span<const TSNode> of(TSNode node);
+    [[nodiscard]] TSNode parent(TSNode node);
+
+private:
+    void go_down(TSNode node);
+
+    TSNode m_root;
+    std::vector<TSNode> m_way;
 };
 
 } // namespace guoi::syntax

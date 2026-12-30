@@ -9,10 +9,6 @@ namespace guoi::syntax {
 
 namespace {
 
-// More open matches than this only happen in huge lists and tables. The oldest
-// are then dropped, which can cost a colour but never the time of the reader.
-constexpr std::uint32_t kMostOpenMatches = 256;
-
 // A later pattern wins over an earlier one, unless a number says otherwise.
 // Ours come after all of theirs, whatever their numbers are.
 std::uint32_t rank_of(const Query& query, std::uint32_t pattern) {
@@ -49,14 +45,14 @@ Painter::Painter(const text::Text& text, Lines lines) : m_text(text), m_words(te
 
 void Painter::add(const Grammar& grammar, TSNode root, const std::vector<TSRange>* only) {
     if (!grammar.colours || m_kinds.empty()) return;
-    const Cursor cursor(ts_query_cursor_new());
-    ts_query_cursor_set_match_limit(cursor.get(), kMostOpenMatches);
+    const Cursor cursor = new_cursor();
     ts_query_cursor_set_byte_range(cursor.get(), static_cast<std::uint32_t>(from()), static_cast<std::uint32_t>(to()));
     ts_query_cursor_exec(cursor.get(), grammar.colours.get(), root);
+    Surroundings around(root);
     std::vector<Piece> pieces;
     TSQueryMatch match;
     while (ts_query_cursor_next_match(cursor.get(), &match)) {
-        if (grammar.colours.holds(match, m_words)) collect(grammar, match, pieces);
+        if (grammar.colours.holds(match, m_words, around)) collect(grammar, match, pieces);
     }
     paint(pieces, only);
 }

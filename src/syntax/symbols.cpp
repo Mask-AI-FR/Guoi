@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <array>
 #include <optional>
+#include <ranges>
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -35,12 +37,13 @@ bool is_one_of(TSNode node, const std::array<std::string_view, size>& types) {
 
 // What people see as one piece can be more than the definition itself: the
 // decorators or the line with its types above it, "export" before it.
-int first_line_of(TSNode node) {
+int first_line_of(TSNode node, Surroundings& around) {
     constexpr auto kAround = std::to_array<std::string_view>(
         {"decorated_definition", "export_statement", "template_declaration", "ambient_declaration", "declaration_with_attrs"});
     constexpr auto kAbove = std::to_array<std::string_view>(
         {"attribute_item", "decorator", "annotation", "attribute_list", "attributes", "type_annotation", "signature"});
-    for (TSNode parent = ts_node_parent(node); is_one_of(parent, kAround); parent = ts_node_parent(node)) node = parent;
+    std::span<const TSNode> outer = around.of(node);
+    for (; !outer.empty() && is_one_of(outer.back(), kAround); outer = outer.first(outer.size() - 1)) node = outer.back();
     int line = static_cast<int>(ts_node_start_point(node).row);
     for (TSNode above = ts_node_prev_sibling(node); is_one_of(above, kAbove); above = ts_node_prev_sibling(above)) {
         line = static_cast<int>(ts_node_start_point(above).row);
@@ -85,18 +88,19 @@ template <class Visit>
 void each_match(const SymbolSource& from, Visit visit) {
     const Query& query = from.grammar.symbols();
     if (!query || !from.tree) return;
+    const TSNode root = ts_tree_root_node(from.tree);
     NodeText words(from.text);
-    const Cursor cursor(ts_query_cursor_new());
-    ts_query_cursor_set_match_limit(cursor.get(), 256);
+    Surroundings around(root);
+    const Cursor cursor = new_cursor();
     const auto stopped = [](TSQueryCursorState* state) {
         const Pause& stop = *static_cast<const Pause*>(state->payload);
         return stop && stop();
     };
     const TSQueryCursorOptions options{const_cast<Pause*>(&from.stop), stopped};
-    ts_query_cursor_exec_with_options(cursor.get(), query.get(), ts_tree_root_node(from.tree), &options);
+    ts_query_cursor_exec_with_options(cursor.get(), query.get(), root, &options);
     TSQueryMatch match;
     while (ts_query_cursor_next_match(cursor.get(), &match)) {
-        if (query.holds(match, words)) visit(match, words);
+        if (query.holds(match, words, around)) visit(match, words, around);
     }
 }
 
@@ -118,7 +122,7 @@ bool goes_on(const Symbol& before, const Symbol& symbol) {
 
 bool add_symbols(const SymbolSource& from, std::vector<FoundSymbol>& found) {
     const std::vector<std::string>& names = from.grammar.symbols().names();
-    each_match(from, [&](const TSQueryMatch& match, NodeText& words) {
+    each_match(from, [&](const TSQueryMatch& match, NodeText& words, Surroundings& around) {
         std::optional<TSNode> whole;
         std::optional<TSNode> name;
         std::optional<TSNode> end;
@@ -137,7 +141,7 @@ bool add_symbols(const SymbolSource& from, std::vector<FoundSymbol>& found) {
         if (!whole || !name) return;
         if (!end) end = whole;
         const text::Range place{position(ts_node_start_point(*name)), position(ts_node_end_point(*name))};
-        Symbol symbol{on_one_line(words.of(*name)), kind, place, first_line_of(*whole), last_line_of(*end), 0};
+        Symbol symbol{on_one_line(words.of(*name)), kind, place, first_line_of(*whole, around), last_line_of(*end), 0};
         take_off_quotes(symbol);
         found.push_back({std::move(symbol), ts_node_start_byte(*whole), ts_node_end_byte(*end)});
     });
@@ -146,7 +150,7 @@ bool add_symbols(const SymbolSource& from, std::vector<FoundSymbol>& found) {
 
 std::vector<TSNode> parts_with_symbols(const SymbolSource& from) {
     std::vector<TSNode> out;
-    each_match(from, [&](const TSQueryMatch& match, NodeText&) {
+    each_match(from, [&](const TSQueryMatch& match, NodeText&, Surroundings&) {
         for (std::uint16_t i = 0; i < match.capture_count; ++i) {
             if (from.grammar.symbols().names()[match.captures[i].index] == kInside) out.push_back(match.captures[i].node);
         }
@@ -166,7 +170,9 @@ std::vector<Symbol> tidy(std::vector<FoundSymbol> found) {
     for (FoundSymbol& next : found) {
         while (!around.empty() && around.back().to <= next.from) around.pop_back();
         Symbol& symbol = next.symbol;
-        const bool twice = std::ranges::any_of(around, [&](const Around& outer) { return same_thing(out[outer.index], symbol); });
+        // Several looks at one thing lie right around each other.
+        const auto closest = around | std::views::reverse | std::views::take(8);
+        const bool twice = std::ranges::any_of(closest, [&](const Around& outer) { return same_thing(out[outer.index], symbol); });
         if (symbol.name.empty() || twice) continue;
         symbol.depth = static_cast<int>(around.size());
         const bool in_type = !around.empty() && out[around.back().index].kind == SymbolKind::type;

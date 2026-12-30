@@ -160,7 +160,9 @@ corners stay filled. A window that fills the screen has square ones.
   one, files over 16 MB, a parser that is not done after 8 seconds of work, and
   every place in a file its parser could make nothing of
   (`src/syntax/unread.hpp`). Functions and types are then found by the word in
-  front of them (`src/syntax/definitions.hpp`).
+  front of them (`src/syntax/definitions.hpp`). A parser that was too slow gets
+  another chance after 50 edits, then after 100, and so on: what made it slow may
+  only have been a line that was not finished yet.
 * A script in a page, or code in a README, is read by its own parser, three
   levels deep at most, or has simple colours when its language has none
   (`src/syntax/embedded.hpp`). The slots of a template, such as `{{ name }}`, are
@@ -169,6 +171,13 @@ corners stay filled. A window that fills the screen has square ones.
   version with its SHA-256, shows a single name to the program, and is loaded
   when the first file of its language is opened. A text with a zero byte never
   reaches one: some do not come back from it.
+* tree-sitter looks for the node around another one, and for its neighbours, from
+  the top of the file each time. That is fine for one place. Asked about every
+  node of a file that is nested very deep, it takes minutes: `Surroundings`
+  (`src/syntax/tree.hpp`) remembers the way instead. Its search for patterns
+  needs four times as long for twice the depth, so `new_cursor()` ends it 2,000
+  levels down. What is deeper has simple colours, and its functions are not in
+  the list.
 
 ## Suggestions while typing
 

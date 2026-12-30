@@ -186,3 +186,17 @@ TEST_CASE("code in a README without a parser of its own has the simple colours")
     platform::settle();
     CHECK(file.kind(8, "let *)") == Kind::keyword);
 }
+
+// Each piece is read on its own, and what was read of it is gone before the
+// next one. "list" is a type, unless it is a part of something.
+TEST_CASE("every small piece of code in a page has its own colours") {
+    std::string page = "# Shop\n";
+    for (int i = 0; i < 6; ++i) page += "\n```python\ndef total(order: list) -> int:\n    return order.list\n```\n";
+    File file("markdown", page);
+    platform::settle();
+    for (int line = 3; line < file.text.line_count(); line += 5) {
+        CHECK(file.kind(line, "def") == Kind::keyword);
+        CHECK(file.kind(line, "list") == Kind::type);
+        CHECK(test::looks_plain(file.kind(line + 1, "list")));
+    }
+}
