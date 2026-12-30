@@ -139,6 +139,27 @@ TEST_CASE("the user's shell takes commands, and knows what it runs and where") {
     CHECK(words_on(*shell.session).find("Finished") == std::string::npos); // a shell needs no words at its end
 }
 
+TEST_CASE("a program that names its first thread, as Node does, keeps its own name") {
+    const test::Home home("session-test");
+    Run shell("", home.folder.string());
+    REQUIRE(shell.says(">"));
+    shell.type("/bin/sh -c 'printf sh-MainThread > /proc/$$/comm; echo renamed; read line'\n");
+    REQUIRE(soon([&] { return test::wrote(words_on(*shell.session), "renamed"); }));
+    CHECK(shell.session->program_name() == "sh");
+}
+
+TEST_CASE("a name with a line break in it stays on one line") {
+    const test::Home home("session-test");
+    const std::filesystem::path script = home.folder / "two\nlines";
+    std::ofstream(script) << "#!/bin/sh\necho begun\nread line\n";
+    std::filesystem::permissions(script, std::filesystem::perms::owner_all);
+    Run shell("", home.folder.string());
+    REQUIRE(shell.says(">"));
+    shell.type("./two*\n");
+    REQUIRE(soon([&] { return test::wrote(words_on(*shell.session), "begun"); }));
+    CHECK(shell.session->program_name() == "two lines");
+}
+
 TEST_CASE("a program that writes without end does not stop the window") {
     const test::Home home("session-test");
     Run run("yes 'a line that is long enough to be some work'");

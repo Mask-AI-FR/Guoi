@@ -17,6 +17,9 @@ namespace guoi::terminal {
 namespace {
 
 constexpr auto kGiveUp = std::chrono::seconds(2); // after insisting: a program that waits for a broken disk can not end
+constexpr std::size_t kLettersKept = 15; // of a name, by the system
+constexpr std::size_t kLongestName = 40; // some titles tell a whole story, too long for a tab or a question
+constexpr int kFirstWords = 4; // in "python3 -s /usr/bin/pytest" the script comes early
 
 std::string of(pid_t id, const char* file) { return "/proc/" + std::to_string(id) + "/" + file; }
 
@@ -83,6 +86,17 @@ bool ignores_hang_up(pid_t id) {
     return ignored & (1ULL << (SIGHUP - 1));
 }
 
+std::string_view file_in(std::string_view word) { return word.substr(word.rfind('/') + 1); } // all of it without a slash
+
+bool is_kept_as(std::string_view word, std::string_view name) { return word.size() <= kLongestName && word.substr(0, kLettersKept) == name; }
+
+// Programs can name themselves as they like, also with a line break.
+std::string full_name_of(pid_t id) {
+    std::string out = full_name(name_of(id), content(of(id, "cmdline")));
+    std::replace_if(out.begin(), out.end(), [](unsigned char sign) { return sign < ' '; }, ' ');
+    return out;
+}
+
 } // namespace
 
 std::vector<Member> in_terminal_of(pid_t leader) {
@@ -120,11 +134,25 @@ std::string folder_of(pid_t id) {
     return size > 0 ? std::string(path.data(), static_cast<std::size_t>(size)) : std::string();
 }
 
+std::string full_name(const std::string& name, std::string_view words) {
+    const std::string_view program = file_in(words.substr(0, words.find('\0')));
+    for (int i = 0; i < kFirstWords && !words.empty(); ++i) {
+        const std::string_view word = words.substr(0, words.find('\0'));
+        // Some write a title over their first word, and that may hold a slash.
+        if (is_kept_as(word, name)) return std::string(word);
+        if (is_kept_as(file_in(word), name)) return std::string(file_in(word));
+        words.remove_prefix(std::min(word.size() + 1, words.size()));
+    }
+    // Some programs leave their own name out of it.
+    const bool is_a_thread = !program.empty() && (name.starts_with(program) || name == "MainThread");
+    return is_a_thread ? std::string(program) : name;
+}
+
 std::string name_of_group(pid_t group) {
     if (group <= 0) return {};
-    if (std::string first = name_of(group); !first.empty()) return first; // nearly always
+    if (std::string first = full_name_of(group); !first.empty()) return first; // nearly always
     for (const Member& member : everybody()) {
-        if (member.group == group) return name_of(member.id);
+        if (member.group == group) return full_name_of(member.id);
     }
     return {};
 }

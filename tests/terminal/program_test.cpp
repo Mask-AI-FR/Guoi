@@ -142,6 +142,27 @@ TEST_CASE("the folder a shell is in") {
     CHECK(name_of(999999999).empty());
 }
 
+TEST_CASE("a program is called what people call it") {
+    const auto words = [](std::initializer_list<std::string_view> list) {
+        std::string out;
+        for (const std::string_view word : list) out.append(word).push_back('\0');
+        return out;
+    };
+    CHECK(full_name("node-MainThread", words({"node", "server.js"})) == "node");
+    CHECK(full_name("MainThread", words({"/usr/lib/browser/browser", "--new-window"})) == "browser");
+    CHECK(full_name("tmux: client", words({"tmux", "attach"})) == "tmux");
+    // The system cut these after 15 letters.
+    CHECK(full_name("next-server (v1", words({"next-server (v16/shop)"})) == "next-server (v16/shop)");
+    CHECK(full_name("count-the-bread", words({"/opt/bin/count-the-breads-of-today", "--all"})) == "count-the-breads-of-today");
+    // A title that tells a whole story is no name.
+    CHECK(full_name("serves the brea", words({"serves the bread of today to everybody who comes in before noon"})) == "serves the brea");
+    // A script runs inside of another program, but it has the name.
+    CHECK(full_name("pytest", words({"/usr/bin/python3", "-s", "/usr/bin/pytest", "-q"})) == "pytest");
+    CHECK(full_name("zsh", words({"-zsh"})) == "zsh");
+    CHECK(full_name("sleep", "") == "sleep"); // it is about to end, and its words are gone already
+    CHECK(full_name("", "").empty());
+}
+
 TEST_CASE("the end of a program by a signal is told as such") {
     Watched sh("kill -SEGV $$");
     REQUIRE(sh.ends());
