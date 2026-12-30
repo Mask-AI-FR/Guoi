@@ -130,6 +130,25 @@ TEST_CASE("the menu stays inside the window") {
     look::close_overlays();
 }
 
+TEST_CASE("a menu under the right end of a button ends there, however short its words are") {
+    test::Stage stage(test::with_overlays([](bamboo::Ui&) { return bamboo::div(); }), 500, 400);
+    if (!stage.works()) return;
+    const auto end_of_shortcut = [&](float right, const char* words) {
+        look::open_menu_ending_at(right, 40, {{.words = words, .shortcut = "F5", .run = [] {}}});
+        stage.draw();
+        const bamboo::Rect place = stage.place_of("F5");
+        return place.x + place.w;
+    };
+    const float end = end_of_shortcut(400, "Run");
+    CHECK(end > 400 - 20); // the edge of the menu and the space in a row
+    CHECK(end < 400);
+    CHECK(end_of_shortcut(400, "Run this file with the words it takes") == doctest::Approx(end));
+    // Too far to the left for its words: it stays in the window instead.
+    CHECK(end_of_shortcut(60, "Run") > 60);
+    CHECK(stage.place_of("Run").x > 0);
+    look::close_overlays();
+}
+
 TEST_CASE("the pointer that only rests on a menu does not take the choice back from the arrow keys") {
     Page page;
     test::Stage stage(test::with_overlays([&](bamboo::Ui& ui) { return page.build(ui); }));

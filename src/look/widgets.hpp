@@ -118,6 +118,9 @@ struct MenuItem {
 };
 // Opens a menu at a place in the window. One at a time; closes by itself.
 void open_menu(float x, float y, std::vector<MenuItem> items);
+// For a button near the right side of the window: the menu ends where the
+// button ends. Only the menu itself knows how wide its words make it.
+void open_menu_ending_at(float right, float y, std::vector<MenuItem> items);
 
 struct Question {
     std::string title;

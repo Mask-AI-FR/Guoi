@@ -30,6 +30,7 @@ struct Menu {
     std::vector<MenuItem> items;
     float x = 0;
     float y = 0;
+    bool ends_at_x = false; // else it starts there
     float window_width = 0; // when it opened; 0 = not drawn yet
     float window_height = 0;
     int chosen = -1;
@@ -131,16 +132,24 @@ Element item_view(Ui& ui, const Menu& menu, int at) {
     return out;
 }
 
-// Opens down and to the right of the pointer; up, or moved, where it would leave the window.
+// Opens down from its point, to the right or to the left of it; up, or moved, where it would leave the window.
 struct Place {
     float left = 0;
     float top = 0;
 };
 Place place_of(const Menu& menu, float width, float height) {
-    const float left = std::clamp(menu.x, kAway, std::max(kAway, menu.window_width - width - kAway));
+    const float wanted = menu.ends_at_x ? menu.x - width : menu.x;
+    const float left = std::clamp(wanted, kAway, std::max(kAway, menu.window_width - width - kAway));
     if (menu.y + height <= menu.window_height - kAway) return {left, menu.y};
     if (menu.y - height >= kAway) return {left, menu.y - height};
     return {left, std::max(kAway, menu.window_height - height - kAway)};
+}
+
+void show(Menu menu) {
+    if (menu.items.empty()) return;
+    hide_tip();
+    open_one() = std::move(menu);
+    platform::repaint();
 }
 
 } // namespace
@@ -154,10 +163,11 @@ void close_menu() {
 }
 
 void open_menu(float x, float y, std::vector<MenuItem> items) {
-    if (items.empty()) return;
-    hide_tip();
-    open_one() = Menu{.items = std::move(items), .x = std::round(x), .y = std::round(y)};
-    platform::repaint();
+    show({.items = std::move(items), .x = std::round(x), .y = std::round(y)});
+}
+
+void open_menu_ending_at(float right, float y, std::vector<MenuItem> items) {
+    show({.items = std::move(items), .x = std::round(right), .y = std::round(y), .ends_at_x = true});
 }
 
 void key_in_menu(int key, char32_t sign) {
