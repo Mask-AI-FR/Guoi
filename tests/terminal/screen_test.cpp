@@ -1,25 +1,18 @@
 #include "terminal/screen.hpp"
 
 #include "keys/keys.hpp"
+#include "terminal/screen_words.hpp"
 
 #include <doctest/doctest.h>
 
 #include <random>
 
 using namespace guoi::terminal;
+using guoi::test::everything;
+using guoi::test::on_screen;
 namespace keys = guoi::keys;
 
 namespace {
-
-std::string rows(const Screen& screen, std::int64_t from) {
-    std::string out;
-    for (auto number = from; number < screen.end_row(); ++number) out += text_of(screen.row(number)) + "|";
-    while (out.ends_with("||")) out.pop_back();
-    return out;
-}
-
-std::string on_screen(const Screen& screen) { return rows(screen, screen.screen_row()); }
-std::string everything(const Screen& screen) { return rows(screen, screen.first_row()); }
 
 std::string pressed(Screen& screen, int key, int mods = 0) {
     CHECK(screen.key(key, mods));
@@ -51,46 +44,6 @@ TEST_CASE("rows that leave the screen stay above it, with their number") {
     CHECK(text_of(screen.row(8)) == "row 8");
     CHECK(text_of(screen.row(2)).empty());
     CHECK(text_of(screen.row(99)).empty());
-}
-
-TEST_CASE("a long line stays one line when the width changes") {
-    Screen screen({10, 4});
-    screen.feed("abcdefghijklmnopqrstuvwxyz\r\nend");
-    CHECK(on_screen(screen) == "abcdefghij|klmnopqrst|uvwxyz|end|");
-    CHECK(screen.row(1).continues);
-    screen.resize({15, 4});
-    CHECK(on_screen(screen) == "abcdefghijklmno|pqrstuvwxyz|end|");
-    screen.resize({30, 4});
-    CHECK(on_screen(screen) == "abcdefghijklmnopqrstuvwxyz|end|");
-    CHECK(screen.caret().row == screen.screen_row() + 1);
-}
-
-TEST_CASE("a line that is half above the screen survives a new size") {
-    for (const Size size : {Size{12, 4}, Size{12, 8}, Size{7, 4}, Size{40, 9}, Size{4, 2}}) {
-        CAPTURE(size.columns);
-        Screen screen({10, 4});
-        screen.feed("abcdefghijklmnopqrstuvwxyz\r\none\r\ntwo");
-        CHECK(screen.screen_row() == 1);
-        screen.resize(size);
-        std::string letters;
-        for (const char c : everything(screen)) {
-            if (c != '|') letters += c;
-        }
-        CHECK(letters == "abcdefghijklmnopqrstuvwxyzonetwo");
-        CHECK(text_of(screen.row(screen.caret().row)).ends_with(size.columns < 3 ? "o" : "two"));
-    }
-}
-
-TEST_CASE("a higher screen takes rows back, a lower one gives them away") {
-    Screen screen({20, 3});
-    screen.feed("one\r\ntwo\r\nthree\r\nfour\r\nfive");
-    CHECK(on_screen(screen) == "three|four|five|");
-    screen.resize({20, 5});
-    CHECK(on_screen(screen) == "one|two|three|four|five|");
-    CHECK(screen.screen_row() == 0);
-    screen.resize({20, 2});
-    CHECK(on_screen(screen) == "four|five|");
-    CHECK(text_of(screen.row(1)) == "two");
 }
 
 TEST_CASE("signs that are two cells wide, and accents") {
@@ -137,28 +90,6 @@ TEST_CASE("a program that fills the screen leaves the words before it as they we
     screen.feed("\x1b[?1049l");
     CHECK_FALSE(screen.full_screen());
     CHECK(everything(screen) == "one|two|three|four|");
-}
-
-TEST_CASE("a new size while a program fills the screen") {
-    Screen screen({20, 4});
-    for (int i = 0; i < 8; ++i) screen.feed("row " + std::to_string(i) + "\r\n");
-    screen.feed("$ vim");
-    screen.feed("\x1b[?1049h\x1b[Hfile\r\n~\r\n~\r\n~");
-    SUBCASE("higher") {
-        screen.resize({20, 6});
-        screen.feed("\x1b[?1049l");
-        CHECK(on_screen(screen) == "row 3|row 4|row 5|row 6|row 7|$ vim|");
-    }
-    SUBCASE("lower") {
-        screen.resize({20, 2});
-        CHECK(text_of(screen.row(6)) == "row 6"); // of the shell, not of the program
-        screen.feed("\x1b[?1049l");
-        CHECK(on_screen(screen) == "row 7|$ vim|");
-    }
-    CHECK(text_of(screen.row(screen.caret().row)) == "$ vim");
-    CHECK(screen.caret().cell == 5);
-    screen.feed("!");
-    CHECK(everything(screen) == "row 0|row 1|row 2|row 3|row 4|row 5|row 6|row 7|$ vim!|");
 }
 
 TEST_CASE("clearing keeps the row with the caret") {
@@ -302,7 +233,9 @@ TEST_CASE("nothing a program prints can break the screen") {
         Screen screen({2 + below(40), 1 + below(12)}, 30);
         for (int step = 0; step < 120; ++step) {
             if (below(9) == 0) {
-                const auto followed = screen.resize({1 + below(60), below(20)}, screen.first_row() + below(40));
+                const Size size{1 + below(60), below(20)};
+                const auto follow = screen.first_row() + below(40);
+                const auto followed = below(2) == 0 ? screen.resize(size, follow) : screen.resize_at_prompt(size, follow);
                 CHECK(followed >= screen.first_row());
             } else if (below(3) == 0) {
                 std::string bytes;

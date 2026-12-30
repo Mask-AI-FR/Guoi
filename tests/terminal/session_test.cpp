@@ -160,6 +160,20 @@ TEST_CASE("a name with a line break in it stays on one line") {
     CHECK(shell.session->program_name() == "two lines");
 }
 
+TEST_CASE("a new width joins the rows of a long line, but not while a program edits it itself") {
+    const test::Home home("session-test");
+    Run writing("printf %070d 0; read line");
+    Run editing("stty -icanon; printf %070d 0; read line");
+    const std::string row(60, '0');
+    const std::string rest(10, '0');
+    for (Run* run : {&writing, &editing}) {
+        REQUIRE(run->says("\n" + row + "\n" + rest + "\n"));
+        run->session->resize({90, 12}, 0);
+    }
+    CHECK(words_on(*writing.session).find("\n" + row + rest + "\n") != std::string::npos);
+    CHECK(words_on(*editing.session).find("\n" + row + "\n" + rest + "\n") != std::string::npos);
+}
+
 TEST_CASE("a program that writes without end does not stop the window") {
     const test::Home home("session-test");
     Run run("yes 'a line that is long enough to be some work'");

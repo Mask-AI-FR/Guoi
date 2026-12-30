@@ -1,0 +1,130 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Guoi builder <builder@guoi.invalid>
+Date: Wed, 30 Dec 2026 23:26:54 +0100
+Subject: [PATCH] Terminal: a new width can leave the line being edited in its
+ rows
+
+Terminal: a new width can leave the line being edited in its rows (vterm_screen_keep_cursor_line). A shell at its prompt, Python and Node draw that line again and go up by the rows it had before. When those were joined, they cleared the line above; when they were broken, a piece of the old one stayed. And a row that is full to its last cell no longer takes the cursor of the row below it at a new width: the next prompt was drawn over that row.
+
+diff --git a/third_party/libvterm/include/vterm.h b/third_party/libvterm/include/vterm.h
+index de953dc..501eba3 100644
+--- a/third_party/libvterm/include/vterm.h
++++ b/third_party/libvterm/include/vterm.h
+@@ -566,6 +566,13 @@ void vterm_screen_enable_reflow(VTermScreen *screen, bool reflow);
+ // Back-compat alias for the brief time it was in 0.3-RC1
+ #define vterm_screen_set_reflow  vterm_screen_enable_reflow
+ 
++/* While this is on, a new size leaves the rows of the line with the cursor as
++ * they are: they are not joined when the screen gets wider, and cut instead of
++ * broken when it gets narrower. For programs that edit their line themselves,
++ * such as a shell at its prompt: they draw it again after a new size, and go up
++ * by the rows it had before. */
++void vterm_screen_keep_cursor_line(VTermScreen *screen, bool keep);
++
+ void vterm_screen_enable_altscreen(VTermScreen *screen, int altscreen);
+ 
+ typedef enum {
+diff --git a/third_party/libvterm/src/screen.c b/third_party/libvterm/src/screen.c
+index 6edcab4..3998f98 100644
+--- a/third_party/libvterm/src/screen.c
++++ b/third_party/libvterm/src/screen.c
+@@ -62,6 +62,7 @@ struct VTermScreen
+ 
+   unsigned int global_reverse : 1;
+   unsigned int reflow : 1;
++  unsigned int keep_cursor_line : 1;
+ 
+   /* Primary and Altscreen. buffers[1] is lazily allocated as needed */
+   ScreenCell *buffers[2];
+@@ -559,6 +560,16 @@ static void straighten_buffer(VTermScreen *screen, int bufidx)
+   vterm_allocator_free(screen->vt, turned);
+ }
+ 
++/* The rows of the line that goes through this one */
++static void find_line(const VTermLineInfo *lineinfo, int rows, int row, int *first, int *last)
++{
++  *first = *last = row;
++  while(*first > 0 && lineinfo[*first].continuation)
++    (*first)--;
++  while(*last < rows - 1 && lineinfo[*last + 1].continuation)
++    (*last)++;
++}
++
+ static void resize_buffer(VTermScreen *screen, int bufidx, int new_rows, int new_cols, bool active, VTermStateFields *statefields)
+ {
+   straighten_buffer(screen, bufidx);
+@@ -588,21 +599,29 @@ static void resize_buffer(VTermScreen *screen, int bufidx, int new_rows, int new
+    */
+   int final_blank_row = new_rows;
+ 
++  /* These stay as they are, see vterm_screen_keep_cursor_line() */
++  int first_kept = old_rows, last_kept = -1;
++  if(screen->keep_cursor_line && active && old_lineinfo)
++    find_line(old_lineinfo, old_rows, old_cursor.row, &first_kept, &last_kept);
++
+   while(old_row >= 0) {
+     int old_row_end = old_row;
++    bool kept = first_kept <= old_row && old_row <= last_kept;
+     /* TODO: Stop if dwl or dhl */
+     /* Not above the first row: it goes on from one that has left the screen */
+-    while(screen->reflow && old_lineinfo && old_row > 0 && old_lineinfo[old_row].continuation)
++    while(!kept && screen->reflow && old_lineinfo && old_row > 0 && old_lineinfo[old_row].continuation)
+       old_row--;
+     int old_row_start = old_row;
+ 
+     int width = 0;
+     for(int row = old_row_start; row <= old_row_end; row++) {
+-      if(screen->reflow && row < (old_rows - 1) && old_lineinfo[row + 1].continuation)
++      if(!kept && screen->reflow && row < (old_rows - 1) && old_lineinfo[row + 1].continuation)
+         width += old_cols;
+       else
+         width += line_popcount(old_buffer, row, old_rows, old_cols);
+     }
++    if(kept && width > new_cols)
++      width = new_cols;
+ 
+     if(final_blank_row == (new_row + 1) && width == 0)
+       final_blank_row = new_row;
+@@ -695,7 +714,9 @@ static void resize_buffer(VTermScreen *screen, int bufidx, int new_rows, int new
+         count--;
+       }
+ 
+-      if(old_cursor.row == old_row && old_cursor.col >= old_col) {
++      /* After a row that is full to its last cell, old_row is the first one of the
++       * next line: a cursor there has its place already */
++      if(old_cursor.row == old_row && old_cursor.col >= old_col && old_row <= old_row_end) {
+         new_cursor.row = new_row, new_cursor.col = (old_cursor.col - old_col + new_col);
+         if(new_cursor.col >= new_cols)
+           new_cursor.col = new_cols-1;
+@@ -706,7 +727,10 @@ static void resize_buffer(VTermScreen *screen, int bufidx, int new_rows, int new
+         new_col++;
+       }
+ 
+-      new_lineinfo[new_row].continuation = (new_row > new_row_start);
++      /* A kept row that has got room at its end does not go on in the next one any more */
++      new_lineinfo[new_row].continuation = kept
++        ? old_row_start > first_kept && new_cols <= old_cols
++        : new_row > new_row_start;
+     }
+ 
+     old_row = old_row_start - 1;
+@@ -963,6 +987,7 @@ static VTermScreen *screen_new(VTerm *vt)
+ 
+   screen->global_reverse = false;
+   screen->reflow = false;
++  screen->keep_cursor_line = false;
+ 
+   screen->callbacks = NULL;
+   screen->cbdata    = NULL;
+@@ -1127,6 +1152,11 @@ void vterm_screen_enable_reflow(VTermScreen *screen, bool reflow)
+   screen->reflow = reflow;
+ }
+ 
++void vterm_screen_keep_cursor_line(VTermScreen *screen, bool keep)
++{
++  screen->keep_cursor_line = keep;
++}
++
+ #undef vterm_screen_set_reflow
+ void vterm_screen_set_reflow(VTermScreen *screen, bool reflow)
+ {

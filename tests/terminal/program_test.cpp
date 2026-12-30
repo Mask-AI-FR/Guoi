@@ -164,6 +164,15 @@ TEST_CASE("a program is called what people call it") {
     CHECK(full_name("", "").empty());
 }
 
+TEST_CASE("a program that edits its line itself is told from one that leaves it to the system") {
+    Watched own("echo plain; read line; stty -icanon; echo own; read line");
+    REQUIRE(own.says("plain"));
+    CHECK_FALSE(own.program->edits_its_line());
+    own.program->write("\n");
+    REQUIRE(own.says("own"));
+    CHECK(own.program->edits_its_line());
+}
+
 TEST_CASE("the end of a program by a signal is told as such") {
     Watched sh("kill -SEGV $$");
     REQUIRE(sh.ends());

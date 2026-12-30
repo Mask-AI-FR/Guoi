@@ -302,6 +302,11 @@ stopped (`MERGE_HEAD` and the like). Without it, every changed file is copied.
 * Rows that left the screen, ten thousand at most, keep the colours the program
   asked for by name. They become real colours when they are drawn, so a new
   theme changes them too, and words can be read on any background.
+* A new width breaks long lines anew. Not the line with the caret while the
+  program in front edits it itself, as a shell does at its prompt; the settings
+  of the terminal tell which one does. It draws that line again and goes up by
+  the rows it had before. The upper lines of a prompt of several lines are not
+  known as such: they have to fit.
 * Stopping a run asks everything it started to end, leaves alone what those
   start to clean up, and insists after five seconds or at the second press. The
   shell is paused first: it would go on with the rest of its line.

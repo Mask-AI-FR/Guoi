@@ -313,4 +313,10 @@ pid_t Program::id() const { return m_state->id; }
 
 pid_t Program::in_front() const { return std::max<pid_t>(::tcgetpgrp(m_state->terminal.number), 0); }
 
+bool Program::edits_its_line() const {
+    termios settings{};
+    // No answer counts as no: long lines are then treated as those of any program.
+    return ::tcgetattr(m_state->terminal.number, &settings) == 0 && !(settings.c_lflag & ICANON);
+}
+
 } // namespace guoi::terminal

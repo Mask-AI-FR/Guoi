@@ -187,6 +187,13 @@ std::int64_t Screen::resize(Size size, std::int64_t follow) {
     return std::max(follow, first_row()); // the history may have lost it
 }
 
+std::int64_t Screen::resize_at_prompt(Size size, std::int64_t follow) {
+    vterm_screen_keep_cursor_line(m_engine->screen, true);
+    follow = resize(size, follow);
+    vterm_screen_keep_cursor_line(m_engine->screen, false);
+    return follow;
+}
+
 void Screen::clear() {
     const Caret now = caret();
     const auto above = now.row - screen_row();

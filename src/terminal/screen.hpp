@@ -53,6 +53,11 @@ public:
     [[nodiscard]] Size size() const { return m_size; }
     // `follow` is a row somebody looks at. Returns its new number.
     std::int64_t resize(Size size, std::int64_t follow = 0);
+    // The same while the program in front edits its line itself, as a shell does
+    // at its prompt. It draws that line again and goes up by the rows it had
+    // before, so these are neither joined nor broken: otherwise it would clear
+    // the row above them, or leave a piece of the old prompt there.
+    std::int64_t resize_at_prompt(Size size, std::int64_t follow = 0);
     // Empties everything but the row with the caret.
     void clear();
 

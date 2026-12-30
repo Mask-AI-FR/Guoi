@@ -179,7 +179,8 @@ Session::Turn::~Turn() {
 }
 
 std::int64_t Session::resize(Size size, std::int64_t follow) {
-    const std::int64_t out = Turn(*this)->resize(size, follow);
+    const bool at_prompt = m_state->program && m_state->program->edits_its_line();
+    const std::int64_t out = at_prompt ? Turn(*this)->resize_at_prompt(size, follow) : Turn(*this)->resize(size, follow);
     if (m_state->program) m_state->program->resize(size);
     return out;
 }

@@ -47,6 +47,9 @@ public:
     // The program that has the keyboard now, which is this one when it waits
     // for a command. 0 when nobody has it.
     [[nodiscard]] pid_t in_front() const;
+    // That program edits its line itself, sign by sign: a shell at its prompt,
+    // Python, a shell at the other end of ssh. Others leave this to the system.
+    [[nodiscard]] bool edits_its_line() const;
 
 private:
     struct State;
