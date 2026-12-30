@@ -53,6 +53,9 @@ struct Panel {
     bool shows(const std::string& words) {
         return soon([&] { return stage->shows(words); });
     }
+    bool says(const std::string& words) {
+        return soon([&] { return test::wrote(stage->words(), words); });
+    }
     bool lets_go_of(const std::string& words) {
         return soon([&] { return !stage->shows(words); });
     }
@@ -154,7 +157,7 @@ TEST_CASE("a shell that ends takes its tab away, and the next one is shown") {
     NEEDS_A_SCREEN(panel);
     REQUIRE(panel.shows(">"));
     panel.enter("echo first one");
-    REQUIRE(panel.shows("first one"));
+    REQUIRE(panel.says("first one"));
     panel.terminals->add("/");
     REQUIRE(panel.lets_go_of("first one"));
     REQUIRE(panel.shows(">"));
@@ -223,11 +226,11 @@ TEST_CASE("a run waits until the one before has really ended") {
     // Like a server that needs its port back: a second one next to the first would fail.
     const std::string oven = "mkdir oven || exit 9; trap 'sleep 0.3; rmdir oven; exit 0' INT TERM; echo hot $$; while :; do sleep 0.05; done";
     panel.terminals->run("Run", oven);
-    REQUIRE(panel.shows("hot "));
+    REQUIRE(panel.says("hot "));
     const std::string before = panel.stage->words();
     panel.terminals->run("Run", oven);
     CHECK(panel.terminals->running("Run"));
-    CHECK(panel.soon([&] { return panel.stage->shows("hot ") && panel.stage->words() != before && !panel.stage->shows("Stopped"); }));
+    CHECK(panel.soon([&] { return test::wrote(panel.stage->words(), "hot ") && panel.stage->words() != before && !panel.stage->shows("Stopped"); }));
     CHECK_FALSE(panel.stage->shows("code 9"));
 
     panel.terminals->stop("Run");
@@ -240,8 +243,7 @@ TEST_CASE("stopping a run ends what it started, too") {
     Panel panel;
     NEEDS_A_SCREEN(panel);
     panel.terminals->run("Run", "(sleep 52 & echo child=$!; wait) & wait");
-    // At the begin of a line: the command itself, shown above it, has the same word.
-    REQUIRE(panel.soon([&] { return panel.stage->words().find("\nchild=") != std::string::npos; }));
+    REQUIRE(panel.says("child="));
     const std::string words = panel.stage->words();
     const pid_t child = std::atoi(words.c_str() + words.find("\nchild=") + 7);
     REQUIRE(child > 0);
@@ -291,8 +293,7 @@ TEST_CASE("the end of the terminals is the end of their programs") {
     NEEDS_A_SCREEN(panel);
     REQUIRE(panel.shows(">"));
     panel.enter("sh -c 'trap \"\" HUP TERM INT; echo pid=$$; while :; do sleep 0.05; done'"); // deaf to all of them
-    REQUIRE(panel.shows("pid="));
-    CHECK(panel.soon([&] { return panel.stage->words().find("\npid=") != std::string::npos; }));
+    REQUIRE(panel.says("pid="));
     const std::string words = panel.stage->words();
     const pid_t deaf = std::atoi(words.c_str() + words.find("\npid=") + 5);
     REQUIRE(deaf > 0);

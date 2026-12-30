@@ -50,6 +50,9 @@ struct Shown {
     bool shows(const std::string& words) {
         return soon([&] { return stage->shows(words); });
     }
+    bool says(const std::string& words) {
+        return soon([&] { return test::wrote(stage->words(), words); });
+    }
     [[nodiscard]] float x(int cell) const { return pane->area.x + pane->x_of(cell) + 1; }
     [[nodiscard]] float y(int row) const { return pane->area.y + pane->y_of(row, 0) + pane->sizes.row / 2; }
     void press(int row, int cell) const { stage->hold_pointer(x(cell), y(row)); }
@@ -74,7 +77,7 @@ const std::string kStays = "; while :; do sleep 0.05; done";
 TEST_CASE("the mouse selects, and Ctrl Shift C copies") {
     Shown view("printf 'one two\\nthree four\\nfive\\n'" + kStays);
     NEEDS_A_SCREEN(view);
-    REQUIRE(view.shows("five")); // row 0 is the command itself
+    REQUIRE(view.says("five")); // row 0 is the command itself
     view.press(1, 4);
     view.drag(2, 5);
     view.stage->release_pointer();
@@ -90,7 +93,7 @@ TEST_CASE("the mouse selects, and Ctrl Shift C copies") {
 TEST_CASE("two clicks take a word and three take the line") {
     Shown view("echo 'price of a_loaf: 3 euros'" + kStays);
     NEEDS_A_SCREEN(view);
-    REQUIRE(view.shows("price of a_loaf: 3 euros"));
+    REQUIRE(view.says("price of a_loaf: 3 euros"));
     view.click(1, 11);
     view.click(1, 11);
     CHECK(view.copied() == "a_loaf");
@@ -127,7 +130,7 @@ TEST_CASE("several lines are pasted only after a question") {
 TEST_CASE("the wheel goes back, and typing comes to the end again") {
     Shown view("seq 1 200; cat -v");
     NEEDS_A_SCREEN(view);
-    REQUIRE(view.shows("200"));
+    REQUIRE(view.says("200"));
     CHECK_FALSE(view.stage->shows("120"));
     for (int i = 0; i < 20; ++i) CHECK(view.stage->wheel(200, 200, 1));
     CHECK(view.stage->shows("120"));
@@ -144,7 +147,7 @@ TEST_CASE("the wheel goes back, and typing comes to the end again") {
 TEST_CASE("new rows do not move what somebody reads further up") {
     Shown view("seq 1 200; while [ ! -e go ]; do sleep 0.02; done; seq 201 400; echo end" + kStays);
     NEEDS_A_SCREEN(view);
-    REQUIRE(view.shows("200"));
+    REQUIRE(view.says("200"));
     for (int i = 0; i < 20; ++i) CHECK(view.stage->wheel(200, 200, 1));
     REQUIRE(view.stage->shows("120"));
     const float place = view.stage->place_of("120").y;
@@ -167,7 +170,7 @@ TEST_CASE("Ctrl and a click open the file, at its line") {
     Shown view("echo 'File \"bread.py\", line 7'; echo bread.py:12:3; echo gone.py:4" + kStays);
     NEEDS_A_SCREEN(view);
     std::ofstream(view.home.shop() + "/bread.py") << "bread";
-    REQUIRE(view.shows("gone.py:4"));
+    REQUIRE(view.says("gone.py:4"));
     view.click(2, 3);
     CHECK(view.opened.empty());
     view.stage->hold_keys(keys::kCtrl);
@@ -219,7 +222,7 @@ TEST_CASE("the program learns the size of the panel and of the letters") {
 TEST_CASE("nothing is drawn while nothing happens") {
     Shown view("echo ready; sleep 100");
     NEEDS_A_SCREEN(view);
-    REQUIRE(view.shows("ready"));
+    REQUIRE(view.says("ready"));
     view.stage->wait(2);
     platform::settle();
     view.stage->draw();
