@@ -1,0 +1,31 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Guoi builder <builder@guoi.invalid>
+Date: Wed, 30 Dec 2026 21:55:44 +0100
+Subject: [PATCH] The list of fonts stays until the program ends. It was thrown
+ away wit
+
+The list of fonts stays until the program ends. It was thrown away without the fonts in it, so every program that draws text lost some of them in the eyes of a memory check, and a text measured during the end would have found nothing
+---
+ src/text/font_db.cpp | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/src/text/font_db.cpp b/src/text/font_db.cpp
+index 9449acb..158913a 100644
+--- a/src/text/font_db.cpp
++++ b/src/text/font_db.cpp
+@@ -702,8 +702,11 @@ struct FontDb {
+     }
+ };
+ 
++// Stays until the program ends, on purpose. Taking it down would throw away the
++// list but not the fonts in it, which a memory check counts as lost, and would
++// leave nothing for whoever still measures text while the program is ending.
+ FontDb& db() {
+-    static FontDb database;
++    static FontDb& database = *new FontDb;
+     return database;
+ }
+ 
+-- 
+2.98.0
+
