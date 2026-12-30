@@ -69,8 +69,9 @@ corners stay filled. A window that fills the screen has square ones.
 | `TextFile` | one text: the words, colours, view, suggestions, help, and what the disk had |
 
 * Every shortcut comes from one list of commands (`src/window/commands.cpp`),
-  with the user's own keys in it. While a menu, a question or the field that
-  finds everything is open, none of them runs.
+  with the user's own keys in it. None of them runs while a menu or a question
+  is open. While the field that finds everything or the dialog for folders is
+  open, only the one that closes the window does, and the keys of that field.
 * Files are read on a helper thread, and the page before stays until the new one
   is there, so nothing blinks. Pictures are unpacked there as well.
 * **Saving never loses words.** A text counts as saved only once the new file is
