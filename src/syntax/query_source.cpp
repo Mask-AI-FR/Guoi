@@ -15,6 +15,8 @@ std::size_t behind_text(std::string_view source, std::size_t at) {
 }
 
 bool blank(char c) { return c == ' ' || c == '\t' || c == '\n' || c == '\r'; }
+bool opens(char c) { return c == '(' || c == '['; }
+bool closes(char c) { return c == ')' || c == ']'; }
 
 bool part_of_name(char c) {
     return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '.';
@@ -40,8 +42,8 @@ std::size_t behind_brackets(std::string_view source, std::size_t at) {
             continue;
         }
         at = c == '"' ? behind_text(source, at) : at + 1;
-        if (c == '(' || c == '[') ++depth;
-        if ((c == ')' || c == ']') && --depth == 0) return at;
+        if (opens(c)) ++depth;
+        if (closes(c) && --depth == 0) return at;
     }
     return at;
 }
@@ -94,10 +96,9 @@ std::vector<std::pair<std::size_t, std::size_t>> patterns_of(std::string_view so
         at = c == '"' ? behind_text(source, at) : at + 1;
         if (blank(c)) continue;
         // "@name", "*", "+" and "?" at the outside go with the pattern before them.
-        const bool opens = depth == 0 && (c == '(' || c == '[' || c == '"');
-        if (opens) out.emplace_back(from, at);
-        if (c == '(' || c == '[') ++depth;
-        if ((c == ')' || c == ']') && depth > 0) --depth;
+        if (depth == 0 && (opens(c) || c == '"')) out.emplace_back(from, at);
+        if (opens(c)) ++depth;
+        if (closes(c)) depth = std::max(depth - 1, 0);
         if (!out.empty()) out.back().second = at;
     }
     return out;

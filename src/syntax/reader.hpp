@@ -46,6 +46,12 @@ public:
     [[nodiscard]] Tree tree() const;
 
 private:
+    struct Finds;
+    [[nodiscard]] std::optional<Outline> outline_by_words(const Shape& shape, const Pause& stop) const;
+    // Both are false when `stop` ended them.
+    [[nodiscard]] bool look_at(const Grammar& grammar, const TSTree* tree, Finds& finds) const;
+    [[nodiscard]] bool look_through(const Layer& layer, Finds& finds);
+
     void find_slots(std::size_t size_before);
     void compare_slots(const std::vector<Slot>& before, std::size_t size_before);
     [[nodiscard]] Layer file() const;

@@ -95,6 +95,26 @@ void Reader::find_slots(std::size_t size_before) {
     compare_slots(before, size_before);
 }
 
+namespace {
+
+// The slots of a text, and how long the text is.
+struct SlotsOf {
+    const std::vector<Slot>& all;
+    std::size_t size;
+};
+
+// How many at the end are the same in both: as far from the end of the text. In
+// front of `from` in the new one nobody looks.
+std::ptrdiff_t same_at_end(const SlotsOf& before, const SlotsOf& now, std::size_t from) {
+    const auto same = [&](const Slot& a, const Slot& b) { return before.size - a.from == now.size - b.from && before.size - a.to == now.size - b.to; };
+    const auto most = static_cast<std::ptrdiff_t>(std::min(before.all.size(), now.all.size()));
+    std::ptrdiff_t count = 0;
+    while (count < most && now.all.rbegin()[count].from >= from && same(before.all.rbegin()[count], now.all.rbegin()[count])) ++count;
+    return count;
+}
+
+} // namespace
+
 // The parser does not see slots, so it cannot tell that one of several lines
 // came or went. Those that end in front of the edits are the same as before.
 // Behind the edits, the distance to the end of the text tells.
@@ -108,12 +128,9 @@ void Reader::compare_slots(const std::vector<Slot>& before, std::size_t size_bef
     };
     reach(before);
     reach(m_slots);
-    const auto same = [&](const Slot& old, const Slot& now) {
-        return size_before - old.from == m_text.size() - now.from && size_before - old.to == m_text.size() - now.to;
-    };
-    auto old = before.rbegin();
-    auto now = m_slots.rbegin();
-    for (; old != before.rend() && now != m_slots.rend() && now->from >= to && same(*old, *now); ++old) ++now;
+    const std::ptrdiff_t same = same_at_end({before, size_before}, {m_slots, m_text.size()}, to);
+    const auto old = before.rbegin() + same;
+    const auto now = m_slots.rbegin() + same;
     if (now != m_slots.rend()) to = std::max(to, now->to);
     if (old != before.rend() && size_before - old->to <= m_text.size()) to = std::max(to, m_text.size() - (size_before - old->to));
     m_changed.add({m_text.position(from).line, m_text.position(to).line + 1});
@@ -191,38 +208,50 @@ void Reader::fill_holes(Painter& painter, Lines run) const {
     if (!places.empty()) painter.add(scan_alone(m_language, m_text, run), places);
 }
 
-std::optional<Outline> Reader::outline(const Pause& stop) {
-    Outline out;
-    // Without colours there is nothing to fold either: plain text stays as it is.
-    if (!m_tree && m_language.keywords.empty()) return out;
-    const Shape shape(m_text);
-    if (!m_tree) {
-        std::optional<std::vector<Symbol>> found = definitions(m_language, m_text, shape, stop);
-        if (!found) return std::nullopt;
-        add_folds(m_language, m_text, shape, out.folds);
-        out.symbols = std::move(*found);
-        std::ranges::move(folds_of(out.symbols, shape), std::back_inserter(out.folds));
-        tidy(out.folds);
-        return out;
-    }
+// What a walk through all trees has found so far.
+struct Reader::Finds {
+    const Shape& shape;
+    const Pause& stop;
+    std::vector<Fold> folds;
     std::vector<FoundSymbol> symbols;
-    const auto look_at = [&](const Grammar& grammar, const TSTree* tree) {
-        return add_folds({tree, grammar.language, shape, stop}, out.folds) && add_symbols({grammar, tree, m_text, stop}, symbols);
-    };
-    const auto look_through = [&](const Layer& layer) {
-        if (!look_at(layer.grammar, layer.tree)) return false;
-        for (const TSNode part : parts_with_symbols({layer.grammar, layer.tree, m_text, stop})) {
-            const Embedded::Reading inner = m_embedded.read_at(layer, part);
-            if (inner.tree && !look_at(*inner.grammar, inner.tree.get())) return false;
-        }
-        return true;
-    };
-    if (!look_through(file())) return std::nullopt;
+};
+
+std::optional<Outline> Reader::outline_by_words(const Shape& shape, const Pause& stop) const {
+    std::optional<std::vector<Symbol>> found = definitions(m_language, m_text, shape, stop);
+    if (!found) return std::nullopt;
+    Outline out;
+    add_folds(m_language, m_text, shape, out.folds);
+    out.symbols = std::move(*found);
+    std::ranges::move(folds_of(out.symbols, shape), std::back_inserter(out.folds));
+    tidy(out.folds);
+    return out;
+}
+
+bool Reader::look_at(const Grammar& grammar, const TSTree* tree, Finds& finds) const {
+    return add_folds({tree, grammar.language, finds.shape, finds.stop}, finds.folds) && add_symbols({grammar, tree, m_text, finds.stop}, finds.symbols);
+}
+
+bool Reader::look_through(const Layer& layer, Finds& finds) {
+    if (!look_at(layer.grammar, layer.tree, finds)) return false;
+    for (const TSNode part : parts_with_symbols({layer.grammar, layer.tree, m_text, finds.stop})) {
+        const Embedded::Reading inner = m_embedded.read_at(layer, part);
+        if (inner.tree && !look_at(*inner.grammar, inner.tree.get(), finds)) return false;
+    }
+    return true;
+}
+
+std::optional<Outline> Reader::outline(const Pause& stop) {
+    // Without colours there is nothing to fold either: plain text stays as it is.
+    if (!m_tree && m_language.keywords.empty()) return Outline{};
+    const Shape shape(m_text);
+    if (!m_tree) return outline_by_words(shape, stop);
+    Finds finds{shape, stop, {}, {}};
+    if (!look_through(file(), finds)) return std::nullopt;
     for (const Layer& page : m_embedded.pages(m_text)) {
-        if (!look_through(page)) return std::nullopt;
+        if (!look_through(page, finds)) return std::nullopt;
     }
     if (stop && stop()) return std::nullopt;
-    out.symbols = tidy(std::move(symbols));
+    Outline out{std::move(finds.folds), tidy(std::move(finds.symbols))};
     std::ranges::move(stretch_headings(out.symbols, shape), std::back_inserter(out.folds));
     std::ranges::move(folds_of(m_slots, m_text, shape), std::back_inserter(out.folds));
     tidy(out.folds);

@@ -47,6 +47,7 @@ private:
     void erase(int first, int last);
     void insert(int at, int count, bool known);
     void split(std::size_t block);
+    void move_inside_line(const text::Change& change, bool goes_on);
 
     std::vector<Block> m_blocks;
     int m_count = 0;

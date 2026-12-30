@@ -178,15 +178,17 @@ void LineColours::split(std::size_t index) {
     m_blocks.insert(place, std::make_move_iterator(parts.begin()), std::make_move_iterator(parts.end()));
 }
 
+void LineColours::move_inside_line(const text::Change& change, bool goes_on) {
+    const int line = change.start.line;
+    if (const Row* found = row(line); found && found->known) move_in_line(open_row(line).spans, change, goes_on);
+}
+
 void LineColours::move(const text::Change& change, bool goes_on) {
     const int first = change.start.line;
     const int old_last = change.old_end.line;
     const int new_last = change.new_end.line;
     if (first < 0 || old_last >= m_count) return;
-    if (first == old_last && first == new_last) {
-        if (const Row* found = row(first); found && found->known) move_in_line(open_row(first).spans, change, goes_on);
-        return;
-    }
+    if (first == old_last && first == new_last) return move_inside_line(change, goes_on);
     const Row* head = row(first);
     const Row* tail = row(old_last);
     const bool known = head && head->known;

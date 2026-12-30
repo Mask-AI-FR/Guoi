@@ -68,6 +68,16 @@ Slot with_its_signs(Slot slot, std::string_view text) {
     return slot;
 }
 
+// "{{-", "{{#each", "-%}": the signs at both ends say how to read it and are no
+// words. With some of them it is a step, such as the start of a loop.
+void take_off_signs(Slot& slot, const Signs& signs, std::string_view text) {
+    while (slot.inside < slot.close && among(signs.more_open, text[slot.inside])) {
+        if (among("#/", text[slot.inside])) slot.holds = Holds::step;
+        ++slot.inside;
+    }
+    while (slot.close > slot.inside && among(signs.more_close, text[slot.close - 1])) --slot.close;
+}
+
 // Nothing when the signs do not close, or when others open before that: then
 // somebody is still typing here.
 std::optional<Slot> words_at(std::string_view text, std::size_t at) {
@@ -80,11 +90,7 @@ std::optional<Slot> words_at(std::string_view text, std::size_t at) {
     if (length == std::string_view::npos || near.substr(0, length).find(signs->open) != std::string_view::npos) return std::nullopt;
     Slot slot{at, at + signs->open.size(), at + signs->open.size() + length, 0, signs->open == "{%" ? Holds::step : Holds::words};
     slot.to = slot.close + signs->close.size();
-    while (slot.inside < slot.close && among(signs->more_open, text[slot.inside])) {
-        if (among("#/", text[slot.inside])) slot.holds = Holds::step;
-        ++slot.inside;
-    }
-    while (slot.close > slot.inside && among(signs->more_close, text[slot.close - 1])) --slot.close;
+    take_off_signs(slot, *signs, text);
     return with_its_signs(slot, text);
 }
 

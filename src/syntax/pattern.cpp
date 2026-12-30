@@ -98,9 +98,16 @@ struct Places {
     int round = 0;
 };
 
+// How far a text is read.
+struct Reached {
+    std::string_view text;
+    std::size_t at;
+};
+
 // Follows everything that needs no byte. True when the pattern is complete.
-bool follow(const std::vector<Pattern::Order>& orders, std::string_view text, std::size_t at, int from, Places& places) {
+bool follow(const std::vector<Pattern::Order>& orders, const Reached& reached, int from, Places& places) {
     using Step = Pattern::Step;
+    const auto& [text, at] = reached;
     const bool before = at > 0 && word_byte(text[at - 1]);
     const bool after = at < text.size() && word_byte(text[at]);
     places.open.assign(1, from);
@@ -140,7 +147,7 @@ bool Pattern::fits(std::string_view text) const {
     places.bytes.clear();
     places.round = 1;
     const bool from_start = m_orders.front().step == Step::start;
-    if (follow(m_orders, text, 0, 0, places)) return true;
+    if (follow(m_orders, {text, 0}, 0, places)) return true;
     for (std::size_t at = 0; at < text.size(); ++at) {
         if (places.bytes.empty() && from_start) return false;
         now.swap(places.bytes);
@@ -150,9 +157,9 @@ bool Pattern::fits(std::string_view text) const {
         for (const int index : now) {
             const Order& order = m_orders[static_cast<std::size_t>(index)];
             if (!m_sets[static_cast<std::size_t>(order.to)][byte]) continue;
-            if (follow(m_orders, text, at + 1, index + 1, places)) return true;
+            if (follow(m_orders, {text, at + 1}, index + 1, places)) return true;
         }
-        if (!from_start && follow(m_orders, text, at + 1, 0, places)) return true;
+        if (!from_start && follow(m_orders, {text, at + 1}, 0, places)) return true;
     }
     return false;
 }

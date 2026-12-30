@@ -64,6 +64,9 @@ private:
     void read_one(Extras& extras, const Step* steps, std::size_t count);
     void read_offset(Extras& extras, const Step* steps, std::size_t count);
     [[nodiscard]] std::optional<Condition> condition(std::string_view name, const Step* steps, std::size_t count) const;
+    [[nodiscard]] static std::optional<Condition::Kind> kind_of(std::string_view name);
+    static std::string_view take_beginnings(std::string_view name, Condition& out);
+    static void take_pattern(const std::string& source, bool is_lua, Condition& out);
     [[nodiscard]] std::string word(const Step& step) const;
     [[nodiscard]] bool holds(const Condition& condition, const TSQueryMatch& match, NodeText& text) const;
     [[nodiscard]] static bool node_fits(const Condition& condition, TSNode node, NodeText& text);

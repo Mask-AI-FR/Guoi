@@ -28,6 +28,8 @@ enum class Role : std::uint8_t {
 
 bool has(std::string_view text, std::string_view part) { return text.find(part) != std::string_view::npos; }
 
+bool is_import(std::string_view type) { return has(type, "import") || has(type, "include") || type.starts_with("use_") || type.starts_with("using_"); }
+
 Role role_of(std::string_view type) {
     constexpr auto kWhole = std::to_array<std::string_view>(
         {"section", "subsection", "subsubsection", "chapter", "part", "table", "table_array_element", "element", "jsx_element",
@@ -37,8 +39,7 @@ Role role_of(std::string_view type) {
     if (has(type, "comment") || type == "pod") return Role::comment; // "pod" is the manual inside of a Perl file
     if (type.starts_with("preproc_if")) return Role::condition;
     if (type.starts_with("preproc_el")) return Role::clause;
-    if (has(type, "import") || has(type, "include") || type.starts_with("use_") || type.starts_with("using_")) return Role::import;
-    return Role::other;
+    return is_import(type) ? Role::import : Role::other;
 }
 
 bool brackets(TSNode node) {

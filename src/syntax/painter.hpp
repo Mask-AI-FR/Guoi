@@ -6,6 +6,7 @@
 #include "syntax/syntax.hpp"
 #include "syntax/unread.hpp"
 
+#include <span>
 #include <vector>
 
 namespace guoi::syntax {
@@ -54,6 +55,8 @@ private:
         bool covers = false;
     };
     void collect(const Grammar& grammar, const TSQueryMatch& match, std::vector<Piece>& pieces) const;
+    // Of pieces that lie at one place and belong together.
+    [[nodiscard]] static const Piece& best_of(std::span<const Piece> pieces);
     void paint(std::vector<Piece>& pieces, const std::vector<TSRange>* only);
     void fill(const Piece& piece, const std::vector<TSRange>* only);
     [[nodiscard]] bool has_colour(std::size_t at) const { return !looks_plain(kind(at)); }

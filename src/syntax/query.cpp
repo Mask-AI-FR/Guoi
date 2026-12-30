@@ -9,6 +9,8 @@ namespace guoi::syntax {
 
 namespace {
 
+bool is_plain(char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-'; }
+
 // "^(int|str|float)$" is a list of words. Looking a word up is many times
 // quicker than following a pattern, and most conditions are such lists.
 std::vector<std::string> plain_words(std::string_view pattern) {
@@ -16,14 +18,15 @@ std::vector<std::string> plain_words(std::string_view pattern) {
     pattern = pattern.substr(2, pattern.size() - 4);
     std::vector<std::string> out(1);
     for (const char c : pattern) {
-        const bool plain = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-';
         if (c == '|') out.emplace_back();
-        else if (plain) out.back() += c;
+        else if (is_plain(c)) out.back() += c;
         else return {};
     }
     std::ranges::sort(out);
     return out;
 }
+
+bool asks_for_pattern(std::string_view name) { return name == "match" || name == "lua-match" || name == "vim-match"; }
 
 int number(std::string_view text) {
     int out = 0;
@@ -35,6 +38,14 @@ int number(std::string_view text) {
 bool is_group(const TSLanguage* language, std::string_view name) {
     const TSSymbol symbol = ts_language_symbol_for_name(language, name.data(), static_cast<std::uint32_t>(name.size()), true);
     return symbol != 0 && ts_language_symbol_type(language, symbol) == TSSymbolTypeSupertype;
+}
+
+// The words at the first node with this name. Nothing when there is none.
+std::optional<std::string> words_at(const TSQueryMatch& match, std::uint32_t capture, NodeText& text) {
+    for (std::uint16_t i = 0; i < match.capture_count; ++i) {
+        if (match.captures[i].index == capture) return std::string(text.of(match.captures[i].node));
+    }
+    return std::nullopt;
 }
 
 } // namespace
@@ -110,12 +121,17 @@ void Query::read_offset(Extras& extras, const Step* steps, std::size_t count) {
     extras.offset = Offset{number(word(steps[2])), number(word(steps[3])), number(word(steps[4])), number(word(steps[5]))};
 }
 
-// Nothing for conditions nobody here knows: the pattern then counts without
-// them. A colour too many is easier to live with than a file without colours.
-std::optional<Query::Condition> Query::condition(std::string_view name, const Step* steps, std::size_t count) const {
-    if (count < 2 || steps[1].type != TSQueryPredicateStepTypeCapture || !name.ends_with('?')) return std::nullopt;
+// Those that compare with a list of words.
+std::optional<Query::Condition::Kind> Query::kind_of(std::string_view name) {
+    if (name == "any-of" || name == "eq") return Condition::Kind::one_of;
+    if (name == "has-ancestor") return Condition::Kind::inside;
+    if (name == "has-parent") return Condition::Kind::directly_inside;
+    return std::nullopt;
+}
+
+// "any-not-eq?" is "eq" with two words in front of it. Gives back what is left.
+std::string_view Query::take_beginnings(std::string_view name, Condition& out) {
     name.remove_suffix(1);
-    Condition out;
     if (name.starts_with("any-") && name != "any-of") {
         out.any = true;
         name.remove_prefix(4);
@@ -124,6 +140,22 @@ std::optional<Query::Condition> Query::condition(std::string_view name, const St
         out.is_not = true;
         name.remove_prefix(4);
     }
+    return name;
+}
+
+void Query::take_pattern(const std::string& source, bool is_lua, Condition& out) {
+    out.words = plain_words(source);
+    if (!out.words.empty()) return;
+    out.kind = Condition::Kind::fits;
+    out.pattern = is_lua ? Pattern::lua(source) : Pattern::regular(source);
+}
+
+// Nothing for conditions nobody here knows: the pattern then counts without
+// them. A colour too many is easier to live with than a file without colours.
+std::optional<Query::Condition> Query::condition(std::string_view name, const Step* steps, std::size_t count) const {
+    if (count < 2 || steps[1].type != TSQueryPredicateStepTypeCapture || !name.ends_with('?')) return std::nullopt;
+    Condition out;
+    name = take_beginnings(name, out);
     out.capture = steps[1].value_id;
     for (std::size_t i = 2; i < count; ++i) out.words.push_back(word(steps[i]));
     if (name == "eq" && count == 3 && steps[2].type == TSQueryPredicateStepTypeCapture) {
@@ -131,19 +163,13 @@ std::optional<Query::Condition> Query::condition(std::string_view name, const St
         out.other = steps[2].value_id;
         return out;
     }
-    if (name == "any-of" || name == "eq") out.kind = Condition::Kind::one_of;
-    else if (name == "has-ancestor") out.kind = Condition::Kind::inside;
-    else if (name == "has-parent") out.kind = Condition::Kind::directly_inside;
-    else if ((name == "match" || name == "lua-match" || name == "vim-match") && count == 3) {
-        const std::string source = std::move(out.words.front());
-        out.words = plain_words(source);
-        if (out.words.empty()) {
-            out.kind = Condition::Kind::fits;
-            out.pattern = name == "lua-match" ? Pattern::lua(source) : Pattern::regular(source);
-        }
-    } else {
-        return std::nullopt;
+    if (asks_for_pattern(name) && count == 3) {
+        take_pattern(word(steps[2]), name == "lua-match", out);
+        return out;
     }
+    const std::optional<Condition::Kind> kind = kind_of(name);
+    if (!kind) return std::nullopt;
+    out.kind = *kind;
     std::ranges::sort(out.words);
     return out;
 }
@@ -156,9 +182,7 @@ bool Query::holds(const TSQueryMatch& match, NodeText& text) const {
 bool Query::holds(const Condition& condition, const TSQueryMatch& match, NodeText& text) const {
     std::optional<std::string> other;
     if (condition.kind == Condition::Kind::same_as) {
-        for (std::uint16_t i = 0; i < match.capture_count && !other; ++i) {
-            if (match.captures[i].index == condition.other) other = std::string(text.of(match.captures[i].node));
-        }
+        other = words_at(match, condition.other, text);
         if (!other) return true;
     }
     bool asked = false;

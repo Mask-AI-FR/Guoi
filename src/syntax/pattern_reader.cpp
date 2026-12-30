@@ -111,13 +111,16 @@ private:
         return true;
     }
 
+    // Behind "(", with its ")".
+    PatternPart group(int depth) {
+        if (peek() == '?' && !take("?:")) m_bad = true; // looking ahead or behind
+        PatternPart inner = choice(depth);
+        if (!take(")")) m_bad = true;
+        return inner;
+    }
+
     PatternPart single(int depth) {
-        if (take("(")) {
-            if (peek() == '?' && !take("?:")) m_bad = true; // looking ahead or behind
-            PatternPart inner = choice(depth + 1);
-            if (!take(")")) m_bad = true;
-            return inner;
-        }
+        if (take("(")) return group(depth + 1);
         if (take("[")) return byte_part(set());
         if (take("^")) return {Kind::start, {}, {}, 0, -1};
         if (take("$")) return {Kind::end, {}, {}, 0, -1};

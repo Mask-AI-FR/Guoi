@@ -1,5 +1,6 @@
 #include "syntax/definitions.hpp"
 
+#include "syntax/common_words.hpp"
 #include "syntax/scanner.hpp"
 
 #include <algorithm>
@@ -90,11 +91,12 @@ private:
         return Definition{static_cast<int>(next.m_at), static_cast<int>(next_end), kind};
     }
 
-    // "function [7:0] total", "type, public :: order", "program-id. shop"; but
-    // "module.exports" and "class::make()" only use something.
+    // "module.exports" and "class::make()"
+    [[nodiscard]] bool only_uses() const { return (here('.') || here(':')) && m_at + 1 < m_line.size() && !blank(m_line[m_at + 1]); }
+
+    // "function [7:0] total", "type, public :: order", "program-id. shop"
     void skip_signs(bool is_lisp) {
-        const bool is_used = here('.') || here(':');
-        if (is_used && m_at + 1 < m_line.size() && !blank(m_line[m_at + 1])) return;
+        if (only_uses()) return;
         skip_blanks();
         if (is_lisp && here('(')) ++m_at;
         if (!is_lisp && here('[')) m_at = std::min(m_line.find(']', m_at), m_line.size() - 1) + 1;
@@ -152,6 +154,8 @@ struct Lead {
 
 // "public", "@keep" and "int" can stand in front of the name.
 bool can_lead(Kind kind) { return kind == Kind::keyword || kind == Kind::decorator || kind == Kind::type; }
+// Of the types only those that nobody has to define: "int total(", not "Order(".
+bool leads(Kind kind, std::string_view word) { return can_lead(kind) && (kind != Kind::type || is_basic_type(word)); }
 
 std::optional<Lead> lead_of(const Language& language, std::string_view line, const std::vector<Span>& spans) {
     std::optional<Lead> lead;
@@ -163,9 +167,9 @@ std::optional<Lead> lead_of(const Language& language, std::string_view line, con
         const std::string_view word = line.substr(from, to - from);
         // "(define", and "---- MODULE" of TLA+
         const bool is_next = line.substr(at, from - at).find_first_not_of(" \t(-") == std::string_view::npos;
-        if (!is_next || !can_lead(span.kind) || (span.kind == Kind::type && !is_basic_type(word))) break;
+        if (!is_next || !leads(span.kind, word)) break;
         if (is_one_of(lower_case(word), kNotInFront)) return std::nullopt;
-        if (lead && to < line.size() && line[to] == '(') break; // the name itself: "function new("
+        if (lead && line.substr(to).starts_with('(')) break; // the name itself: "function new("
         if (defines(language, word, from == 0)) lead = Lead{lower_case(word), to, from > 0 && line[from - 1] == '('};
         if (lead) lead->end = to;
         at = lead ? to : behind_brackets(line, to);
@@ -197,14 +201,19 @@ bool ends_body(const Language& language, const std::string& word) {
     return std::ranges::any_of(language.keywords, [&](const std::string& known) { return lower_case(known) == word; });
 }
 
+// From this line on, the first one with something in it.
+int next_full_line(const Shape& shape, int line) {
+    while (line < shape.line_count() && shape.blank(line)) ++line;
+    return line;
+}
+
 // Down to its last line. "begin", "is", "{" and a comment can stand alone below
 // the name, as far left as the name itself.
 int last_line_of(int first, const Language& language, const text::Text& text, const Shape& shape) {
     int last = shape.last_deeper(first);
     int seen = last;
     while (true) {
-        int next = seen + 1;
-        while (next < shape.line_count() && shape.blank(next)) ++next;
+        const int next = next_full_line(shape, seen + 1);
         if (next >= shape.line_count() || shape.indent(next) != shape.indent(first)) return last;
         const std::string line = text.line(next);
         const std::string word = first_word(line);

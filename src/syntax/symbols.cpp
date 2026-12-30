@@ -55,12 +55,13 @@ int last_line_of(TSNode node) {
     return static_cast<int>(end.column == 0 && end.row > start ? end.row - 1 : end.row);
 }
 
+bool blank(char c) { return c == '\n' || c == '\t' || c == ' '; }
+
 // "Order::cost" over two lines becomes one line.
 std::string on_one_line(std::string_view name) {
     std::string out;
     for (const char c : name.substr(0, kLongestName)) {
-        const bool space = c == '\n' || c == '\t' || c == ' ';
-        if (!space) out += c;
+        if (!blank(c)) out += c;
         else if (!out.empty() && out.back() != ' ') out += ' ';
     }
     // A letter of several bytes may have been cut.

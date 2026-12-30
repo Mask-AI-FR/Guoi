@@ -103,6 +103,17 @@ void Painter::collect(const Grammar& grammar, const TSQueryMatch& match, std::ve
     }
 }
 
+// One piece of code with several names. The last says it best, but "a name"
+// never takes the colour away that "a function" gave: parsers do not agree on
+// which comes first. Our own corrections always win.
+const Painter::Piece& Painter::best_of(std::span<const Piece> pieces) {
+    const Piece* best = &pieces.front();
+    for (const Piece& next : pieces.subspan(1)) {
+        if (next.is_ours || !looks_plain(next.kind) || looks_plain(best->kind)) best = &next;
+    }
+    return *best;
+}
+
 // From the outside to the inside, so the smallest piece is painted last.
 void Painter::paint(std::vector<Piece>& pieces, const std::vector<TSRange>* only) {
     std::ranges::sort(pieces, {}, [](const Piece& piece) {
@@ -110,17 +121,11 @@ void Painter::paint(std::vector<Piece>& pieces, const std::vector<TSRange>* only
     });
     const auto same = [](const Piece& a, const Piece& b) { return a.from == b.from && a.to == b.to && a.inside == b.inside; };
     for (std::size_t i = 0; i < pieces.size();) {
-        // One piece of code with several names. The last says it best, but
-        // "a name" never takes the colour away that "a function" gave: parsers
-        // do not agree on which comes first. Our own corrections always win.
-        std::size_t best = i;
         std::size_t next = i + 1;
-        for (; next < pieces.size() && same(pieces[i], pieces[next]); ++next) {
-            const bool better = pieces[next].is_ours || !looks_plain(pieces[next].kind) || looks_plain(pieces[best].kind);
-            if (better) best = next;
-        }
+        while (next < pieces.size() && same(pieces[i], pieces[next])) ++next;
+        const Piece& best = best_of(std::span(pieces).subspan(i, next - i));
         i = next;
-        if (!pieces[best].gives_way || !has_colour(pieces[best].from)) fill(pieces[best], only);
+        if (!best.gives_way || !has_colour(best.from)) fill(best, only);
     }
     for (const Piece& piece : pieces) {
         if (piece.covers) fill(piece, only);

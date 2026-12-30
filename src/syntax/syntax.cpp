@@ -38,6 +38,7 @@ struct Syntax::State : std::enable_shared_from_this<Syntax::State> {
     bool looking = false;
 
     void start();
+    void read_in_background(Round round);
     void finish(Left left);
     void wait_for_pause();
     void take(std::vector<Rows> rows);
@@ -79,12 +80,16 @@ void free_elsewhere(Tree tree) {
 
 void Syntax::State::start() {
     const bool with_outline = outline_old && (fresh || pausing || text.line_count() <= kSmallFile);
-    if (busy || (!fresh && waiting.empty() && todo.empty() && !with_outline)) return;
+    const bool has_work = fresh || with_outline || !waiting.empty() || !todo.empty();
+    if (busy || !has_work) return;
     busy = true;
     if (with_outline) outline_old = false;
     shared->newer = false;
     if (!reader) reader = std::make_shared<Reader>(*language);
-    Round round{text, std::exchange(waiting, {}), std::exchange(fresh, false), std::exchange(todo, {}), centre, with_outline};
+    read_in_background({text, std::exchange(waiting, {}), std::exchange(fresh, false), std::exchange(todo, {}), centre, with_outline});
+}
+
+void Syntax::State::read_in_background(Round round) {
     platform::in_background([round = std::move(round), reader = reader, shared = shared, weak = weak_from_this(), of = edition]() mutable {
         // Results of a file that was closed are dropped, and so are those of a
         // text that was replaced as a whole. `gone` is asked first: holding the
