@@ -1,5 +1,6 @@
 // The whole window with a monkey in it (monkey.hpp): what must not get lost,
 // whatever it does and whatever other programs do with the same files.
+#include "look/question.hpp"
 #include "monkey.hpp"
 #include "text/encoding.hpp"
 #include "window/text_file.hpp"
@@ -35,10 +36,10 @@ std::string without_blank_ends(std::string_view text) {
     std::string out;
     const auto cut = [&out](std::string_view signs) { out.erase(out.find_last_not_of(signs) + 1); };
     for (const char sign : text) {
-        if (sign == '\n') cut(" \t");
+        if (sign == '\n') cut(" \t\r");
         out += sign;
     }
-    cut(" \t\n");
+    cut(" \t\r\n");
     return out;
 }
 
@@ -57,11 +58,14 @@ std::optional<std::string> on_disk(const fs::path& path) {
     return loaded.text.str();
 }
 
-bool some_file_has(const std::string& root, const std::string& words) {
-    std::error_code error;
-    for (fs::recursive_directory_iterator file(root, fs::directory_options::skip_permission_denied, error), end; !error && file != end; file.increment(error)) {
-        const auto text = on_disk(file->path());
-        if (text && without_blank_ends(*text) == words) return true;
+// In the project or beside it: the settings can be opened and changed as a file too.
+bool some_file_has(const fs::path& root, const std::string& words) {
+    for (const fs::path& place : {root, root.parent_path() / "config"}) {
+        std::error_code error;
+        for (fs::recursive_directory_iterator file(place, fs::directory_options::skip_permission_denied, error), end; !error && file != end; file.increment(error)) {
+            const auto text = on_disk(file->path());
+            if (text && without_blank_ends(*text) == words) return true;
+        }
     }
     return false;
 }
@@ -110,6 +114,18 @@ void open_folders(const fs::path& root) {
     }
 }
 
+// The monkey put folders and links to nowhere in the place of some files, and
+// took the rights of others. Each of these can be written again after this.
+void mend_files(const fs::path& root, const Texts& texts) {
+    open_folders(root);
+    for (const auto& [number, text] : texts) {
+        std::error_code ignored;
+        if (text.path.empty()) continue;
+        if (!fs::is_regular_file(text.path, ignored)) fs::remove_all(text.path, ignored);
+        else fs::permissions(text.path, fs::perms::owner_read | fs::perms::owner_write, ignored);
+    }
+}
+
 test::WholeWindow::Files start_files() {
     return {{"main.py", "from shop import orders\n\nprint(orders.total(3))\n"}, {"shop/orders.py", "def total(price):\n    return price * 1.2\n"},
             {"shop/prices.py", "PRICE = 3\n"}, {"notes.txt", "flour\nwater\n"}, {"page.html", "<p>bread</p>\n"}, {"data.json", "{\"oven\": 230}\n"},
@@ -131,7 +147,8 @@ public:
             static_cast<void>(platform::run({.words = {"git", what, what == std::string_view("init") ? "-q" : "-A"}, .folder = m_window.root()}));
         }
         for (int number = 0; number < bursts; ++number) burst(number);
-        crash(home / "state/guoi/unsaved");
+        if (m_seed % 2 == 0) crash(home / "state/guoi/unsaved");
+        else close();
     }
 
 private:
@@ -179,6 +196,43 @@ private:
         look_at_disk();
     }
 
+    // Somebody closes the window and wants everything saved. Then all words are
+    // on the disk, and the next start has nothing to bring back.
+    void close() {
+        mend_files(m_window.root(), texts_of(m_window));
+        for (int i = 0; i < 3; ++i) m_window.press(keys::kEscape); // whatever is open over the code
+        INFO("seed ", m_seed, ", closed: ...", m_story);
+        const Texts before = texts_of(m_window);
+        bool over_others = false; // "Keep mine" writes over what another text here may have saved
+        for (int step = 0; !m_window.window().may_close(); ++step) {
+            m_window.settle();
+            while (step < 200 && answer(over_others)) ++step;
+            INFO("on the screen: ", m_window.stage().words());
+            REQUIRE(step < 200);
+        }
+        for (const auto& [number, old] : before) {
+            if (!old.typed || old.words.empty() || over_others || some_file_has(m_window.root(), old.words)) continue;
+            FAIL_CHECK("gone after closing: " << named(old));
+        }
+        m_window.start_again();
+        CHECK_FALSE(m_window.shows("Bring back"));
+    }
+
+    // False when nothing asks. Enter is the answer that loses nothing. No click:
+    // in a small window the messages lie over the buttons for some seconds.
+    bool answer(bool& over_others) {
+        const bool wants_name = asks("Save as");
+        if (!wants_name && !look::question_open()) return false;
+        if (wants_name) m_window.type("kept" + std::to_string(++m_kept));
+        over_others = over_others || asks("Keep mine");
+        m_window.press(keys::kEnter);
+        return true;
+    }
+    static bool asks(std::string_view words) {
+        const std::vector<test::SeenText> texts = test::seen_texts(bamboo::detail::frame());
+        return std::ranges::any_of(texts, [&](const test::SeenText& text) { return text.words == words; });
+    }
+
     void tell(int burst, const std::string& did) {
         static const bool aloud = std::getenv("MONKEY_TALKS") != nullptr;
         if (aloud) std::fprintf(stderr, "%u/%d %s\n", m_seed, burst, did.c_str());
@@ -190,6 +244,7 @@ private:
     test::WholeWindow m_window;
     test::Monkey m_monkey;
     std::string m_story;
+    int m_kept = 0; // new texts that got a name at the end
 };
 
 } // namespace

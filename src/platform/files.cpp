@@ -341,6 +341,8 @@ Result<Done> write_file(const fs::path& path, std::string_view bytes) {
 }
 
 Result<std::uint64_t> replace_file(const fs::path& path, std::string_view bytes, std::optional<std::uint64_t> known) {
+    // Where nothing may be put beside it, this is the only look: it is written over at once.
+    if (known && stamp(path) != *known) return std::uint64_t{0};
     make_folder_for(path);
     return write(path, bytes, 0666, known);
 }

@@ -183,6 +183,13 @@ TEST_CASE("only the file somebody knows is replaced, and what comes after it has
     const auto any = replace_file(file, "fourth", {}); // whatever is there
     REQUIRE(any);
     CHECK(*any == stamp(file));
+
+    fs::permissions(folder.path, fs::perms::owner_read | fs::perms::owner_exec); // nothing may be put beside it
+    const auto wrong = replace_file(file, "fifth", *over);
+    fs::permissions(folder.path, fs::perms::owner_all);
+    REQUIRE(wrong);
+    CHECK(*wrong == 0);
+    CHECK(*read_file(file) == "fourth");
     fs::remove(file);
     CHECK(*replace_file(file, "fifth", *over) == 0); // deleted, and so it stays
     CHECK_FALSE(fs::exists(file));
