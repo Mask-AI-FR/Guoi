@@ -21,16 +21,26 @@ namespace {
 
 // Timers that go off when the test says so.
 struct Clockwork {
-    std::vector<std::function<void()>> timers;
+    std::vector<std::pair<float, std::function<void()>>> timers;
     Clockwork() {
-        platform::set_window_hooks({[] {}, [] {}, [this](float, std::function<void()> task) { timers.push_back(std::move(task)); }});
+        platform::set_window_hooks({[] {}, [] {}, [this](float seconds, std::function<void()> task) { timers.emplace_back(seconds, std::move(task)); }});
     }
     ~Clockwork() { platform::set_window_hooks({}); }
-    void ring() {
-        for (const auto& task : std::exchange(timers, {})) task();
+    // Those that were asked for later than that go on waiting.
+    void ring(float longest = 1000) {
+        for (auto& [seconds, task] : std::exchange(timers, {})) {
+            if (seconds <= longest) task();
+            else timers.emplace_back(seconds, std::move(task));
+        }
         platform::settle();
     }
 };
+
+std::size_t notes_in(const TemporaryFolder& folder) {
+    std::size_t out = 0;
+    for (const auto& entry : std::filesystem::recursive_directory_iterator(folder.path())) out += entry.path().extension() == ".txt";
+    return out;
+}
 
 Note note(const std::string& path, const std::string& words) {
     Note out;
@@ -109,14 +119,22 @@ TEST_CASE("notes are written after typing stops and go when the text is saved") 
         ::usleep(20'000);
         clock.ring();
     }
-    std::size_t files = 0;
-    for (const auto& entry : std::filesystem::recursive_directory_iterator(folder.path())) files += entry.path().extension() == ".txt";
-    CHECK(files == 1);
+    CHECK(notes_in(folder) == 1);
     recovery.forget(7);
     platform::settle();
-    files = 0;
-    for (const auto& entry : std::filesystem::recursive_directory_iterator(folder.path())) files += entry.path().extension() == ".txt";
-    CHECK(files == 0);
+    CHECK(notes_in(folder) == 0);
+}
+
+TEST_CASE("the note of a small text does not wait for a big one") {
+    const TemporaryFolder folder;
+    Clockwork clock;
+    Recovery recovery(folder.path() + "/unsaved", [](const std::string&, bool) { FAIL("writing should work"); });
+    recovery.typed(1, note("/p/big.txt", std::string(6u << 20, 'x')));
+    clock.ring(); // too early for so much text: it looks again in some seconds
+    recovery.typed(2, note("/p/a.py", "words"));
+    ::usleep(1'000'000);
+    clock.ring(1.5f);
+    CHECK(notes_in(folder) == 1);
 }
 
 TEST_CASE("a window that closes in the usual way leaves nothing behind") {

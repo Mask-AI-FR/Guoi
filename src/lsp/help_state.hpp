@@ -57,7 +57,7 @@ struct Help::State : std::enable_shared_from_this<Help::State> {
     void go_to_definition(text::Position at);
     void find_uses(text::Position at);
     void rename(text::Position at);
-    void rename_to(text::Position at, const std::string& name);
+    void rename_to(text::Position at, const std::string& name, std::uint64_t version);
     void format_now();
     // `done(changed)`, always.
     void format(int size, bool with_tabs, std::function<void(bool changed)> done);

@@ -33,16 +33,22 @@ void Recovery::typed(int number, Note note) {
     waiting.note = std::move(note);
     waiting.last = now;
     if (fresh) waiting.first = now;
-    if (!m_looking) look_later(kPause);
+    look_in(kPause);
 }
 
-void Recovery::look_later(float seconds) {
-    m_looking = true;
-    platform::after(seconds, m_lifetime.guard([this] { look(); }));
+// Only the newest look counts. It comes before the one it replaces, which may
+// have been meant for a big text, and then looks at everything that waits.
+void Recovery::look_in(float seconds) {
+    const Clock::time_point at = Clock::now() + std::chrono::duration_cast<Clock::duration>(std::chrono::duration<float>(seconds));
+    if (m_next_look && *m_next_look <= at) return;
+    m_next_look = at;
+    platform::after(seconds, m_lifetime.guard([this, at] {
+        if (m_next_look == at) look();
+    }));
 }
 
 void Recovery::look() {
-    m_looking = false;
+    m_next_look.reset();
     const Clock::time_point now = Clock::now();
     float next = 0;
     for (auto entry = m_waiting.begin(); entry != m_waiting.end();) {
@@ -60,7 +66,7 @@ void Recovery::look() {
         next = next == 0 ? left : std::min(next, left);
         ++entry;
     }
-    if (next > 0) look_later(next);
+    if (next > 0) look_in(next);
 }
 
 void Recovery::write(int number, Note note) {

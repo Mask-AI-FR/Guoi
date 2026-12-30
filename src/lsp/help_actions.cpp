@@ -99,23 +99,26 @@ void Help::State::rename(text::Position at) {
         question.text = *name;
         question.check = [](const std::string& now) { return now.find_first_not_of(' ') == std::string::npos ? std::string("Write a name") : std::string(); };
         look::Button yes{.words = "Rename", .main = true};
-        yes.click = [weak, at, old = *name] {
+        yes.click = [weak, at, version, old = *name] {
             const auto again = weak.lock();
-            if (again && look::answer_text() != old) again->rename_to(at, look::answer_text());
+            if (again && look::answer_text() != old) again->rename_to(at, look::answer_text(), version);
         };
         question.answers = {std::move(yes), look::Button{.words = "Cancel"}};
         look::ask(std::move(question));
     });
 }
 
-void Help::State::rename_to(text::Position at, const std::string& name) {
+void Help::State::rename_to(text::Position at, const std::string& name, std::uint64_t version) {
+    constexpr const char* kChanged = "The code changed in the meantime, so nothing was renamed";
+    // Another program can write into the file behind the question. Then another word may stand at this place.
+    if (document.version() != version) return look::say(kChanged, true);
     const int turn = begin("Renaming");
-    servers.rename(path, at, name, [weak = weak_from_this(), turn, version = document.version()](std::vector<FileEdit> edits, const std::string& problem) {
+    servers.rename(path, at, name, [weak = weak_from_this(), turn, version](std::vector<FileEdit> edits, const std::string& problem) {
         const auto self = weak.lock();
         if (!self) return;
         // Somebody said yes to this, so another action does not end it.
         if (self->action == turn) ++self->action;
-        if (self->document.version() != version) return look::say("The code changed in the meantime, so nothing was renamed", true);
+        if (self->document.version() != version) return look::say(kChanged, true);
         if (edits.empty()) return look::say(problem.empty() ? "Nothing was renamed" : problem, true);
         if (!self->hooks.apply(edits)) return look::say("Not every file could be changed", true);
         std::size_t places = 0;

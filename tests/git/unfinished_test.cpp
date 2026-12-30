@@ -1,5 +1,6 @@
 // Ending what was started in a terminal: commits that are picked or taken back,
 // a merge, a rebase.
+#include "git/changes_state.hpp"
 #include "git/read_status.hpp"
 #include "git/work.hpp"
 #include "open_folder.hpp"
@@ -162,6 +163,26 @@ TEST_CASE("a merge without any change left is a commit all the same") {
     check_done(commit_files(root, "Leave out the pie", {}), root);
     CHECK(Sandbox::git(root, {"log", "-1", "--format=%s"}) == "Leave out the pie\n");
     CHECK(Sandbox::git(root, {"branch", "--no-merged"}) == "  cake\n");
+}
+
+TEST_CASE("the arrow keys rest while a merge has no changed file to walk to") {
+    const Sandbox box;
+    const std::string root = shop(box);
+    CHECK(Sandbox::attempt(root, {"merge", "pie"}).code != 0);
+    Sandbox::write(root + "/prices.py", "bread = 2\n");
+    Sandbox::git(root, {"add", "prices.py"});
+    OpenFolder open(root);
+    if (!open.stage.works()) return;
+    REQUIRE_MESSAGE(open.stage.shows("Finish the merge"), open.stage.words());
+    open.changes.focus_message();
+    open.stage.draw();
+    REQUIRE(open.stage.keyboard() == kMessageField);
+    open.stage.press('A', keys::kCtrl);
+    open.stage.press(keys::kBackspace);
+    REQUIRE_MESSAGE(open.stage.shows("What did you change?"), open.stage.words());
+    open.stage.press(keys::kDown);
+    open.stage.press(keys::kUp);
+    CHECK(open.stage.keyboard() == kMessageField);
 }
 
 TEST_CASE("a check of the project can refuse the end of a merge, and its words are shown") {

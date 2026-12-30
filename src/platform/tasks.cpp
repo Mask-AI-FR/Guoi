@@ -1,6 +1,9 @@
 #include "platform/tasks.hpp"
 
+#include "platform/memory.hpp"
+
 #include <algorithm>
+#include <chrono>
 #include <condition_variable>
 #include <deque>
 #include <mutex>
@@ -46,19 +49,32 @@ public:
 
 private:
     void serve() {
+        bool did_the_last = false;
         while (true) {
-            std::function<void()> task;
-            {
-                std::unique_lock lock(m_mutex);
-                m_ready.wait(lock, [this] { return !m_tasks.empty(); });
-                task = std::move(m_tasks.front());
-                m_tasks.pop_front();
-            }
+            std::function<void()> task = next(did_the_last);
             task();
             task = nullptr; // what it holds must be gone before it counts as done
             const std::lock_guard lock(m_mutex);
-            if (--m_open == 0) m_idle.notify_all();
+            did_the_last = --m_open == 0;
+            if (did_the_last) m_idle.notify_all();
         }
+    }
+
+    // Sleeps until there is work. Whoever did the last piece of it tidies up when
+    // no other came for a while: once, so nothing runs while nobody does anything.
+    std::function<void()> next(bool did_the_last) {
+        constexpr auto kQuiet = std::chrono::seconds(3);
+        const auto has_work = [this] { return !m_tasks.empty(); };
+        std::unique_lock lock(m_mutex);
+        if (did_the_last && !m_ready.wait_for(lock, kQuiet, has_work)) {
+            lock.unlock();
+            give_memory_back();
+            lock.lock();
+        }
+        m_ready.wait(lock, has_work);
+        std::function<void()> task = std::move(m_tasks.front());
+        m_tasks.pop_front();
+        return task;
     }
 
     std::mutex m_mutex;

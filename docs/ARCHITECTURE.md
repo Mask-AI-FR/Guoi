@@ -37,6 +37,10 @@ otherwise, belongs to the window thread. Slow work runs through
 `platform::on_window()`. `text::Text` is what crosses between threads: a copy
 costs nothing and never changes.
 
+The helper thread that did the last piece of work gives memory back to the system
+(`platform::give_memory_back()`) when nothing new comes for three seconds, once.
+Without that Guoi keeps what a closed file took: 800 MB after one of 5 MB.
+
 A callback may arrive after its owner is gone. Owners keep their state in a
 `std::shared_ptr` and give callbacks a `std::weak_ptr`.
 

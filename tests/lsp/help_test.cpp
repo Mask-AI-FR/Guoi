@@ -129,6 +129,20 @@ TEST_CASE("a new name is asked for and written everywhere" * kSkip) {
     CHECK(desk.sees("This cannot be renamed"));
 }
 
+TEST_CASE("when another program changes the code behind the question for a new name, nothing is renamed" * kSkip) {
+    test::HelpDesk desk(kShop);
+    if (!desk.stage().works()) return;
+    REQUIRE(desk.ready());
+    desk.view().select({{3, 1}, {3, 1}});
+    desk.run("help.rename");
+    REQUIRE(desk.sees("Rename price"));
+    desk.document.apply({{0, desk.document.text().offset({1, 0}), ""}}); // now "wrong" stands where "price" was
+    desk.stage().type("cost");
+    desk.stage().press(keys::kEnter);
+    CHECK(desk.sees("The code changed in the meantime"));
+    CHECK(desk.applied.empty());
+}
+
 TEST_CASE("a new name in several open files is told in one sentence" * kSkip) {
     test::HelpDesk desk(kShop);
     if (!desk.stage().works()) return;

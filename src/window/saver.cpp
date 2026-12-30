@@ -28,7 +28,9 @@ void Saver::save(TextFile& file, Then then) {
     // One after the other: the second would take what the first one wrote for
     // the work of another program, and ask about it.
     if (file.writing() || tidying(file)) return m_waiting.push_back({file.number(), std::move(then)});
-    if (!file.unsaved()) return tell(then, true);
+    // A file that was only begun has nothing to lose, but it is not there yet.
+    const bool is_on_disk = file.stamp() != 0;
+    if (!file.unsaved() && is_on_disk) return tell(then, true);
     tidy(file, std::move(then));
 }
 

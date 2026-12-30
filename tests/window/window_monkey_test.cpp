@@ -92,10 +92,22 @@ std::string changed_by_itself(const Texts& before, const Texts& now) {
 std::string saved_but_not_on_disk(test::WholeWindow& window) {
     for (window::TextFile* file : window.window().texts()) {
         if (file->path().empty() || file->unsaved()) continue;
-        const auto disk = on_disk(file->path());
-        if (disk && *disk != file->text().str()) return file->path() + " counts as saved with \"" + file->text().str() + "\", and the disk has \"" + *disk + "\"";
+        // The bytes: a text with both kinds of line endings keeps them in its words.
+        const auto disk = platform::read_file(file->path());
+        if (!disk || text::from_bytes(*disk).binary) continue;
+        const std::string here = text::to_bytes(file->text(), file->format());
+        if (*disk != here) return file->path() + " counts as saved with \"" + here + "\", and the disk has \"" + *disk + "\"";
     }
     return {};
+}
+
+// The monkey may have closed a folder, and then nobody can remove what is in it.
+void open_folders(const fs::path& root) {
+    std::error_code error;
+    for (fs::recursive_directory_iterator entry(root, error), end; !error && entry != end; entry.increment(error)) {
+        std::error_code ignored;
+        if (entry->symlink_status(ignored).type() == fs::file_type::directory) fs::permissions(entry->path(), fs::perms::owner_all, ignored);
+    }
 }
 
 test::WholeWindow::Files start_files() {
@@ -107,6 +119,9 @@ test::WholeWindow::Files start_files() {
 class Game {
 public:
     explicit Game(unsigned seed) : m_seed(seed), m_window(start_files(), test::Monkey::kWide, test::Monkey::kHigh), m_monkey(seed, m_window) {}
+    ~Game() { open_folders(m_window.root()); }
+    Game(const Game&) = delete;
+    Game& operator=(const Game&) = delete;
 
     void play(int bursts) {
         if (!m_window.works()) return;
@@ -184,9 +199,16 @@ TEST_CASE("whatever happens in the window and on the disk, no typed word gets lo
 }
 
 // guoi_window_tests -tc="*many monkeys*" --no-skip ; MONKEYS=1000 starts at that
-// seed, and MONKEY_TALKS=1 says what each one does.
+// seed, MONKEY_SECONDS=600 goes on that long, MONKEY_BURSTS=60 makes each life
+// shorter, and MONKEY_TALKS=1 says what each one does.
 TEST_CASE("a window full of many monkeys" * doctest::skip()) {
-    const char* const first = std::getenv("MONKEYS");
-    const unsigned from = first ? static_cast<unsigned>(std::atoi(first)) : 100;
-    for (unsigned seed = from; seed < from + 40; ++seed) Game(seed).play(200);
+    const auto wish = [](const char* name, int usual) {
+        const char* const words = std::getenv(name);
+        return words ? std::atoi(words) : usual;
+    };
+    const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(wish("MONKEY_SECONDS", 60));
+    unsigned seed = static_cast<unsigned>(wish("MONKEYS", 100));
+    do Game(seed++).play(wish("MONKEY_BURSTS", 200));
+    while (std::chrono::steady_clock::now() < end);
+    std::printf("the last monkey had the seed %u\n", seed - 1);
 }

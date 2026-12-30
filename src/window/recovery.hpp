@@ -13,6 +13,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -39,7 +40,7 @@ private:
         Clock::time_point first;
         Clock::time_point last;
     };
-    void look_later(float seconds);
+    void look_in(float seconds); // or before, when one is on its way already
     void look();
     void write(int number, Note note);
 
@@ -53,7 +54,7 @@ private:
     std::function<void(std::string, bool)> m_say;
     std::map<int, Waiting> m_waiting;
     InOrder m_disk;
-    bool m_looking = false;
+    std::optional<Clock::time_point> m_next_look;
     bool m_complained = false;
     Lifetime m_lifetime;
 };

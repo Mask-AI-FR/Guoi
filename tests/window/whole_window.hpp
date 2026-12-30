@@ -86,8 +86,10 @@ public:
         const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(10);
         while (!happened()) {
             if (std::chrono::steady_clock::now() > end) return false;
-            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+            constexpr std::chrono::duration<float> kStep = std::chrono::milliseconds(2);
+            std::this_thread::sleep_for(kStep);
             platform::run_window_tasks();
+            m_stage->wait(kStep.count()); // some news is only told after a pause
             m_stage->draw();
         }
         return true;

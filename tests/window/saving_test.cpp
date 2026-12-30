@@ -33,6 +33,18 @@ TEST_CASE("nothing is written when nothing changed") {
     CHECK(platform::stamp(path) == before);
 }
 
+TEST_CASE("saving makes a file that was only begun, even while nothing is in it") {
+    Desk desk;
+    const std::string path = desk.folder.path() + "/notes.txt";
+    desk.files.open(path, {.make = true});
+    platform::settle();
+    REQUIRE(desk.files.current_text());
+    TextFile& file = *desk.files.current_text();
+    CHECK(desk.save(file));
+    CHECK(std::filesystem::exists(path));
+    CHECK_FALSE(file.unsaved());
+}
+
 TEST_CASE("a new text asks where it should go and then has that name") {
     Desk desk;
     desk.files.open_new();

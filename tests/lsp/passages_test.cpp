@@ -74,6 +74,13 @@ TEST_CASE("links and tags leave only their words, pictures nothing") {
     CHECK(read_passages("---\n\n---", python()).empty());
 }
 
+TEST_CASE("a table keeps its rows, and a cell in it may be empty") {
+    const auto passages = read_passages("| | price |\n|---|---|\n| bread | 3 |\n| | |\n", python());
+    REQUIRE(passages.size() == 1);
+    CHECK(words_of(passages[0]) == "price\nbread   3");
+    CHECK(has(passages[0], "price", Look::strong));
+}
+
 TEST_CASE("signs that mean something only in some notebooks are shown as they are") {
     const auto passages = read_passages("Costs $5 and $6, see [[x]] and #price, snake_case_name \\*args :smile:", python());
     REQUIRE(passages.size() == 1);

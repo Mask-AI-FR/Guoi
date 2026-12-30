@@ -210,6 +210,7 @@ void ChangesState::show_soon(const Owner& repository) {
 
 bool ChangesState::move(bamboo::Ui& ui, const Owner& repository, int key) {
     const int last = static_cast<int>(repository->status().files.size()) - 1;
+    if (last < 0) return false; // a merge can be finished without any changed file
     const int page = std::max(1, static_cast<int>(list_area.h / look::kRow) - 1);
     int to = cursor;
     switch (key) {

@@ -101,9 +101,10 @@ private:
         for (const std::vector<md::TableCell>& row : table.rows) {
             Line line;
             for (const md::TableCell& cell : row) {
+                const std::vector<Line> words = pieces(cell.content, &row == &table.rows.front() ? Piece::Look::strong : Piece::Look::plain);
+                if (words.empty()) continue; // nothing is in this cell
                 if (!line.empty()) line.push_back({"   "});
-                Line words = pieces(cell.content, &row == &table.rows.front() ? Piece::Look::strong : Piece::Look::plain).front();
-                line.insert(line.end(), words.begin(), words.end());
+                line.insert(line.end(), words.front().begin(), words.front().end());
             }
             if (!line.empty()) out.lines.push_back(std::move(line));
         }
