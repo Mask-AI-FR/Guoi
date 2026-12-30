@@ -267,6 +267,34 @@ TEST_CASE("a big text is searched on another thread, and the last words win") {
     CHECK(page.stage.shows("40,000"));
 }
 
+TEST_CASE("Escape on a button of the bar closes it too") {
+    Page page(kPrices);
+    NEEDS_A_SCREEN(page);
+    page.stage.press('F', keys::kCtrl);
+    page.stage.type("price");
+    page.stage.press(keys::kTab);
+    REQUIRE(page.stage.keyboard().starts_with("look/icon/"));
+    page.stage.press(keys::kEscape);
+    CHECK_FALSE(page.stage.shows("1 of 4"));
+    CHECK(page.view.focused());
+}
+
+TEST_CASE("in a narrow window the ways to look go below the words, and nothing is cut off") {
+    Page page(kPrices);
+    NEEDS_A_SCREEN(page);
+    page.stage.resize(380, 600);
+    page.stage.press('H', keys::kCtrl);
+    page.stage.type("price");
+    CHECK(page.shows() == "«price» one\nPRICE two\nprices three\nno\nprice four\n");
+    const bamboo::Rect count = page.stage.place_of("1 of 4");
+    const bamboo::Rect last = page.stage.place_of("Replace all");
+    CHECK(count.y > 44); // the second line
+    CHECK(count.x + count.w < 380 - 14);
+    CHECK(last.y > count.y);
+    CHECK(last.x + last.w < 380 - 14);
+    CHECK(page.stage.place_of("price one").y > last.y + last.h); // the first line of the code stays free
+}
+
 TEST_CASE("the bar covers no place that was found, not even in the first line") {
     std::string text = "first\n";
     for (int i = 0; i < 100; ++i) text += "line\n";

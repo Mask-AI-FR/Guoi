@@ -106,7 +106,6 @@ private:
     [[nodiscard]] std::string words_name() const;
 
     int m_number;
-    int m_tools_made = 0;
     std::string m_path;
     lsp::Servers& m_servers;
     Hooks m_hooks;

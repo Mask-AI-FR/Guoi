@@ -73,7 +73,10 @@ TextFile::Hooks Workspace::text_hooks() {
 OpenFiles::Hooks Workspace::file_hooks() {
     return {.changed = [this] { tabs_changed(); },
             .shown = [this] { another_tab(); },
-            .typed = [this](TextFile& file) { keep_note(file); },
+            .typed = [this](TextFile& file) {
+                keep_note(file);
+                m_invitation.typed(*m_parts->servers, file);
+            },
             .closing = [this](TextFile& file) { m_recovery.forget(file.number()); },
             .ask = look::ask,
             .say = look::say};

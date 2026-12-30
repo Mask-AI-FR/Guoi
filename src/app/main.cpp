@@ -14,7 +14,7 @@ constexpr std::string_view kHelp =
     "\n"
     "  guoi                 the last folder, or the welcome page\n"
     "  guoi <folder>        open a folder\n"
-    "  guoi <file>[:line]   open a file\n"
+    "  guoi <file>[:line]   open a file, or begin a new one\n"
     "  guoi --new           an empty window\n"
     "  guoi --version       show the version\n";
 

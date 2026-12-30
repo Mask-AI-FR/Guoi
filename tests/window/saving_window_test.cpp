@@ -42,6 +42,20 @@ TEST_CASE("a new text asks where to go, and what is typed replaces the name but 
     CHECK(window.window().tab_names() == std::vector<std::string>{"notes.txt"});
 }
 
+// The ending makes it another language, and that a new view of the text.
+TEST_CASE("after its first save a new text still has the keyboard") {
+    test::WholeWindow window({{"main.py", "print(1)\n"}});
+    if (!window.works()) return;
+    window.press('N', keys::kCtrl);
+    window.type("hot = 23");
+    window.press('S', keys::kCtrl);
+    window.type("oven.py");
+    window.press(keys::kEnter);
+    window.type("0");
+    INFO(window.stage().words());
+    CHECK(window.shows("hot = 230"));
+}
+
 TEST_CASE("a name typed with its own ending gets no second one") {
     test::WholeWindow window({{"main.py", "print(1)\n"}});
     if (!window.works()) return;

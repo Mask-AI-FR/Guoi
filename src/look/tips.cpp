@@ -39,6 +39,29 @@ Tip& tip_now() {
     return value;
 }
 
+// Where the pointer was at the last press, or when a question, a menu or a key
+// took over. What comes to lie below it after that was not pointed at: nobody
+// wants a tip because a question went away.
+struct Rest {
+    bamboo::PointerPosition at;
+    int presses = 0; // of the mouse, the last time we looked
+    bool still = false;
+};
+
+Rest& rest_now() {
+    static Rest value;
+    return value;
+}
+
+bool rests_at(const bamboo::PointerPosition& pointer) { return rest_now().still && rest_now().at.x == pointer.x && rest_now().at.y == pointer.y; }
+
+void notice_rest(const bamboo::PointerPosition& pointer) {
+    Rest& rest = rest_now();
+    const int before = std::exchange(rest.presses, bamboo::pointer_presses());
+    if (before != rest.presses) rest.at = pointer, rest.still = true;
+    else if (!rests_at(pointer)) rest.still = false;
+}
+
 bool same_place(const bamboo::Rect& a, const bamboo::Rect& b) { return a.x == b.x && a.y == b.y && a.w == b.w; }
 bool overlap(const bamboo::Rect& a, const bamboo::Rect& b) { return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h; }
 
@@ -82,7 +105,7 @@ void arrive(std::string words, const Element& target) {
     if (tip.words == words && same_place(tip.box, box)) return;
     // A pressed button often says something else right after, "Saving" for
     // "Save". The pointer has not left it, so its tip stays away.
-    const bool pressed = tip.dismissed && overlap(tip.box, box);
+    const bool pressed = (tip.dismissed && overlap(tip.box, box)) || (window() && rests_at(window()->pointer_position()));
     // Going along a row of buttons: after the first tip the others come at once.
     const bool warm = !pressed && (tip.visible || Clock::now() - tip.hidden_at < kStaysWarm);
     tip.words = std::move(words);
@@ -111,6 +134,7 @@ void tip(Ui&, Element& element, std::string words) {
 }
 
 void hide_tip() {
+    if (window()) rest_now() = {window()->pointer_position(), bamboo::pointer_presses(), true};
     Tip& tip = tip_now();
     if (tip.words.empty()) return;
     tip.dismissed = true;
@@ -120,6 +144,7 @@ void hide_tip() {
 }
 
 Element tip_view(Ui& ui) {
+    notice_rest(ui.pointer_position());
     Tip& tip = tip_now();
     if (tip.words.empty()) return {};
     notice_press(tip);
@@ -146,7 +171,7 @@ Element tip_view(Ui& ui) {
     const bool fits_below = tip.box.y + tip.box.h + 6 + height < ui.height() - 4;
     const float top = fits_below ? tip.box.y + tip.box.h + 6 : std::max(4.0f, tip.box.y - height - 6);
     Element out = bamboo::div().absolute().left(left).top(top).w(bamboo::px(width)).h(bamboo::px(height)).ignore_pointer();
-    out.flex_row().items_center().justify_center().rounded(6).bg(t.raise).border(1, t.edge);
+    out.flex_row().items_center().justify_center().rounded(6).bg(t.lift).border(1, t.edge);
     out.shadow_stack({bamboo::ShadowLayer{0, 4, 12, 0, bamboo::with_alpha(t.shadow, shade() == Shade::dark ? 0.4f : 0.1f)}});
     Element words = bamboo::text(tip.words).text_size(kSmallText).text_color(t.text).text_selectable(false);
     // Its own width: left to itself, wrapped text takes all the room there is.

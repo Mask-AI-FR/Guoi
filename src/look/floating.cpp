@@ -10,7 +10,7 @@ using bamboo::px;
 bamboo::Element floating_box(float width, float corner) {
     const Tokens& t = tokens();
     const bool dark = shade() == Shade::dark;
-    bamboo::Element out = div().w(px(width)).flex_col().shrink(0).rounded(corner).bg(t.raise).border(1, t.edge);
+    bamboo::Element out = div().w(px(width)).flex_col().shrink(0).rounded(corner).bg(t.lift).border(1, t.edge);
     const bamboo::ShadowLayer near{0, 2, 6, 0, bamboo::with_alpha(bamboo::colors::black, dark ? 0.4f : 0.08f)};
     const bamboo::ShadowLayer far{0, 16, 40, 0, bamboo::with_alpha(bamboo::colors::black, dark ? 0.6f : 0.13f)};
     out.shadow_stack({far, near});

@@ -28,7 +28,8 @@ TEST_CASE("typing finds the words in all files, each match under its file") {
     CHECK(desk.stage->shows("let price = 0;"));
     desk.stage->type("less");
     desk.stage->wait(0.5f);
-    CHECK(desk.sees("Nothing found. Files that .gitignore hides are left out."));
+    CHECK(desk.sees("Nothing found"));
+    CHECK_FALSE(desk.stage->shows("Not searched")); // nothing is left out here
     CHECK_FALSE(desk.stage->shows("orders.py"));
 }
 
@@ -109,13 +110,32 @@ TEST_CASE("a pattern that is not finished says so, and goes on when it is") {
     CHECK(desk.sees("5 matches in 3 files"));
 }
 
+TEST_CASE("nothing found: what the search left out is named, three at most") {
+    Desk desk;
+    SUBCASE("what Git ignores") {
+        desk.bakery.write(".gitignore", "*.log\n");
+        desk.bakery.write("oven.log", "300 degrees\n");
+        desk.open();
+        if (!desk.stage->works()) return;
+        desk.look_for("degrees");
+        CHECK(desk.sees("Nothing found. Not searched: oven.log"));
+    }
+    SUBCASE("the usual heavy folders, without Git") {
+        for (const char* folder : {"build", "dist", "node_modules", "target"}) desk.bakery.write(std::string(folder) + "/oven.txt", "300 degrees\n");
+        desk.open();
+        if (!desk.stage->works()) return;
+        desk.look_for("degrees");
+        CHECK(desk.sees("Nothing found. Not searched: build, dist, node_modules and more"));
+    }
+}
+
 TEST_CASE("the second field keeps the search to some files") {
     Desk desk;
     desk.open();
     if (!desk.stage->works()) return;
     desk.look_for("price");
     REQUIRE(desk.sees("5 matches in 3 files"));
-    REQUIRE(desk.stage->click("Only in, such as *.py or shop/"));
+    REQUIRE(desk.stage->click("Files, such as *.py or shop/"));
     desk.stage->type("*.ts");
     desk.stage->wait(0.5f);
     CHECK(desk.sees("1 match in 1 file"));

@@ -25,7 +25,10 @@ const syntax::Language* language_of(const std::string& path, const text::Text& t
 
 TextFile::Tools::Tools(TextFile& owner, lsp::Servers& servers)
     : syntax(*owner.m_language, [] { platform::repaint(); }),
-      view("text-" + std::to_string(owner.m_number) + "-" + std::to_string(owner.m_tools_made), owner.m_document, syntax),
+      // One name for every view this text ever gets. The window keeps the
+      // keyboard and the place in the text under it: with a new name the first
+      // save of a text took both away, because its ending says the language.
+      view("text-" + std::to_string(owner.m_number), owner.m_document, syntax),
       completer(view, owner.m_document, *owner.m_language, owner.words_name()),
       help(view, owner.m_document, servers, *owner.m_language, owner.m_path,
            {owner.m_hooks.open, owner.m_hooks.choose, owner.m_hooks.apply}) {
@@ -56,7 +59,6 @@ std::string TextFile::words_name() const { return m_path.empty() ? "new text " +
 
 void TextFile::make_tools() {
     m_tools.reset();
-    ++m_tools_made;
     m_tools = std::make_unique<Tools>(*this, m_servers);
     connect();
     apply_settings();

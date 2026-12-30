@@ -54,7 +54,7 @@ struct FittedCard::State : std::enable_shared_from_this<FittedCard::State> {
         bamboo::Element out = div().flex_col().w(px(content.width)).h(px(std::min(height, kHighest) + 2 * kBorder));
         // It stands right over a line somebody reads: a wide shadow would darken it.
         const bamboo::ShadowLayer shadow{0, 2, 8, 0, bamboo::with_alpha(t.shadow, look::shade() == look::Shade::dark ? 0.4f : 0.1f)};
-        out.rounded(10).border(kBorder, t.edge).bg(t.raise).shadow_stack({shadow}).clip();
+        out.rounded(10).border(kBorder, t.edge).bg(t.lift).shadow_stack({shadow}).clip();
         if (height == 0) out.opacity(0);
         return out.child(look::scroll_area(id).child(std::move(inside)));
     }

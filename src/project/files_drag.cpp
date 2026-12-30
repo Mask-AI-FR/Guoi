@@ -62,7 +62,7 @@ Element FilesView::State::drag_label() {
     const float left = bamboo::dragdrop::x() - bamboo::dragdrop::dx() - list.box().x + 14;
     const float top = bamboo::dragdrop::y() - bamboo::dragdrop::dy() - list.box().y + 10;
     Element out = bamboo::div().absolute().left(left).top(top).h(px(look::kRow)).flex_row().items_center().gap(6).px(8);
-    out.rounded(6).bg(look::tokens().raise).border(1, look::tokens().edge).drag_item(key_of(dragged)).ignore_pointer();
+    out.rounded(6).bg(look::tokens().lift).border(1, look::tokens().edge).drag_item(key_of(dragged)).ignore_pointer();
     out.child(folder ? look::icon("Folder", 16, look::tokens().soft) : look::file_icon(name_of(dragged)));
     return out.child(look::label(name_of(dragged), look::tokens().text));
 }

@@ -24,6 +24,18 @@ Element sentence(const std::string& words, bamboo::Color colour) {
     return look::label(words, colour, look::kSmallText).text_wrap(bamboo::TextWrap::Wrap).line_clamp(0).leading(1.4f);
 }
 
+// The first names a search leaves out. Somebody may look for words that stand
+// only there.
+std::string left_out(const std::vector<Entry>& entries) {
+    constexpr std::size_t kNamed = 3;
+    std::string names;
+    std::size_t count = 0;
+    for (const Entry& entry : entries) {
+        if (entry.ignored && ++count <= kNamed) names += (names.empty() ? "" : ", ") + entry.name;
+    }
+    return count > kNamed ? names + " and more" : names;
+}
+
 } // namespace
 
 std::string counted(std::size_t number, const char* one, const char* many) {
@@ -115,7 +127,7 @@ Element SearchView::State::only_in_field() {
     look::Field field;
     field.key = field_key("only in");
     field.value = question.only_in;
-    field.hint = "Only in, such as *.py or shop/";
+    field.hint = "Files, such as *.py or shop/";
     field.icon = "Filter";
     field.clears = true;
     field.change = [weak](const std::string& words) {
@@ -205,7 +217,8 @@ Element SearchView::State::found() {
         // Nothing is known yet.
         if (answer.question.wanted.words.empty() || takes_long() || answer.end == SearchRun::End::too_hard) return div().grow();
         if (answer.all_replaced) return look::empty_state(*ui, "Checkmark", "Nothing left to replace");
-        return look::empty_state(*ui, "Search", "Nothing found. Files that .gitignore hides are left out.");
+        const std::string names = left_out(index.folder(index.root()));
+        return look::empty_state(*ui, "Search", names.empty() ? "Nothing found" : "Nothing found. Not searched: " + names);
     }
     Element out = list.build(*ui, answer.results.rows(), [this](std::size_t number) { return row(number); });
     out.key(key).focusable();

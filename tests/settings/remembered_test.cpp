@@ -53,6 +53,20 @@ TEST_CASE("one or two columns for differences is remembered, and two is the star
     CHECK_FALSE(settings::remembered().changes_side_by_side);
 }
 
+TEST_CASE("what Guoi has spoken of once is remembered") {
+    {
+        const test::OwnFolder folder;
+        CHECK(settings::remembered().invited.empty());
+        settings::remembered().invited = {"python-helper"};
+        settings::save_remembered();
+        settings::finish();
+        CHECK(test::OwnFolder::get(folder.state_file()).find("python-helper") != std::string::npos);
+    }
+    const test::OwnFolder folder;
+    test::OwnFolder::put(folder.state_file(), R"({"invited": ["python-helper", 3]})");
+    CHECK(settings::remembered().invited == std::vector<std::string>{"python-helper"});
+}
+
 TEST_CASE("two windows do not forget each other's folders") {
     const test::OwnFolder folder;
     test::OwnFolder::put(folder.state_file(), R"({"folders": ["/a", "/b"]})");
@@ -62,4 +76,15 @@ TEST_CASE("two windows do not forget each other's folders") {
     settings::remembered().folders = {"/d", "/b"};
     settings::save_remembered();
     CHECK(settings::remembered().folders == Folders{"/d", "/b", "/c"});
+}
+
+TEST_CASE("what one window spoke of, no other window forgets") {
+    const test::OwnFolder folder;
+    CHECK(settings::remembered().invited.empty());
+    test::OwnFolder::put(folder.state_file(), R"({"invited": ["python-helper"]})");
+    settings::remembered().invited = {"lua-helper"};
+    settings::save_remembered();
+    settings::finish();
+    CHECK(settings::remembered().invited == std::vector<std::string>{"lua-helper", "python-helper"});
+    CHECK(test::OwnFolder::get(folder.state_file()).find("python-helper") != std::string::npos);
 }

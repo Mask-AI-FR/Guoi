@@ -73,6 +73,35 @@ TEST_CASE("the button of a message runs what it says and closes it") {
     CHECK_FALSE(stage.shows("Undid the changes"));
 }
 
+TEST_CASE("a message with a button stays as long as a problem: one reads it and decides") {
+    test::Stage stage(test::with_overlays(nothing));
+    if (!stage.works()) return;
+    look::say_with_action("Undid the changes", false, "Get them back", [] {});
+    stage.draw();
+    stage.wait(6);
+    CHECK(stage.shows("Get them back"));
+    stage.wait(3);
+    CHECK_FALSE(stage.shows("Get them back"));
+}
+
+TEST_CASE("no tip comes because a question went away and the pointer happens to be there") {
+    test::Stage stage(test::with_overlays(with_tip));
+    if (!stage.works()) return;
+    stage.hover("Run");
+    look::ask({.title = "Delete it?", .answers = {{.words = "Cancel"}}});
+    stage.draw();
+    REQUIRE(stage.shows("Delete it?"));
+    stage.press(keys::kEscape);
+    REQUIRE_FALSE(stage.shows("Delete it?"));
+    stage.wait(2);
+    CHECK_FALSE(stage.shows("Run main.py"));
+    // Pointed at again, it is meant.
+    stage.hover(400, 400);
+    stage.hover("Run");
+    stage.wait(1);
+    CHECK(stage.shows("Run main.py"));
+}
+
 TEST_CASE("a tip comes after half a second and leaves with the pointer") {
     test::Stage stage(test::with_overlays(with_tip));
     if (!stage.works()) return;

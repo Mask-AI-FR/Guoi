@@ -30,6 +30,7 @@ struct BigContent {
 };
 struct NoContent {
     std::string reason;
+    bool free = false; // nothing has this name yet, and the folder for it is there
 };
 using Content = std::variant<TextContent, PictureContent, OtherContent, BigContent, NoContent>;
 

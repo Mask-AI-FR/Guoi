@@ -5,6 +5,7 @@
 #include "window/closing.hpp"
 #include "window/disk_watch.hpp"
 #include "window/folder_parts.hpp"
+#include "window/invitation.hpp"
 #include "window/layout.hpp"
 #include "window/lifetime.hpp"
 #include "window/open_files.hpp"
@@ -103,6 +104,7 @@ private:
     RunChoice m_run;
     Recovery m_recovery;
     Saver m_saver;
+    Invitation m_invitation;
     std::unique_ptr<FolderParts> m_parts;
     std::unique_ptr<OpenFiles> m_files; // goes before the parts: its texts speak to the servers
     std::unique_ptr<Closing> m_closing;

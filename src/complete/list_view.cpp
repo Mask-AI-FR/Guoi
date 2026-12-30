@@ -108,14 +108,14 @@ float detail_width(const Item& item, float width) {
 Element draw_row(const Row& row, bool chosen, float width) {
     const look::Tokens& t = look::tokens();
     Element out = div().flex_row().items_center().gap(kBetween).h(px(look::kRow)).px(kRowPadding).rounded(6).shrink(0);
-    if (chosen) out.bg(t.pick);
+    if (chosen) out.bg(t.lift_pick);
     out.child(name(row));
     const Item& item = row.candidate->item;
     const float room = item.detail.empty() ? 0 : detail_width(item, width);
     if (room > 0) out.child(look::label(item.detail, t.soft).font_family(look::kCodeFont).shrink(0).max_w(px(room)));
     if (!chosen) {
         bamboo::Style over = out.style();
-        over.bg = bamboo::with_alpha(t.pick, 0.5f);
+        over.bg = bamboo::with_alpha(t.lift_pick, 0.5f);
         out.hover_style(over);
     }
     return out;
@@ -192,7 +192,7 @@ float list_height(const List& list) {
 
 bamboo::Element draw_list(bamboo::Ui& ui, List& list, const std::function<void(int)>& take) {
     const look::Tokens& t = look::tokens();
-    Element out = div().flex_col().w(px(list.width)).h(px(list_height(list))).rounded(10).border(1, t.edge).bg(t.raise).shadow(40, 18, t.shadow).clip();
+    Element out = div().flex_col().w(px(list.width)).h(px(list_height(list))).rounded(10).border(1, t.edge).bg(t.lift).shadow(40, 18, t.shadow).clip();
     if (list.rows.empty()) {
         out.child(div().flex_row().items_center().h(px(look::kRow + 2 * kPadding)).px(kRowPadding + kPadding).child(look::label(list.empty, t.soft)));
         return out;

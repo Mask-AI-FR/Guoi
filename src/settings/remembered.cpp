@@ -24,6 +24,7 @@ void ignore(const std::string&) {}
 
 json::Value value_of(const Remembered& from) {
     json::Array folders(from.folders.begin(), from.folders.end());
+    json::Array invited(from.invited.begin(), from.invited.end());
     return json::Value::object({{"folders", std::move(folders)},
                                 {"width", from.width},
                                 {"height", from.height},
@@ -32,16 +33,18 @@ json::Value value_of(const Remembered& from) {
                                 {"panel_height", static_cast<double>(from.panel_height)},
                                 {"light_desktop", from.light_desktop},
                                 {"changes_side_by_side", from.changes_side_by_side},
-                                {"program_folders", from.program_folders}});
+                                {"program_folders", from.program_folders},
+                                {"invited", std::move(invited)}});
 }
 
-std::vector<std::string> folders_in(const json::Value& value) {
+std::vector<std::string> words_in(const json::Value& list) {
     std::vector<std::string> out;
-    for (const json::Value& folder : value["folders"].items()) {
-        if (!folder.as_string().empty()) out.push_back(folder.as_string());
+    for (const json::Value& words : list.items()) {
+        if (!words.as_string().empty()) out.push_back(words.as_string());
     }
     return out;
 }
+std::vector<std::string> folders_in(const json::Value& value) { return words_in(value["folders"]); }
 
 // A number that somebody or something spoiled must not hide the window.
 Remembered read(const std::string& text) {
@@ -59,6 +62,7 @@ Remembered read(const std::string& text) {
     out.light_desktop = value["light_desktop"].as_bool();
     out.changes_side_by_side = value["changes_side_by_side"].as_bool(out.changes_side_by_side);
     out.program_folders = value["program_folders"].as_string();
+    out.invited = words_in(value["invited"]);
     return out;
 }
 
@@ -74,21 +78,29 @@ State& state() {
     return value;
 }
 
+// Another window of Guoi may have written in the meantime: it opened other
+// folders, or spoke of something. A folder that we knew and do not have any
+// more was taken out: it stays out.
+void take_in_other_windows(State& ours, const json::Value& there) {
+    std::vector<std::string>& folders = ours.now.folders;
+    for (std::string& folder : folders_in(there)) {
+        const bool news = std::ranges::count(ours.known, folder) == 0 && std::ranges::count(folders, folder) == 0;
+        if (news) folders.push_back(std::move(folder));
+    }
+    std::vector<std::string>& invited = ours.now.invited;
+    for (std::string& id : words_in(there["invited"])) {
+        if (std::ranges::count(invited, id) == 0) invited.push_back(std::move(id));
+    }
+}
+
 } // namespace
 
 Remembered& remembered() { return state().now; }
 
 void save_remembered() {
     State& now = state();
+    if (const auto text = now.file->text()) take_in_other_windows(now, json::parse(*text).value_or(json::Value()));
     std::vector<std::string>& folders = now.now.folders;
-    // Another window of Guoi may have opened other folders in the meantime. One
-    // that we knew and do not have any more was taken out: it stays out.
-    if (const auto text = now.file->text()) {
-        for (std::string& folder : folders_in(json::parse(*text).value_or(json::Value()))) {
-            const bool news = std::ranges::count(now.known, folder) == 0 && std::ranges::count(folders, folder) == 0;
-            if (news) folders.push_back(std::move(folder));
-        }
-    }
     if (folders.size() > kMostFolders) folders.resize(kMostFolders);
     now.known = folders;
     now.file->write(json::dump(value_of(now.now), 2) + "\n");

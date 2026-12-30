@@ -147,7 +147,7 @@ private:
         m_wanted.*way = !(m_wanted.*way);
     }
     // What stands in the field for the files.
-    [[nodiscard]] std::string only_in_field() const { return m_only_in.empty() ? "Only in, such as *.py or shop/" : m_only_in; }
+    [[nodiscard]] std::string only_in_field() const { return m_only_in.empty() ? "Files, such as *.py or shop/" : m_only_in; }
     void filter() {
         static const std::vector<std::string> kFilters = {"*.py", "shop/", "!web", "", "", ".ts", "nowhere"};
         if (!m_desk.stage->click(only_in_field())) return blame("the field for the files is gone");

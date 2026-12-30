@@ -89,7 +89,10 @@ Content read_content(const std::string& path, std::uintmax_t largest) {
     // read, the next look at the disk finds another stamp and reads again.
     const std::uint64_t stamp = platform::stamp(path);
     const platform::Result<std::string> bytes = platform::read_file(path);
-    if (!bytes) return NoContent{bytes.reason()};
+    if (!bytes) {
+        const bool nothing_there = error == std::errc::no_such_file_or_directory;
+        return NoContent{bytes.reason(), nothing_there && std::filesystem::is_directory(std::filesystem::path(path).parent_path(), error)};
+    }
     if (is_picture(*bytes)) return picture_in(path, *bytes, stamp);
     text::Loaded loaded = text::from_bytes(*bytes);
     if (loaded.binary) return OtherContent{kind_of(path, *bytes), bytes->size()};

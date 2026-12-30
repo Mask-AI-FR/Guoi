@@ -49,6 +49,15 @@ TEST_CASE("other files say what they are") {
     CHECK(std::get<OtherContent>(content).size == bytes.size());
 }
 
+TEST_CASE("a name that nothing has yet is free, but not in a folder that is not there") {
+    const TemporaryFolder folder;
+    const Content nothing = read_content(folder.path() + "/new.py");
+    REQUIRE(std::holds_alternative<NoContent>(nothing));
+    CHECK(std::get<NoContent>(nothing).free);
+    CHECK_FALSE(std::get<NoContent>(read_content(folder.path() + "/nowhere/new.py")).free);
+    CHECK_FALSE(std::get<NoContent>(read_content(folder.path())).free); // a folder has it
+}
+
 TEST_CASE("a big file is not read before somebody says so") {
     const TemporaryFolder folder;
     const std::string path = folder.write("big.txt", std::string(2000, 'x'));

@@ -137,6 +137,8 @@ void OpenFiles::still_reading(int number) {
     const auto found = m_reading.find(number);
     if (found == m_reading.end()) return;
     Request& request = found->second;
+    // A double click asks twice. One tab is enough, finish() finds it.
+    if (request.tab == 0 && m_tabs.find(TabKind::file, request.path)) return;
     auto page = std::make_shared<WaitingPage>(name_of(request.path));
     if (Tab* waiting = m_tabs.find(request.tab)) {
         waiting->page = std::move(page);
@@ -158,7 +160,10 @@ void OpenFiles::arrived(int number, Content content) {
     m_reading.erase(found);
     if (request.tab != 0 && !m_tabs.find(request.tab)) return; // closed while it was read
     if (const auto* big = std::get_if<BigContent>(&content)) return ask_about_size(request, big->size);
-    if (const auto* nothing = std::get_if<NoContent>(&content)) return give_up(request, nothing->reason);
+    if (const auto* nothing = std::get_if<NoContent>(&content)) {
+        if (!request.how.make || !nothing->free) return give_up(request, nothing->reason);
+        content = TextContent{};
+    }
     finish(request, number, make_page(request.path, std::move(content)));
 }
 
@@ -188,7 +193,8 @@ void OpenFiles::finish(const Request& request, int number, std::shared_ptr<Page>
         if (!waiting->page || !waiting->page->text_file()) waiting->page = std::move(page);
     } else if (Tab* same = m_tabs.find(TabKind::file, request.path)) {
         id = same->id; // asked for twice before it was there
-        if (!same->page) same->page = std::move(page);
+        if (!request.how.guest) m_tabs.keep(id);
+        if (!same->page || !same->page->text_file()) same->page = std::move(page);
     } else if (request.how.guest && !newest) {
         return; // somebody clicked on and looks at another file now
     } else {

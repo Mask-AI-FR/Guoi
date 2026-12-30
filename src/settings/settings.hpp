@@ -64,6 +64,7 @@ struct Remembered {
     bool light_desktop = false; // its last answer, so a start has the right colours at once
     bool changes_side_by_side = true; // differences in two columns where there is room for them
     std::string program_folders; // the last answer of the user's shell
+    std::vector<std::string> invited; // language servers Guoi has spoken of once, by id
 };
 [[nodiscard]] Remembered& remembered();
 // In the background; finish() waits for it.

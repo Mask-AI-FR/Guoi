@@ -101,7 +101,7 @@ Element look_group(Ui& ui) {
     out.child(line("Colours", look::choice(ui, {"Dark", "Light", "Like the desktop"}, theme, [themes](int at) {
         change([&](Settings& next) { next.theme = themes[static_cast<std::size_t>(at)]; });
     })));
-    out.child(line("Accent", look::choice(ui, {"Green", "Blue"}, now.accent == look::Accent::green ? 0 : 1, [](int at) {
+    out.child(line("Accent colour", look::choice(ui, {"Green", "Blue"}, now.accent == look::Accent::green ? 0 : 1, [](int at) {
         change([&](Settings& next) { next.accent = at == 0 ? look::Accent::green : look::Accent::blue; });
     })));
     out.child(line("Size of the code", size_control(ui, &Settings::code_size, "code")));
@@ -112,7 +112,7 @@ Element look_group(Ui& ui) {
 Element writing_group(Ui& ui) {
     Element out = part("Writing");
     out.child(switch_line(ui, &Settings::suggestions, "Suggestions while typing", "A list of names that fit what you write. Tab takes one."));
-    out.child(switch_line(ui, &Settings::smart_help, "Smart help", "Shows mistakes while you write and where a name comes from. Needs a small program per language."));
+    out.child(switch_line(ui, &Settings::smart_help, "Smart help", "Finds errors, suggests names after a dot and shows where a name comes from. Needs a small program for each language."));
     out.child(switch_line(ui, &Settings::close_brackets, "Close brackets and quotes", "Writing ( adds the ) behind it."));
     out.child(switch_line(ui, &Settings::format_on_save, "Tidy up the code when a file is saved", "Spaces and line breaks as the language wants them. Needs smart help."));
     out.child(switch_line(ui, &Settings::trim_on_save, "Remove spaces at the end of lines when a file is saved", "Nobody sees them, but Git counts them as changes."));
@@ -124,7 +124,7 @@ Element title(Ui& ui, const std::function<void()>& open_file) {
     Element out = div().flex_row().items_center().gap(12);
     out.child(look::label("Settings", tokens().text, 22).font_weight(bamboo::FontWeight::SemiBold)).child(bamboo::spacer());
     if (!open_file) return out;
-    return out.child(look::button(ui, {.words = "Open the file", .icon = "File", .tip = "settings.json, for those who like to type", .click = open_file, .small = true}));
+    return out.child(look::button(ui, {.words = "Open settings.json", .icon = "File", .tip = "All of this as text, for those who like to type", .click = open_file, .small = true}));
 }
 
 // The list of shortcuts alone is five windows long: one press leads to each part.

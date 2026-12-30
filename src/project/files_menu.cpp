@@ -99,7 +99,7 @@ void FilesView::State::ask_to_delete(const std::string& path) {
     yes.click = [weak = weak_from_this(), path] {
         if (const auto state = weak.lock()) state->delete_now(path);
     };
-    no.words = "Keep it";
+    no.words = "Cancel";
     no.click = [weak = weak_from_this()] {
         if (const auto state = weak.lock()) state->take_keyboard();
     };

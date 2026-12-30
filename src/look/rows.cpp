@@ -71,7 +71,7 @@ Element keyboard_ring(float corners) {
 
 Element row(Ui& ui, const Row& row) {
     const Tokens& t = tokens();
-    const Color chosen = row.raised ? t.pick : t.raise;
+    const Color chosen = row.raised ? t.lift_pick : t.raise;
     const float corners = row.raised ? 6 : 7;
     Element out = div().flex_row().items_center().gap(row.strong ? 6 : 8).h(px(kRow)).shrink(0).rounded(corners);
     out.pl(row.indent).pr(kRowRoom).bg(row.chosen ? chosen : bamboo::with_alpha(chosen, 0));

@@ -32,6 +32,7 @@ public:
         bool guest = false;               // looked at, until something is typed
         bool focus = true;                // the text gets the keyboard
         std::optional<text::Range> at;    // the place to show
+        bool make = false;                // no such file yet: begin it, saving makes it
     };
     // `text_hooks` go to every text; its `changed` is filled in here.
     OpenFiles(lsp::Servers& servers, Hooks hooks, TextFile::Hooks text_hooks);

@@ -2,6 +2,8 @@
 
 #include <doctest/doctest.h>
 
+#include <vector>
+
 using namespace guoi::keys;
 
 namespace {
@@ -24,6 +26,22 @@ TEST_CASE("shortcuts are read and shown") {
     CHECK_FALSE(parse("Ctrl+Nope"));
     CHECK_FALSE(parse("F13"));
     CHECK_FALSE(parse(""));
+}
+
+TEST_CASE("a slash that needs Shift is found: the key says what is printed below it") {
+    std::vector<Command> commands;
+    commands.push_back({.id = "comment", .title = "Comment lines", .chords = chords({"Ctrl+/"}), .run = [] {}, .enabled = {}, .focus = Focus::code});
+    const auto found = [&commands](int key, int mods, char32_t label) {
+        const Command* command = find(commands, press(key, mods, label), Holder::code);
+        return command ? command->id : std::string();
+    };
+    CHECK(found('.', kCtrl | kShift, U':') == "comment"); // a French keyboard
+    CHECK(found('7', kCtrl | kShift, U'7') == "comment"); // a German one
+    CHECK(found('7', kCtrl | kShift, U'è').empty());
+    CHECK(found('7', kCtrl, U'7').empty());
+    // Who gives exactly these keys to something else gets that.
+    commands.push_back({.id = "own", .title = "My own", .chords = chords({"Ctrl+Shift+:"}), .run = [] {}, .enabled = {}, .focus = Focus::any});
+    CHECK(found('.', kCtrl | kShift, U':') == "own");
 }
 
 TEST_CASE("signs follow what is printed on the key") {

@@ -18,6 +18,8 @@ Tokens dark_tokens(Accent accent) {
     t.slab = rgb(0x131314);
     t.raise = rgb(0x29292c);
     t.pick = rgb(0x3a3a3f);
+    t.lift = t.raise;
+    t.lift_pick = t.pick;
     t.line = rgb(0x2d2d31);
     t.edge = rgb(0x3b3b40);
     t.text = rgb(0xe8e8ea);
@@ -55,6 +57,10 @@ Tokens light_tokens(Accent accent) {
     t.slab = rgb(0xffffff);
     t.raise = rgb(0xe8e8ea);
     t.pick = rgb(0xd9d9dd);
+    // Nearer to the eye is lighter in both shades. Grey over white code looked
+    // like something that is switched off.
+    t.lift = rgb(0xfafafb);
+    t.lift_pick = rgb(0xe4e4e8);
     t.line = rgb(0xe0e0e3);
     t.edge = rgb(0xcfcfd4);
     t.text = rgb(0x1d1d20);

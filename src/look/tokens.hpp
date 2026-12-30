@@ -19,7 +19,9 @@ struct Tokens {
     Color frame;  // around the code: title bar, side bar, status bar
     Color slab;   // behind the code
     Color raise;  // chosen rows, small buttons
-    Color pick;   // the chosen line in a list on a raised surface
+    Color pick;   // buttons on a raised surface, and what is chosen there
+    Color lift;   // what floats over the rest: lists, menus, cards, tips
+    Color lift_pick; // the chosen line there
     Color line;   // thin lines between areas
     Color edge;   // borders of the window and of things that float
     Color text;

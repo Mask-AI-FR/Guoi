@@ -57,7 +57,7 @@ void add_file_commands(List& list) {
     // At the prompt of a terminal too, out of habit. A program that fills the
     // terminal, such as nano, has its own meaning for the key and keeps it.
     list.add("file.save", "Save", {"Ctrl+S"}, [](WindowState& state) { state.workspace->saver().save(*files(state).current_text()); }, has_text).focus = Focus::prompt;
-    list.add("file.save_as", "Save under another name", {"Ctrl+Alt+S"}, [](WindowState& state) { state.workspace->saver().save_as(*files(state).current_text()); }, has_text);
+    list.add("file.save_as", "Save as", {"Ctrl+Alt+S"}, [](WindowState& state) { state.workspace->saver().save_as(*files(state).current_text()); }, has_text);
     list.add("file.save_all", "Save all files", {"Ctrl+Shift+S"}, [](WindowState& state) { state.workspace->saver().save_all(files(state).texts()); });
     list.add("file.close", "Close this tab", {"Ctrl+W"}, [](WindowState& state) { state.workspace->closing().close({files(state).tabs().current()->id}); }, has_tab);
     list.add("file.close_others", "Close the other tabs", {}, [](WindowState& state) { close_other_tabs(state, files(state).tabs().current()->id); }, has_tab);

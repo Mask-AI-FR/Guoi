@@ -84,6 +84,9 @@ corners stay filled. A window that fills the screen has square ones.
 * **Run starts nothing out of a folder before somebody has seen the command.**
   What was chosen is kept with the tabs of that folder in Guoi's own state
   folder, never in the project, so nothing from outside can put a command there.
+* Every view a text ever gets has the same name. The window keeps the keyboard
+  and the place in the text under it, also when the first save makes the text
+  another language and so gives it a new view.
 * What holds on to the window (`Ui&`) ends before the window does
   (`bamboo::before_window_ends`), and after it is off the screen: closing takes
   no time to look at.
@@ -180,6 +183,10 @@ the code on screen:
 | `Servers` | all of a window: which server for which file, installing, the problems of all files |
 | `Help` | one `editor::View`: cards, going to a place, renaming, formatting |
 
+* A new user does not know that there is smart help. Who begins to write in a
+  language whose server is missing, and could come with one click, reads one
+  message about it (`src/window/invitation`): once for each language, one in a
+  window at most. Everything else about it stands in the status bar.
 * Messages are read on a helper thread, and what comes back is brought into
   Guoi's own types there. The window thread only gets finished things.
 * A place in an answer belongs to the text the question was about, in the units

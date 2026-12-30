@@ -35,7 +35,7 @@ std::string shown_count(int count) { return count > 99 ? "99+" : std::to_string(
 Element badge(int count, bamboo::Color behind) {
     Element out = div().absolute().right(1).top(1).allow_overlap().flex_row().justify_center().ignore_pointer();
     out.min_w(px(14)).h(px(14)).px(3).rounded(7).bg(behind);
-    out.child(look::label(shown_count(count), tokens().here, 10));
+    out.child(look::label(shown_count(count), tokens().mark, 10));
     return out;
 }
 

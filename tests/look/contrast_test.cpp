@@ -44,7 +44,7 @@ struct Pair {
 std::vector<Pair> pairs(const look::Tokens& t) {
     std::vector<Pair> out;
     const auto add = [&](const std::string& what, Color words, Color behind) { out.push_back({what, words, behind}); };
-    for (const auto& [name, behind] : std::vector<std::pair<std::string, Color>>{{"frame", t.frame}, {"slab", t.slab}, {"raise", t.raise}}) {
+    for (const auto& [name, behind] : std::vector<std::pair<std::string, Color>>{{"frame", t.frame}, {"slab", t.slab}, {"raise", t.raise}, {"lift", t.lift}}) {
         add("text on " + name, t.text, behind);
         add("soft on " + name, t.soft, behind);
         add("error on " + name, t.error, behind);
@@ -54,13 +54,15 @@ std::vector<Pair> pairs(const look::Tokens& t) {
     add("faint on frame", t.faint, t.frame);
     add("faint on slab", t.faint, t.slab);
     add("faint on the line of the caret", t.faint, on(t.slab, t.band));
-    add("note in a chosen row of a menu", t.soft, t.pick);
-    add("text in a chosen row of a menu", t.text, t.pick);
+    add("note in a chosen row of a menu", t.soft, t.lift_pick);
+    add("text in a chosen row of a menu", t.text, t.lift_pick);
     add("key cap on a raised surface", t.text, t.pick);
     add("typed letters in a list", t.mark, t.frame);
     add("typed letters in a chosen row", t.mark, t.raise);
-    add("typed letters in a chosen row of a menu", t.mark, t.pick);
+    add("typed letters in a list that floats", t.mark, t.lift);
+    add("typed letters in a chosen row of a menu", t.mark, t.lift_pick);
     add("badge", t.mark, t.frame);
+    add("badge on the chosen button", t.mark, t.raise);
     add("main button", t.on_solid, t.solid);
     add("main button under the pointer", t.on_solid, bamboo::mix(t.solid, bamboo::colors::black, 0.14f));
     add("deleting button", t.on_solid, t.danger);

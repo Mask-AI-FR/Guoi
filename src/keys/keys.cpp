@@ -140,6 +140,14 @@ bool no_program_needs(const Chord& chord) {
     return chord.key == kTab || chord.key == '0';
 }
 
+// Many keyboards have '/' only with Shift and tell us its key by what is printed
+// below: ':' on a French one, 7 on a German, Spanish or Italian one. Who reads
+// "Ctrl /" there presses Ctrl, Shift and that key.
+bool matches_slash_with_shift(const Chord& chord, const bamboo::GlobalKeyEvent& event) {
+    const int mods = event.mods & (kShift | kCtrl | kAlt | kSuper);
+    return chord.sign == U'/' && mods == (chord.mods | kShift) && (event.label == U':' || event.label == U'7');
+}
+
 bool works_there(Focus focus, const Chord& chord, Holder holder) {
     const bool in_terminal = holder == Holder::terminal || holder == Holder::program;
     switch (focus) {
@@ -155,9 +163,12 @@ bool works_there(Focus focus, const Chord& chord, Holder holder) {
 } // namespace
 
 const Command* find(const std::vector<Command>& commands, const bamboo::GlobalKeyEvent& event, Holder holder) {
-    for (const Command& command : commands) {
-        const bool meant = std::ranges::any_of(command.chords, [&](const Chord& chord) { return matches(chord, event) && works_there(command.focus, chord, holder); });
-        if (meant && (!command.enabled || command.enabled())) return &command;
+    // Exactly these keys come first: somebody may have chosen them for something else.
+    for (const auto fits : {matches, matches_slash_with_shift}) {
+        for (const Command& command : commands) {
+            const bool meant = std::ranges::any_of(command.chords, [&](const Chord& chord) { return fits(chord, event) && works_there(command.focus, chord, holder); });
+            if (meant && (!command.enabled || command.enabled())) return &command;
+        }
     }
     return nullptr;
 }

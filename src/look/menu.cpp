@@ -112,7 +112,7 @@ Element item_view(Ui& ui, const Menu& menu, int at) {
     // Red words on a grey line are hard to read; the chosen one turns around.
     const Color words = item.risky ? (chosen ? t.on_solid : t.error) : t.text;
     Element out = div().flex_row().items_center().gap(8).h(px(kRow)).shrink(0).px(9).rounded(6);
-    if (chosen) out.bg(item.risky ? t.danger : t.pick);
+    if (chosen) out.bg(item.risky ? t.danger : t.lift_pick);
     if (has_drawings(menu)) {
         const std::string drawing = item.on ? "Checkmark" : item.icon;
         Element place = div().w(px(16)).h(px(16)).shrink(0).flex_row().items_center().justify_center();

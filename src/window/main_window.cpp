@@ -94,7 +94,8 @@ void MainWindow::State::open_files(const std::vector<std::string>& files) {
         const PlaceText place = parse_place(words);
         std::error_code error;
         const auto path = std::filesystem::absolute(place.path, error).lexically_normal();
-        now.workspace->files().open(path.string(), {.at = place.at});
+        // "guoi notes.txt" in a terminal begins the file when there is none.
+        now.workspace->files().open(path.string(), {.at = place.at, .make = true});
     }
 }
 

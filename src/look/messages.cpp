@@ -19,7 +19,7 @@ using bamboo::px;
 namespace {
 
 constexpr float kStays = 4;        // seconds
-constexpr float kProblemStays = 8; // there is more to read and to think about
+constexpr float kLonger = 8; // a problem or a button: there is more to read and to think about
 constexpr float kLookAgain = 1;
 constexpr std::size_t kMost = 4;
 constexpr float kWords = 290;
@@ -115,8 +115,9 @@ void say_with_action(std::string words, bool problem, std::string action, std::f
     }
     if (messages.size() == kMost) messages.erase(messages.begin());
     const int id = ++shown().last_id;
+    const float stays = problem || !action.empty() ? kLonger : kStays;
     messages.push_back({.id = id, .words = std::move(words), .problem = problem, .action = std::move(action), .run = std::move(run), .turn = turn});
-    leave_after(problem ? kProblemStays : kStays, id, turn);
+    leave_after(stays, id, turn);
     platform::repaint();
 }
 

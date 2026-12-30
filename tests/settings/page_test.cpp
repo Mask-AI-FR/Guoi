@@ -53,7 +53,7 @@ TEST_CASE("a click on the settings page works at once") {
     CHECK_FALSE(settings::current().close_brackets);
     CHECK(stage.click("Close brackets and quotes"));
     CHECK(settings::current().close_brackets);
-    CHECK(stage.click("Open the file"));
+    CHECK(stage.click("Open settings.json"));
     CHECK(stage.shows("the file opens"));
 }
 
@@ -170,23 +170,23 @@ TEST_CASE("the page has the keyboard when it opens: it moves with the arrows, an
     test::Stage stage([&opened](bamboo::Ui& ui) { return opened_page(ui, opened); }, 900, 600);
     if (!stage.works()) return;
     stage.press(keys::kHome); // bamboui remembers how far another test scrolled
-    const float top = stage.place_of("Accent").y;
+    const float top = stage.place_of("Accent colour").y;
     stage.press(keys::kDown);
-    CHECK(stage.place_of("Accent").y == doctest::Approx(top - 60));
+    CHECK(stage.place_of("Accent colour").y == doctest::Approx(top - 60));
     stage.press(keys::kUp);
-    CHECK(stage.place_of("Accent").y == doctest::Approx(top));
+    CHECK(stage.place_of("Accent colour").y == doctest::Approx(top));
     CHECK_FALSE(stage.shows("Save when I go to another window"));
     stage.press(keys::kPageDown);
     CHECK(stage.shows("Save when I go to another window"));
-    CHECK_FALSE(stage.shows("Accent"));
+    CHECK_FALSE(stage.shows("Accent colour"));
     stage.press(keys::kEnd);
     CHECK_FALSE(stage.shows("Save when I go to another window"));
     stage.press(keys::kHome);
-    CHECK(stage.place_of("Accent").y == doctest::Approx(top));
+    CHECK(stage.place_of("Accent colour").y == doctest::Approx(top));
     stage.press(keys::kTab);
-    CHECK(stage.keyboard() == "look/button/Open the file");
+    CHECK(stage.keyboard() == "look/button/Open settings.json");
     stage.press(keys::kPageDown); // no use for the button, so the page takes it
-    CHECK_FALSE(stage.shows("Accent"));
+    CHECK_FALSE(stage.shows("Accent colour"));
 }
 
 TEST_CASE("the words under the title lead to the parts of the page") {

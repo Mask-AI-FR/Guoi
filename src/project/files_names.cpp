@@ -138,7 +138,7 @@ Element FilesView::State::field_row() {
     out.child(becomes_folder ? look::icon("Folder", 16, tokens().soft) : look::file_icon(naming->typed));
     Element box = div().flex_col().grow().min_w(px(0)).child(look::field(*ui, field));
     if (!naming->trouble.empty()) {
-        Element trouble = div().absolute().left(0).top(26).right(0).index(20).px(9).py(6).rounded(7).bg(tokens().raise);
+        Element trouble = div().absolute().left(0).top(26).right(0).index(20).px(9).py(6).rounded(7).bg(tokens().lift);
         trouble.border(1, tokens().edge);
         trouble.child(bamboo::text(naming->trouble).text_size(look::kSmallText).text_color(tokens().error).text_selectable(false));
         box.child(std::move(trouble));

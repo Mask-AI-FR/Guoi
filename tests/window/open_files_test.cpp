@@ -35,6 +35,38 @@ TEST_CASE("a file that cannot be read says so and opens nothing") {
     CHECK(desk.messages[0].starts_with("Could not open nothing.txt"));
 }
 
+TEST_CASE("a double click on a file that is slow to read opens one tab, and it stays") {
+    Desk desk;
+    const std::string path = desk.folder.write("a.txt", "a");
+    desk.files.open(path, {.guest = true});
+    desk.files.open(path);
+    desk.let_time_pass(); // longer than anybody waits without a sign
+    CHECK(desk.tab_names() == Names{"a.txt"});
+    REQUIRE(desk.files.current_text());
+    CHECK(desk.files.current_text()->text().str() == "a");
+    desk.open(desk.folder.write("b.txt", "b"), true);
+    CHECK(desk.tab_names() == Names{"a.txt", "b.txt"});
+}
+
+TEST_CASE("a name from the command line that is not there yet begins that file") {
+    Desk desk;
+    const std::string path = desk.folder.path() + "/hello.py";
+    desk.files.open(path, {.make = true});
+    platform::settle();
+    REQUIRE(desk.files.current_text());
+    TextFile& file = *desk.files.current_text();
+    CHECK(desk.messages.empty());
+    CHECK(file.language().id == "python");
+    CHECK_FALSE(file.unsaved()); // nothing to lose, so closing asks nothing
+    desk.look_at_disk();
+    desk.let_time_pass();
+    CHECK_FALSE(file.gone());
+    CHECK_FALSE(std::filesystem::exists(path));
+    Desk::type(file, "print(1)");
+    CHECK(desk.save(file));
+    CHECK(desk.folder.read("hello.py") == "print(1)");
+}
+
 TEST_CASE("the file asked for last is on screen") {
     Desk desk;
     desk.files.open(desk.folder.write("a.txt", std::string(2'000'000, 'a')));

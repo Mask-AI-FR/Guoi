@@ -25,6 +25,29 @@ void open(test::WholeWindow& window, std::string_view typed) {
 
 } // namespace
 
+TEST_CASE("a tab is as wide as what it shows of a long name") {
+    const std::string name = "a_very_long_name_that_somebody_gave_to_a_file_with_every_word_of_what_it_does_in_it.py";
+    test::WholeWindow window({{name, "print(1)\n"}, {"b.py", ""}});
+    if (!window.works()) return;
+    open(window, "a_very_long");
+    open(window, "b.py");
+    REQUIRE(window.window().tab_names() == std::vector<std::string>{name, "b.py"});
+    window.press('K', keys::kCtrl);
+    window.press(keys::kEscape);
+    float first = 0;
+    float second = 0;
+    const bamboo::Frame& frame = bamboo::detail::frame();
+    for (const test::SeenText& text : test::seen_texts(frame)) {
+        const bamboo::Rect place = frame.node(text.id).rect;
+        if (place.x < 240 || place.y > 90) continue; // only the row of tabs
+        if (text.words == name) first = place.x;
+        if (text.words == "b.py") second = place.x;
+    }
+    REQUIRE(first > 0);
+    CHECK(second - first > 200);
+    CHECK(second - first < 330); // the name, the ends of both tabs, the icon
+}
+
 // ── Finding ────────────────────────────────────────────────────────────────
 
 TEST_CASE("Ctrl+K finds a file, Enter opens it and the keyboard is in the text") {

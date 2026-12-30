@@ -162,7 +162,7 @@ void PlaceDialog::ask_for_folder_name() {
     const auto make = m_lifetime.guard([this, folder = m_typed.folder] {
         if (const std::string name = look::answer_text(); !name.empty()) make_folder(joined(folder, name));
     });
-    question.answers = {{.words = "Make it", .main = true, .click = make}, {.words = "Cancel"}};
+    question.answers = {{.words = "Make folder", .main = true, .click = make}, {.words = "Cancel"}};
     look::ask(std::move(question));
 }
 
