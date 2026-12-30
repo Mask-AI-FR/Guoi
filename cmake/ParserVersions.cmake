@@ -9,10 +9,11 @@
 #   BASE <library>...     its colours build on those of these parsers
 #   SCANNER <url> <hash>  the second half of the parser, when the download forgot it
 #   LICENCE <url> <hash>  its licence, when the download holds none
+#   REPAIRED              cmake/parsers/<library>.patch corrects a mistake in it
 
 # The most used ones
 guoi_parser(python github:tree-sitter/tree-sitter-python 26855eabccb19c6abf499fbc5b8dc7cc9ab8bc64
-    43e71c4d0cbbd2350e83e0b2da3558eab09b8dc78153a8990508b0c9eec754e6)
+    43e71c4d0cbbd2350e83e0b2da3558eab09b8dc78153a8990508b0c9eec754e6 REPAIRED)
 guoi_parser(javascript github:tree-sitter/tree-sitter-javascript 58404d8cf191d69f2674a8fd507bd5776f46cb11
     f3e51e9f7b129f62a817551ae22a878dac5c18d71c456d5ad73e9c82d687f33d)
 guoi_parser(typescript github:tree-sitter/tree-sitter-typescript 75b3874edb2dc714fb1fd77a32013d0f8699989f
@@ -145,7 +146,7 @@ guoi_parser(asciidoc github:cathaysia/tree-sitter-asciidoc 64617307736c1c16b0753
 guoi_parser(asciidoc_inline github:cathaysia/tree-sitter-asciidoc 64617307736c1c16b07537810b28ce6098a64066
     03d48e228bcedba9b983c69cae5a9e6ed1e7b703d6b193390da3b97be9f07fda FOLDER tree-sitter-asciidoc_inline QUERIES tree-sitter-asciidoc_inline/queries)
 guoi_parser(typst github:uben0/tree-sitter-typst 46cf4ded12ee974a70bf8457263b67ad7ee0379d
-    0674b2bb9ab920f7fa83ffb6a42a320df14b783fbc7cabd25d71503865e7cd4b QUERIES queries/typst)
+    0674b2bb9ab920f7fa83ffb6a42a320df14b783fbc7cabd25d71503865e7cd4b QUERIES queries/typst REPAIRED)
 guoi_parser(latex crate:tree-sitter-latex 0.1.0
     d487325d598890a638805ee048d460ad6e60e5c6acf9ee68f361def902604368 BIG LICENCE https://github.com/latex-lsp/tree-sitter-latex/raw/1d8222213289185a99ca1098c4cd67742e4d71e6/LICENSE
     7174d0c27fa92745f89c7e64bdf3cdc94eacac77915cad97790d993cdc24a010

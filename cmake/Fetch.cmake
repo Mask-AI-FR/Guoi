@@ -46,3 +46,31 @@ function(guoi_fetch_archive out url sha256 file_name)
     endif()
     set(${out} "${inside}" PARENT_SCOPE)
 endfunction()
+
+# Changes an unpacked archive with a patch of ours. Without the ceiling, git
+# finds the repository around the build folder, takes the paths for files of
+# that one, and changes nothing at all.
+function(guoi_apply patch folder)
+    find_package(Git REQUIRED)
+    cmake_path(GET folder PARENT_PATH above)
+    execute_process(
+        COMMAND "${CMAKE_COMMAND}" -E env "GIT_CEILING_DIRECTORIES=${above}" "${GIT_EXECUTABLE}" apply "${patch}"
+        WORKING_DIRECTORY "${folder}" COMMAND_ERROR_IS_FATAL ANY)
+endfunction()
+
+# Sets <out> to a copy of the folder <source> with a patch of ours. The name of
+# the copy holds the fingerprint of the patch, so a new patch gets a new copy.
+function(guoi_patched out source patch)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${patch}")
+    file(SHA256 "${patch}" print)
+    string(SUBSTRING "${print}" 0 12 print)
+    cmake_path(GET source FILENAME name)
+    set(target "${CMAKE_BINARY_DIR}/sources/${name}-with-${print}")
+    if(NOT EXISTS "${target}/.patched")
+        file(REMOVE_RECURSE "${target}")
+        file(COPY "${source}/" DESTINATION "${target}")
+        guoi_apply("${patch}" "${target}")
+        file(TOUCH "${target}/.patched")
+    endif()
+    set(${out} "${target}" PARENT_SCOPE)
+endfunction()

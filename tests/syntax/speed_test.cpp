@@ -1,41 +1,28 @@
-// A big file must feel like a small one. Measured in processor time: other
-// programs on the computer then change nothing about the result.
+// A big file must feel like a small one.
 #include "syntax/open_file.hpp"
+#include "syntax/work.hpp"
 
 #include <doctest/doctest.h>
 
 #include <algorithm>
 #include <chrono>
-#include <ctime>
 #include <string>
 #include <thread>
 #include <vector>
 
 using namespace guoi;
 using syntax::Kind;
+using test::kSlower;
+using test::milliseconds_of;
 using File = test::OpenFile;
 
 namespace {
 
-// The checkers look at every step, also inside tree-sitter. For them a shorter
-// file is as much work as the long one without them; with the long one the
-// reader would lose its patience (kPatience) and do without the parser.
-#if defined(__SANITIZE_THREAD__)
-constexpr int kSlower = 25;
-#elif defined(__SANITIZE_ADDRESS__)
-constexpr int kSlower = 10;
-#else
-constexpr int kSlower = 1;
-#endif
+// 100,000 lines of Python, ten for each item. For the checkers a shorter file is
+// as much work; with the long one the reader would lose its patience
+// (kPatience) and do without the parser.
 constexpr int kItems = 10'000 / kSlower;
 
-double milliseconds_of(clockid_t clock) {
-    timespec now{};
-    clock_gettime(clock, &now);
-    return static_cast<double>(now.tv_sec) * 1e3 + static_cast<double>(now.tv_nsec) / 1e6;
-}
-
-// 100,000 lines of Python, ten for each item.
 std::string many_lines() {
     std::string out;
     for (int i = 0; i < kItems; ++i) {

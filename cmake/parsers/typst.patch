@@ -1,0 +1,18 @@
+A file with more than 200 open brackets made this scanner write behind the
+1,024 bytes tree-sitter has for what a scanner remembers, into the memory of
+the parser itself.
+--- a/src/scanner.c
++++ b/src/scanner.c
+@@ -348,6 +348,12 @@
+ ) {
+ 	struct scanner* self = payload;
+ 	size_t written = 0;
++	// Changed for Guoi: with more than 200 open brackets this wrote behind the
++	// buffer. Now they are forgotten, as in other scanners.
++	size_t numbers = self->indentation.len + self->containers.len;
++	if (2 * sizeof(size_t) + numbers * sizeof(uint32_t) + 4 > TREE_SITTER_SERIALIZATION_BUFFER_SIZE) {
++		return 0;
++	}
+ 	written += vec_u32_serialize(&self->indentation, buffer + written);
+ 	written += vec_u32_serialize(&self->containers, buffer + written);
+ 	buffer[written++] = self->immediate;

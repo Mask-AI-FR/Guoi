@@ -1,0 +1,40 @@
+Two corrections.
+
+stack.c: with many open brackets at the end of a file, tree-sitter collects every
+way to read them before it chooses one. It follows at most 64 at the same time,
+but it did not count the finished ones: a Rust file of 6 KB with 2,000 brackets
+took four seconds and more than a gigabyte, and one of 20 KB would have taken all
+the memory of a computer, in one step that nothing can stop.
+
+subtree.c: a node that is copied can belong to trees of two threads. Its counter
+was copied with the rest while the other thread changed it. The copied number is
+never used, but that is a mistake in C all the same, and the thread check says so.
+--- a/lib/src/stack.c
++++ b/lib/src/stack.c
+@@ -386,7 +386,9 @@
+           link = node->links[0];
+           next_iterator = array_get(&self->iterators, i);
+         } else {
+-          if (self->iterators.size >= MAX_ITERATOR_COUNT) continue;
++          // Changed for Guoi: the finished ones count too. There were thousands of
++          // them at the end of a file with 2,000 open brackets.
++          if (self->iterators.size + self->slices.size >= MAX_ITERATOR_COUNT) continue;
+           link = node->links[j];
+           StackIterator current_iterator = *array_get(&self->iterators, i);
+           array_push(&self->iterators, current_iterator);
+--- a/lib/src/subtree.c
++++ b/lib/src/subtree.c
+@@ -261,7 +261,12 @@
+   size_t alloc_size = ts_subtree_alloc_size(self.ptr->child_count);
+   Subtree *new_children = ts_malloc(alloc_size);
+   Subtree *old_children = ts_subtree_children(self);
+-  memcpy(new_children, old_children, alloc_size);
++  // Changed for Guoi: all but the counter, which another thread may be changing
++  // at this moment. It is the first thing in a node, and set below.
++  size_t counter = self.ptr->child_count * sizeof(Subtree);
++  size_t behind = counter + sizeof(self.ptr->ref_count);
++  memcpy(new_children, old_children, counter);
++  memcpy((char *)new_children + behind, (const char *)old_children + behind, alloc_size - behind);
+   SubtreeHeapData *result = (SubtreeHeapData *)&new_children[self.ptr->child_count];
+   if (self.ptr->child_count > 0) {
+     for (uint32_t i = 0; i < self.ptr->child_count; i++) {

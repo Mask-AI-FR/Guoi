@@ -1,0 +1,15 @@
+With 511 levels of indentation and a text at the innermost one, this scanner
+wrote one byte behind the 1,024 bytes tree-sitter has for what a scanner
+remembers, into the memory of the parser itself.
+--- a/src/scanner.c
++++ b/src/scanner.c
+@@ -380,7 +380,8 @@
+     size += delimiter_count;
+ 
+     uint32_t iter = 1;
+-    for (; iter < scanner->indents.size && size < TREE_SITTER_SERIALIZATION_BUFFER_SIZE; ++iter) {
++    // Changed for Guoi: each one takes two bytes, so there must be room for both.
++    for (; iter < scanner->indents.size && size + 1 < TREE_SITTER_SERIALIZATION_BUFFER_SIZE; ++iter) {
+         uint16_t indent_value = *array_get(&scanner->indents, iter);
+         buffer[size++] = (char)(indent_value & 0xFF);
+         buffer[size++] = (char)((indent_value >> 8) & 0xFF);

@@ -11,6 +11,15 @@ The same simple colours fill the gaps where a parser does not understand somethi
 4. **Add a sample** of 10 to 20 lines to `tests/syntax/samples/code.txt` or `data.txt` (or `rare.txt`, for a language without a parser), with everything that is usual in that language. `guoi_syntax_tests` then says whether the parser stumbles, whether all questions are understood, and whether folds and functions fit.
 5. **Look at it** in Guoi, dark and light, and correct what is wrong in `languages/queries/<parser>.scm`.
 
+## A mistake in a parser
+
+A parser is C code from somebody else that reads files from anybody, so a mistake in it is a door. `tests/syntax/deep_test.cpp` gives every parser files that are nested 600 levels deep and words of 3,000 letters. It found two that wrote behind the 1,024 bytes tree-sitter has for what they remember (Python and Typst). To correct one:
+
+1. Write the change as `cmake/parsers/<parser>.patch` (paths from the top of the download, such as `a/src/scanner.c`), with the reason in front of it, and add `REPAIRED` to its line in `cmake/ParserVersions.cmake`.
+2. When a newer version of the parser no longer needs the patch, take both away. A patch that does not fit stops the build.
+
+`cmake/tree-sitter.patch` does the same for tree-sitter itself: it limits the work for many open brackets, and leaves the counter alone that two threads share.
+
 ## What `languages/queries/<parser>.scm` can say
 
 Only what the parser's own files get wrong or leave out. A later question wins over an earlier one, and ours win over the parser's. A first line `; inherits: c, cpp` takes over the files of other parsers.

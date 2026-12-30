@@ -1,8 +1,9 @@
 # The parser library and the test library. Neither has its own build here: one
 # C file and one header are enough.
 
-guoi_fetch_archive(GUOI_TREE_SITTER_DIR "${GUOI_TREE_SITTER_URL}" "${GUOI_TREE_SITTER_SHA256}"
+guoi_fetch_archive(guoi_tree_sitter_as_it_comes "${GUOI_TREE_SITTER_URL}" "${GUOI_TREE_SITTER_SHA256}"
     "tree-sitter-${GUOI_TREE_SITTER_VERSION}.tar.gz")
+guoi_patched(GUOI_TREE_SITTER_DIR "${guoi_tree_sitter_as_it_comes}" "${CMAKE_SOURCE_DIR}/cmake/tree-sitter.patch")
 add_library(tree_sitter STATIC "${GUOI_TREE_SITTER_DIR}/lib/src/lib.c")
 target_include_directories(tree_sitter SYSTEM PUBLIC "${GUOI_TREE_SITTER_DIR}/lib/include"
     PRIVATE "${GUOI_TREE_SITTER_DIR}/lib/src")
