@@ -51,6 +51,17 @@ TEST_CASE("a whole path behind the one that stands there already begins anew") {
     CHECK(from_last_beginning("") == "");
 }
 
+TEST_CASE("an ending of one's own is meant instead of the suggested one, not in front of it") {
+    CHECK(has_own_ending("oven.txt", "oven..txt", ".txt")); // the dot of "oven.py" was just typed
+    CHECK(has_own_ending("new file.txt", "oven.py.txt", ".txt")); // pasted
+    CHECK(has_own_ending("new file.txt", "..txt", ".txt")); // ".env" begins
+    CHECK_FALSE(has_own_ending("new file.txt", "oven.txt", ".txt"));
+    CHECK_FALSE(has_own_ending("archive.tar.gz", "archive.ta.gz", ".gz")); // the dot stood there before
+    CHECK_FALSE(has_own_ending("archive.tar.gz", "archive.v2.tar.gz", ".gz"));
+    CHECK_FALSE(has_own_ending("oven.py", "oven.p", ".py")); // the suggestion itself was changed
+    CHECK_FALSE(has_own_ending("oven", "oven.", ""));
+}
+
 TEST_CASE("typing narrows the list and a dot shows what is hidden") {
     const std::vector<FolderEntry> all = {{".config", true}, {"Bakery", true}, {"my bakery", true}, {"notes.txt", false}};
     CHECK(names(fitting(all, "")) == Names{"Bakery", "my bakery", "notes.txt"});

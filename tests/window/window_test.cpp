@@ -203,6 +203,14 @@ TEST_CASE("Run asks before the first time and shows what would start") {
     CHECK(window.stage().words().find("npm run dev") != std::string::npos);
 }
 
+TEST_CASE("nobody claims that there are no problems when nobody looked for them") {
+    test::WholeWindow window({{"notes.txt", "words\n"}});
+    if (!window.works()) return;
+    open(window, "notes");
+    CHECK(window.shows("Problems"));
+    CHECK_FALSE(window.shows("No problems"));
+}
+
 TEST_CASE("Ctrl+B hides the side bar and brings it back") {
     test::WholeWindow window(kBakery);
     if (!window.works()) return;

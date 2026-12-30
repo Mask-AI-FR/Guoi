@@ -1,0 +1,172 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Guoi builder <builder@guoi.invalid>
+Date: Wed, 30 Dec 2026 21:35:32 +0100
+Subject: [PATCH] Sharp screens on X11 and Windows (200 %, 150 %): the window
+ counts in
+
+Sharp screens on X11 and Windows (200 %, 150 %): the window counts in pixels there, so the view, the limits of its size and the mouse are divided by the scale. Before, the window was twice as big and everything in it as small as ever
+
+diff --git a/src/core/app.cpp b/src/core/app.cpp
+index 8710b41..7a563f9 100644
+--- a/src/core/app.cpp
++++ b/src/core/app.cpp
+@@ -104,11 +104,34 @@ int glfw_size_limit(int value) {
+     return value > 0 ? value : GLFW_DONT_CARE;
+ }
+ 
++// How many steps of the window make one step of the view. X11 and Windows count
++// windows, their limits and the mouse in pixels, also on a sharp screen (200 %);
++// GLFW only makes a new window bigger there. The other systems count in the
++// steps of the view, and say how many pixels each one has.
++float window_steps(GLFWwindow* window) {
++    const int platform = glfwGetPlatform();
++    if (!window || (platform != GLFW_PLATFORM_X11 && platform != GLFW_PLATFORM_WIN32)) return 1.0f;
++    float steps = 1.0f;
++    glfwGetWindowContentScale(window, &steps, nullptr);
++    return steps > 0.0f ? steps : 1.0f;
++}
++
++int in_steps(int size, float steps) { return int(std::lround(float(size) * steps)); }
++
++WindowSize in_steps(WindowSize size, float steps) {
++    return {in_steps(size.width, steps), in_steps(size.height, steps)};
++}
++
++WindowSizeLimits in_steps(const WindowSizeLimits& limits, float steps) {
++    return {in_steps(limits.min_width, steps), in_steps(limits.min_height, steps),
++            in_steps(limits.max_width, steps), in_steps(limits.max_height, steps)};
++}
++
+ // Single place that translates bamboo's 0 = "no limit" convention to GLFW's
+ // GLFW_DONT_CARE and forwards the limits to the native window/WM.
+ void apply_window_size_limits(GLFWwindow* window, const WindowSizeLimits& limits) {
+     if (!window) return;
+-    const WindowSizeLimits n = limits.normalized();
++    const WindowSizeLimits n = in_steps(limits.normalized(), window_steps(window));
+     glfwSetWindowSizeLimits(window, glfw_size_limit(n.min_width),
+                             glfw_size_limit(n.min_height), glfw_size_limit(n.max_width),
+                             glfw_size_limit(n.max_height));
+@@ -795,7 +818,7 @@ struct AppState final : Ui {
+         if (e & 2) new_h = m_window_resize_start_h + (int)std::lround(dy);
+         if (e & 1) new_h = m_window_resize_start_h - (int)std::lround(dy);
+         const WindowSize clamped =
+-            clamp_window_size(new_w, new_h, m_window_size_limits);
++            clamp_window_size(new_w, new_h, in_steps(m_window_size_limits, m_window_steps));
+         new_w = clamped.width;
+         new_h = clamped.height;
+         // Dragging a left/top edge keeps the opposite edge fixed when the size
+@@ -816,7 +839,7 @@ struct AppState final : Ui {
+             int w = 0, h = 0;
+             glfwGetWindowSize(m_window, &w, &h);
+             const WindowSize clamped =
+-                clamp_window_size(w, h, m_window_size_limits);
++                clamp_window_size(w, h, in_steps(m_window_size_limits, window_steps(m_window)));
+             if (clamped.width != w || clamped.height != h) {
+                 glfwSetWindowSize(m_window, clamped.width, clamped.height);
+             }
+@@ -833,7 +856,7 @@ struct AppState final : Ui {
+     void set_window_size(int width, int height) override {
+         if (!m_window || width <= 0 || height <= 0) return;
+         const WindowSize target =
+-            clamp_window_size(width, height, m_window_size_limits);
++            in_steps(clamp_window_size(width, height, m_window_size_limits), window_steps(m_window));
+         int w = 0, h = 0;
+         glfwGetWindowSize(m_window, &w, &h);
+         if (target.width != w || target.height != h) {
+@@ -960,7 +983,13 @@ struct AppState final : Ui {
+     NodeId m_press_editable = kInvalidNode;
+     float m_mouse_x = 0.0f;
+     float m_mouse_y = 0.0f;
++    // `x`, `y` as GLFW tells them, in steps of the window.
++    void move_mouse(double x, double y) {
++        m_mouse_x = float(x) / m_window_steps;
++        m_mouse_y = float(y) / m_window_steps;
++    }
+     bool m_pointer_inside = true;
++    float m_window_steps = 1.0f; // see window_steps()
+     float m_scale = 1.0f;
+     float m_logical_w = 0.0f;
+     float m_logical_h = 0.0f;
+@@ -2191,6 +2220,8 @@ void ime_update_context(AppState& state) {
+     int window_x = 0, window_y = 0;
+     if (state.m_window) glfwGetWindowPos(state.m_window, &window_x, &window_y);
+     const float scale = state.m_scale > 0.0f ? state.m_scale : 1.0f;
++    const float left = float(window_x) / state.m_window_steps;
++    const float top = float(window_y) / state.m_window_steps;
+ 
+     if (!state.m_focused_edit.empty() && client == state.m_focused_edit) {
+         const NodeId id = focused_node(state);
+@@ -2234,8 +2265,8 @@ void ime_update_context(AppState& state) {
+             }
+         }
+         ime::ImeRect rect;
+-        rect.x = (float(window_x) + local_x) * scale;
+-        rect.y = (float(window_y) + local_y) * scale;
++        rect.x = (left + local_x) * scale;
++        rect.y = (top + local_y) * scale;
+         rect.w = scale;
+         rect.h = std::max(1.0f, layout.line_height) * scale;
+         state.m_ime.set_cursor_rect(rect);
+@@ -2257,8 +2288,8 @@ void ime_update_context(AppState& state) {
+         }
+     }
+     ime::ImeRect rect;
+-    rect.x = (float(window_x) + rx) * scale;
+-    rect.y = (float(window_y) + ry) * scale;
++    rect.x = (left + rx) * scale;
++    rect.y = (top + ry) * scale;
+     rect.w = std::max(1.0f, rw) * scale;
+     rect.h = std::max(1.0f, rh) * scale;
+     state.m_ime.set_cursor_rect(rect);
+@@ -4027,12 +4058,13 @@ void refresh_metrics(AppState& state, bool configure_gpu = true) {
+     float sx = 1.0f;
+     glfwGetWindowContentScale(state.m_window, &sx, nullptr);
+ 
+-    state.m_logical_w = float(ww > 0 ? ww : 1);
+-    state.m_logical_h = float(wh > 0 ? wh : 1);
++    state.m_window_steps = window_steps(state.m_window);
++    state.m_logical_w = float(ww > 0 ? ww : 1) / state.m_window_steps;
++    state.m_logical_h = float(wh > 0 ? wh : 1) / state.m_window_steps;
+     // The atlas must rasterize at the surface's true pixel density. On some
+     // Wayland/X11 setups the framebuffer ratio and the reported content scale
+     // differ, which makes glyphs render at the wrong resolution.
+-    const float fb_scale = ww > 0 ? float(fw) / float(ww) : 0.0f;
++    const float fb_scale = ww > 0 ? float(fw) / state.m_logical_w : 0.0f;
+     state.m_scale = fb_scale > 0.0f ? fb_scale : (sx > 0.0f ? sx : 1.0f);
+     if (fw != state.m_fb_w || fh != state.m_fb_h) {
+         state.m_fb_w = fw;
+@@ -4105,7 +4137,8 @@ void apply_module_appearance(AppState& state) {
+                               state.m_window_size_limits);
+         if (target.width != state.m_applied_window.width ||
+             target.height != state.m_applied_window.height) {
+-            glfwSetWindowSize(state.m_window, target.width, target.height);
++            const WindowSize steps = in_steps(target, window_steps(state.m_window));
++            glfwSetWindowSize(state.m_window, steps.width, steps.height);
+             state.m_applied_window.width = target.width;
+             state.m_applied_window.height = target.height;
+             state.m_resize = true;
+@@ -4440,8 +4473,7 @@ int App::run(const WindowOptions& options, const Theme& theme,
+             // cached point still belongs to wherever the cursor came from.
+             double x = 0.0, y = 0.0;
+             glfwGetCursorPos(w, &x, &y);
+-            st->m_mouse_x = float(x);
+-            st->m_mouse_y = float(y);
++            st->move_mouse(x, y);
+         }
+         update_hover(*st);
+         update_cursor(*st);
+@@ -4450,12 +4482,11 @@ int App::run(const WindowOptions& options, const Theme& theme,
+     });
+     glfwSetCursorPosCallback(window, [](GLFWwindow* w, double x, double y) {
+         auto* st = state_of(w);
+-        st->m_mouse_x = float(x);
+-        st->m_mouse_y = float(y);
++        st->move_mouse(x, y);
+         // Position events only fire while the pointer is inside: restore the
+         // flag here so a missed enter event cannot wedge hover or cursor state.
+         st->m_pointer_inside = true;
+-        st->frame.set_pointer(float(x), float(y), true);
++        st->frame.set_pointer(st->m_mouse_x, st->m_mouse_y, true);
+         // Effects that light towards the pointer (liquid glass cursor_light)
+         // repaint on motion; nothing else pays for it.
+         if (st->m_renderer.has_pointer_effects()) st->m_needs_render = true;

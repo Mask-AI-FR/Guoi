@@ -116,6 +116,9 @@ public:
     [[nodiscard]] bool on_screen(std::string_view key) const;
     // Where the card is that has the box with this key in it, in the code area.
     [[nodiscard]] std::optional<bamboo::Rect> card_with(std::string_view key) const;
+    // Where the caret is drawn, in the code area. Nothing when it is out of sight.
+    [[nodiscard]] std::optional<bamboo::Rect> caret_box();
+    [[nodiscard]] const bamboo::Rect& area() const { return m_area; }
     // The element that has the keyboard, with what the window calls on it.
     [[nodiscard]] bamboo::Node& code() { return node("test/code"); }
 
@@ -127,6 +130,7 @@ public:
 private:
     [[nodiscard]] bamboo::Node& node(std::string_view key);
     void lay_out(bamboo::Rect area);
+    void stop_at_the_end();
     void tell_pointer(); // the code hears where the pointer is
 
     bamboo::Frame m_frame;

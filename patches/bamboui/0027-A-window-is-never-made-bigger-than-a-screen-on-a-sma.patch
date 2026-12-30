@@ -1,0 +1,54 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Guoi builder <builder@guoi.invalid>
+Date: Wed, 30 Dec 2026 21:19:51 +0100
+Subject: [PATCH] A window is never made bigger than a screen: on a small
+ laptop, or aft
+
+A window is never made bigger than a screen: on a small laptop, or after a bigger screen was unplugged, its lower edge was out of reach
+
+diff --git a/src/core/app.cpp b/src/core/app.cpp
+index a49d4d4..8710b41 100644
+--- a/src/core/app.cpp
++++ b/src/core/app.cpp
+@@ -114,6 +114,31 @@ void apply_window_size_limits(GLFWwindow* window, const WindowSizeLimits& limits
+                             glfw_size_limit(n.max_height));
+ }
+ 
++// A window of its usual size is too big for a small laptop, or for the screen
++// that is left after a bigger one was unplugged: its lower edge, and everything
++// that stands there, would be out of reach. It has to fit on one screen.
++WindowSize size_for_the_screens(WindowSize wanted) {
++    int count = 0;
++    GLFWmonitor** screens = glfwGetMonitors(&count);
++    WindowSize biggest{};
++    for (int i = 0; i < count; ++i) {
++        int x = 0, y = 0, width = 0, height = 0;
++        glfwGetMonitorWorkarea(screens[i], &x, &y, &width, &height);
++        if (glfwGetPlatform() == GLFW_PLATFORM_X11) {
++            // There GLFW_SCALE_TO_MONITOR makes the window bigger after this.
++            float scale_x = 1.0f, scale_y = 1.0f;
++            glfwGetMonitorContentScale(screens[i], &scale_x, &scale_y);
++            width = int(float(width) / std::max(scale_x, 1.0f));
++            height = int(float(height) / std::max(scale_y, 1.0f));
++        }
++        if (wanted.width <= width && wanted.height <= height) return wanted;
++        if (width * height > biggest.width * biggest.height) biggest = {width, height};
++    }
++    // Nobody knows how big the screens are: as wanted, like before.
++    if (biggest.width <= 0 || biggest.height <= 0) return wanted;
++    return {std::min(wanted.width, biggest.width), std::min(wanted.height, biggest.height)};
++}
++
+ std::function<void()> g_signal_hook;
+ std::function<void(const SignalBase*)> g_signal_source_hook;
+ 
+@@ -4250,7 +4275,8 @@ int App::run(const WindowOptions& options, const Theme& theme,
+ #endif
+     }
+ 
+-    GLFWwindow* window = glfwCreateWindow(initial_size.width, initial_size.height,
++    const WindowSize first_size = size_for_the_screens(initial_size);
++    GLFWwindow* window = glfwCreateWindow(first_size.width, first_size.height,
+                                           options.title.c_str(), nullptr, nullptr);
+     if (!window) {
+         BAMBOO_ERROR("GLFW: cannot create window");

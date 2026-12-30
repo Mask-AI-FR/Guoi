@@ -31,6 +31,10 @@ struct TypedPath {
 // The field begins with a folder already. Whoever types or pastes "/etc/hosts"
 // or "~/Music" behind it means that place, so a path may begin anew.
 [[nodiscard]] std::string from_last_beginning(const std::string& typed);
+// While saving, the ending in the field is only a suggestion. Whoever types or
+// pastes an ending in front of it ("oven.py" before ".txt") means that one, not
+// both. `before` and `now` are the name before and after the change.
+[[nodiscard]] bool has_own_ending(const std::string& before, const std::string& now, const std::string& suggested);
 [[nodiscard]] std::string joined(const std::string& folder, const std::string& name);
 [[nodiscard]] std::string folder_above(const std::string& folder);
 

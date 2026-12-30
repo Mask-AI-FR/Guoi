@@ -54,7 +54,9 @@ void add_file_commands(List& list) {
     list.add("file.new", "New file", {"Ctrl+N"}, [](WindowState& state) { files(state).open_new(); });
     list.add("file.open", "Open a folder or a file", {"Ctrl+O"}, ask_what_to_open);
     list.add("file.before", "Open an earlier folder", {"Ctrl+Alt+O"}, choose_earlier_folder);
-    list.add("file.save", "Save", {"Ctrl+S"}, [](WindowState& state) { state.workspace->saver().save(*files(state).current_text()); }, has_text);
+    // At the prompt of a terminal too, out of habit. A program that fills the
+    // terminal, such as nano, has its own meaning for the key and keeps it.
+    list.add("file.save", "Save", {"Ctrl+S"}, [](WindowState& state) { state.workspace->saver().save(*files(state).current_text()); }, has_text).focus = Focus::prompt;
     list.add("file.save_as", "Save under another name", {"Ctrl+Alt+S"}, [](WindowState& state) { state.workspace->saver().save_as(*files(state).current_text()); }, has_text);
     list.add("file.save_all", "Save all files", {"Ctrl+Shift+S"}, [](WindowState& state) { state.workspace->saver().save_all(files(state).texts()); });
     list.add("file.close", "Close this tab", {"Ctrl+W"}, [](WindowState& state) { state.workspace->closing().close({files(state).tabs().current()->id}); }, has_tab);
@@ -67,7 +69,8 @@ void add_file_commands(List& list) {
 void add_go_commands(List& list) {
     list.add("tab.next", "Next tab", {"Ctrl+Tab", "Ctrl+PageDown"}, [](WindowState& state) { step_tab(state, 1); }, has_tab);
     list.add("tab.previous", "Previous tab", {"Ctrl+Shift+Tab", "Ctrl+PageUp"}, [](WindowState& state) { step_tab(state, -1); }, has_tab);
-    list.add("go.anything", "Find anything", {"Ctrl+K", "Ctrl+P"}, [](WindowState& state) { state.palette.open(); });
+    // The title bar shows this key all the time, so it works at a prompt too.
+    list.add("go.anything", "Find anything", {"Ctrl+K", "Ctrl+P"}, [](WindowState& state) { state.palette.open(); }).focus = Focus::prompt;
     list.add("go.command", "Find a command", {"Ctrl+Shift+P", "F1"}, [](WindowState& state) { state.palette.open(">"); });
     list.add("go.line", "Go to a line", {"Ctrl+G"}, [](WindowState& state) { state.palette.open(":"); }, has_text);
     list.add("go.function", "Go to a function", {"Ctrl+Shift+O"}, [](WindowState& state) { state.palette.open("@"); }, has_text);
@@ -123,7 +126,8 @@ std::vector<keys::Command> terminal_commands(WindowState& state) {
 }
 
 keys::Holder holder(WindowState& state) {
-    if (state.workspace->parts().terminals->focused()) return keys::Holder::terminal;
+    const terminal::Terminals& terminals = *state.workspace->parts().terminals;
+    if (terminals.focused()) return terminals.filled() ? keys::Holder::program : keys::Holder::terminal;
     TextFile* file = files(state).current_text();
     return file && file->view().focused() ? keys::Holder::code : keys::Holder::other;
 }

@@ -68,6 +68,16 @@ TEST_CASE("the settings list the commands of a text although none is open") {
     for (const std::string_view command : {"Save", "Go to definition", "Show suggestions", "Next change", "Commit"}) CHECK(window.shows(command));
 }
 
+TEST_CASE("the settings have the keyboard as soon as they open") {
+    test::WholeWindow window({{"main.py", "print(1)\n"}});
+    if (!window.works()) return;
+    window.press(',', keys::kCtrl);
+    REQUIRE(window.shows("Colours"));
+    for (int i = 0; i < 3; ++i) window.press(keys::kPageDown);
+    INFO(window.stage().words());
+    CHECK_FALSE(window.shows("Colours"));
+}
+
 TEST_CASE("keys are shown the way people read them") {
     keys::Command save;
     save.id = "file.save";

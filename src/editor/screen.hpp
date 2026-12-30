@@ -35,7 +35,8 @@ public:
     [[nodiscard]] const std::string& scroll_key() const { return m_scroll_key; }
     [[nodiscard]] const Sizes& sizes() const { return m_sizes; }
 
-    // At the start of each build: sizes, then where to scroll to.
+    // At the start of each build: sizes, then where to scroll to. What came out
+    // only while drawing would make the text jump at the next drawing.
     void measure(bamboo::Ui& ui, float font_size);
     void settle();
     // The place of the code area in the window. True when it is new. A caret that
@@ -52,7 +53,7 @@ public:
     // In the content.
     [[nodiscard]] float top_of(int row) const { return kTop + m_room + static_cast<float>(row) * m_sizes.row; }
     [[nodiscard]] float content_height() const;
-    [[nodiscard]] bool all_seen() const; // the whole text fits into the window
+    [[nodiscard]] bool all_seen() const; // the whole text is in the window: nothing to scroll
     [[nodiscard]] float scroll_y() const;
     [[nodiscard]] float scroll_x() const { return m_left; }
     void scroll_x_to(float left);
@@ -104,6 +105,9 @@ private:
     };
     [[nodiscard]] float top_for(const Wish& wish) const;
     [[nodiscard]] float left_for(const Wish& wish) const;
+    void settle_top();
+    void settle_left();
+    [[nodiscard]] bool fits() const; // the whole text would fit into the window
 
     const Layout& m_layout;
     std::string m_scroll_key;
@@ -112,6 +116,7 @@ private:
     bamboo::Rect m_area{};
     float m_left = 0;
     float m_room = 0; // free space above the text
+    float m_stays = 0; // how far a text that fits can be scrolled all the same
     int m_widest = 0; // in cells, of the lines drawn since the text changed
     bool m_widest_known = false;
     std::optional<float> m_wanted_top; // taken over at the next build

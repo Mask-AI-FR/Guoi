@@ -1,19 +1,16 @@
 #include "window/trail.hpp"
 
-#include <cstdlib>
-
 namespace guoi::window {
 
 namespace {
 
 constexpr std::size_t kLongest = 100;
 
-// Two places a few lines apart are the same place for somebody who reads.
-bool close_by(const Spot& a, const Spot& b) { return a.path == b.path && std::abs(a.at.line - b.at.line) < 5; }
+bool same_line(const Spot& a, const Spot& b) { return a.path == b.path && a.at.line == b.at.line; }
 
 void remember(std::vector<Spot>& spots, const Spot& spot) {
     if (spot.path.empty()) return;
-    if (!spots.empty() && close_by(spots.back(), spot)) spots.pop_back();
+    if (!spots.empty() && same_line(spots.back(), spot)) spots.pop_back();
     spots.push_back(spot);
     if (spots.size() > kLongest) spots.erase(spots.begin());
 }
@@ -22,7 +19,7 @@ std::optional<Spot> step(std::vector<Spot>& from, std::vector<Spot>& to, const S
     while (!from.empty()) {
         Spot spot = std::move(from.back());
         from.pop_back();
-        if (close_by(spot, now)) continue;
+        if (same_line(spot, now) && spot.at == now.at) continue; // here already
         remember(to, now);
         return spot;
     }

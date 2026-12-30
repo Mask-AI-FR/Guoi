@@ -119,6 +119,18 @@ std::string from_last_beginning(const std::string& typed) {
     return typed.substr(std::max(behind("//"), behind("/~/")));
 }
 
+bool has_own_ending(const std::string& before, const std::string& now, const std::string& suggested) {
+    if (suggested.empty() || !before.ends_with(suggested) || !now.ends_with(suggested)) return false;
+    const std::string_view old_name(before.data(), before.size() - suggested.size());
+    const std::string_view name(now.data(), now.size() - suggested.size());
+    const std::size_t dot = name.rfind('.');
+    const auto same = static_cast<std::size_t>(std::ranges::mismatch(old_name, name).in2 - name.begin());
+    if (dot == std::string_view::npos || dot < same) return false; // no dot, or not a new one
+    // With the end of the old name behind it, it is a dot in the middle of a name.
+    const std::string_view behind = name.substr(dot + 1);
+    return behind.empty() || !old_name.ends_with(behind);
+}
+
 std::string joined(const std::string& folder, const std::string& name) { return folder.ends_with('/') ? folder + name : folder + "/" + name; }
 
 std::string folder_above(const std::string& folder) {

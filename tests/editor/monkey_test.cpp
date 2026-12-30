@@ -1,6 +1,7 @@
 // A monkey at the keyboard: random keys, clicks, commands and changes from
 // outside. The seed makes every run the same. It finds what nobody thought of.
 #include "editor/hands.hpp"
+#include "editor/screen.hpp"
 #include "platform/tasks.hpp"
 #include "text/encoding.hpp"
 
@@ -8,7 +9,9 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdlib>
+#include <optional>
 #include <random>
 #include <string>
 #include <string_view>
@@ -71,9 +74,59 @@ private:
 // A byte that is not the first one of its letter.
 bool goes_on(char byte) { return (static_cast<unsigned char>(byte) & 0xC0) == 0x80; }
 
+// Whoever types looks at the caret. While it is well inside the window, neither
+// a letter nor a step along the line is a reason to move the text.
+class Eyes {
+public:
+    Eyes(Hands& hands, const guoi::editor::Options& options)
+        : m_hands(hands), m_sizes(guoi::editor::sizes_for(options.font_size, hands.document.text().line_count())), m_before(look(options)) {}
+
+    // Empty when the text stayed where it was.
+    [[nodiscard]] std::string trouble() {
+        if (!m_before || m_hands.view.caret().line != m_before->place.line) return "";
+        const std::optional<int> before = cells(m_before->text, m_before->place);
+        const std::optional<int> after = cells(m_hands.document.text(), m_hands.view.caret());
+        const std::optional<bamboo::Rect> now = m_hands.caret_box();
+        if (now && std::abs(now->y - m_before->box.y) > 0.5f) return "the text jumped up or down";
+        if (!before || !after) return "";
+        const float x = m_before->box.x + static_cast<float>(*after - *before) * m_sizes.cell;
+        if (x < m_sizes.text + 4 * m_sizes.cell || x > m_hands.area().w - 6 * m_sizes.cell) return "";
+        if (!now) return "the caret went out of sight";
+        return std::abs(now->x - x) > 1.5f ? "the text jumped sideways, the caret is at " + std::to_string(now->x) + " instead of " + std::to_string(x) : "";
+    }
+
+private:
+    struct Seen {
+        Text text;
+        Position place;
+        bamboo::Rect box;
+    };
+    [[nodiscard]] std::optional<Seen> look(const guoi::editor::Options& options) {
+        const std::vector<Cursor>& cursors = m_hands.document.cursors();
+        const std::optional<bamboo::Rect> box = m_hands.caret_box();
+        if (options.wrap || cursors.size() != 1 || !cursors.front().empty() || !box) return std::nullopt;
+        if (box->y < 2 * m_sizes.row || box->y > m_hands.area().h - 3 * m_sizes.row) return std::nullopt;
+        return Seen{m_hands.document.text(), m_hands.view.caret(), *box};
+    }
+    // Only where a letter is a cell. The one behind the caret counts too: it may
+    // be a sign that joins the letter before it.
+    [[nodiscard]] static std::optional<int> cells(const Text& text, Position place) {
+        const std::string line = text.line(place.line).substr(0, static_cast<std::size_t>(place.column) + 1);
+        const bool plain = std::all_of(line.begin(), line.end(), [](char letter) { return letter >= ' ' && letter <= '~'; });
+        return plain ? std::optional(place.column) : std::nullopt;
+    }
+
+    Hands& m_hands;
+    guoi::editor::Sizes m_sizes;
+    std::optional<Seen> m_before;
+};
+
 class Monkey {
 public:
     Monkey(unsigned seed, Hands& hands) : m_random(seed), m_hands(hands) {}
+
+    // Empty when the text never jumped under somebody's eyes.
+    [[nodiscard]] const std::string& jumped() const { return m_jumped; }
 
     // Does one thing and says which.
     std::string act() {
@@ -125,7 +178,9 @@ private:
                                                                     "漢", "e\u0301", "👩‍👩‍👧", "#", "<", ">", "/", "*", "-", "1", "return", "\t"};
         const std::string_view sign = one_of(kSigns);
         m_said += ' ' + std::string(sign);
+        Eyes eyes(m_hands, m_options);
         m_hands.type(sign);
+        m_jumped = eyes.trouble();
     }
     void key() {
         static constexpr std::array kKeys = {keys::kLeft, keys::kRight, keys::kUp, keys::kDown, keys::kHome, keys::kEnd, keys::kPageUp, keys::kPageDown,
@@ -133,7 +188,12 @@ private:
         const int key = one_of(kKeys);
         const int held = mods();
         m_said += ' ' + std::to_string(key) + '+' + std::to_string(held);
+        Eyes eyes(m_hands, m_options);
         m_hands.press(key, held);
+        // These scroll on purpose. Escape closes the find bar, and with it goes the
+        // room above the first line.
+        const bool scrolls = (held & keys::kCtrl) != 0 || key == keys::kPageUp || key == keys::kPageDown || key == keys::kEscape;
+        if (!scrolls) m_jumped = eyes.trouble();
     }
     void command() {
         const std::vector<keys::Command> all = m_hands.view.commands();
@@ -164,13 +224,12 @@ private:
         m_hands.build();
     }
     void options() {
-        guoi::editor::Options options;
-        options.wrap = number(0, 1) == 1;
-        options.tab_size = number(1, 8);
-        options.tabs = number(0, 3) == 0;
-        options.close_brackets = number(0, 3) != 0;
-        options.font_size = static_cast<float>(number(8, 24));
-        m_hands.view.set_options(options);
+        m_options.wrap = number(0, 1) == 1;
+        m_options.tab_size = number(1, 8);
+        m_options.tabs = number(0, 3) == 0;
+        m_options.close_brackets = number(0, 3) != 0;
+        m_options.font_size = static_cast<float>(number(8, 24));
+        m_hands.view.set_options(m_options);
         m_hands.build();
     }
     void resize() { m_hands.resize(static_cast<float>(number(0, 900)), static_cast<float>(number(0, 800))); }
@@ -219,7 +278,9 @@ private:
 
     std::mt19937 m_random;
     Hands& m_hands;
+    guoi::editor::Options m_options;
     std::string m_said;
+    std::string m_jumped;
 };
 
 // Empty when the text is whole, and every cursor is in it, between two letters
@@ -260,7 +321,7 @@ void play(unsigned seed, int steps) {
     const auto trouble = [&] {
         const std::string heard = follower.known() == hands.text() ? "" : "a change nobody heard of";
         const std::string seen = hands.changed_silently() ? "another picture, and nobody asked for a new drawing" : "";
-        return follower.trouble() + trouble_with(hands.document) + trouble_with_cards(hands) + heard + seen;
+        return follower.trouble() + trouble_with(hands.document) + trouble_with_cards(hands) + heard + seen + monkey.jumped();
     };
     for (int step = 0; step < steps; ++step) {
         const std::string did = monkey.act();

@@ -30,13 +30,7 @@ constexpr float kRoomForPlaces = 480;
 } // namespace
 
 Element PlaceDialog::path_line(Ui& ui) {
-    if (std::exchange(m_write, false)) {
-        // A new name is there to be typed over, but not its ending.
-        const std::size_t name = m_text.rfind('/') + 1;
-        const std::size_t dot = m_text.rfind('.');
-        const std::size_t end = dot == std::string::npos || dot <= name ? m_text.size() : dot;
-        look::fill_field(ui, kField, m_text, saving() ? name : m_text.size(), saving() ? end : m_text.size());
-    }
+    if (const auto marked = std::exchange(m_fill, std::nullopt)) look::fill_field(ui, kField, m_text, marked->from, marked->to);
     look::Field field;
     field.key = kField;
     field.value = m_text;

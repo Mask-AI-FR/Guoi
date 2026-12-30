@@ -42,6 +42,22 @@ TEST_CASE("a new text asks where to go, and what is typed replaces the name but 
     CHECK(window.window().tab_names() == std::vector<std::string>{"notes.txt"});
 }
 
+TEST_CASE("a name typed with its own ending gets no second one") {
+    test::WholeWindow window({{"main.py", "print(1)\n"}});
+    if (!window.works()) return;
+    window.press('N', keys::kCtrl);
+    window.type("hot = 230");
+    for (const std::string name : {"oven.py", ".env", "notes.txt"}) {
+        window.press('S', keys::kCtrl | keys::kAlt);
+        REQUIRE(window.shows("Save as"));
+        window.type(name);
+        window.press(keys::kEnter);
+        INFO(window.stage().words());
+        CHECK(window.read(name) == "hot = 230");
+        CHECK(window.window().tab_names() == std::vector<std::string>{name});
+    }
+}
+
 TEST_CASE("saving under a name that exists says so before it happens") {
     test::WholeWindow window({{"main.py", "print(1)\n"}, {"notes.txt", "old"}});
     if (!window.works()) return;

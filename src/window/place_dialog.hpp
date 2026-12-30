@@ -9,7 +9,9 @@
 
 #include <bamboo/core/app.hpp>
 
+#include <cstddef>
 #include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -32,8 +34,10 @@ private:
     [[nodiscard]] bool saving() const { return !m_wish.name.empty(); }
     void read_places();
     void look_at(const std::string& folder); // reads it
-    void typed(const std::string& text);
-    void write(const std::string& text); // into the field
+    void typed(const std::string& text);   // by hand
+    void suggest(const std::string& text); // into the field, a new name ready to be typed over
+    void fill(const std::string& text, std::size_t chosen_from); // into the field, chosen up to the suggested ending
+    void show(const std::string& text);    // the folder and the rows that belong to it
     void go_into(const std::string& folder);
     void go_up() { go_into(folder_above(m_typed.folder)); }
     void choose(int row);
@@ -58,9 +62,14 @@ private:
     Wish m_wish;
     bool m_open = false;
     bool m_placed = false;
-    bool m_write = false; // the field has to take over m_text
-    std::string m_text;   // "~/Projects/bak"
-    TypedPath m_typed;    // the same, cut in two
+    struct Marked {
+        std::size_t from = 0;
+        std::size_t to = 0;
+    };
+    std::optional<Marked> m_fill; // the field has to take over m_text
+    std::string m_text;           // "~/Projects/bak"
+    std::string m_ending;         // while saving: the suggested ending, as long as nobody touched it
+    TypedPath m_typed;            // the text, cut in two
     FolderContent m_content;
     bool m_reading = false;
     std::vector<FolderEntry> m_rows;

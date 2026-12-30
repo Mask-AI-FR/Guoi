@@ -4,6 +4,8 @@
 
 #include "platform/tasks.hpp"
 
+#include <bamboo/components/text/TextApi.hpp>
+
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -44,7 +46,9 @@ Element marked_words(const Row& row, Color colour) {
 Element words_of_place(const Row& row, Color colour) {
     Element out = div().flex_row().wrap().items_center().h(px(kPlaceLine)).clip().min_w(px(0)).shrink(1e6f);
     out.child(div().w(px(0)).h(px(kPlaceLine)).shrink(0));
-    return out.child(label(row.place, colour, kSmallText).min_w(px(kShortestPlace)));
+    // "src" and "api" are shorter than that as a whole, and have to be seen too.
+    const float whole = std::floor(bamboo::txt::api::measure(row.place, kSmallText).width);
+    return out.child(label(row.place, colour, kSmallText).min_w(px(std::min(whole, kShortestPlace))));
 }
 
 } // namespace

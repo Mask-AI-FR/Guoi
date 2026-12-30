@@ -32,12 +32,29 @@ TEST_CASE("a jump forgets what was ahead") {
     CHECK_FALSE(trail.can_go_forward());
 }
 
-TEST_CASE("small moves inside a file are not places of their own") {
+TEST_CASE("a jump inside the lines on screen leads back to exactly where it began") {
+    Trail trail;
+    trail.leave({"/a", {1, 0}});
+    trail.leave({"/a", {16, 18}});
+    auto spot = trail.back({"/a", {16, 36}});
+    REQUIRE(spot);
+    CHECK(spot->at == guoi::text::Position{16, 18});
+    spot = trail.forward(*spot);
+    REQUIRE(spot);
+    CHECK(spot->at == guoi::text::Position{16, 36});
+}
+
+TEST_CASE("a line one left twice in a row is one place, and where one is already is none") {
     Trail trail;
     trail.leave({"/a", {100, 0}});
     trail.leave({"/a", {102, 0}});
-    const auto spot = trail.back({"/a", {300, 0}});
+    trail.leave({"/a", {102, 7}});
+    trail.leave({"/a", {300, 0}});
+    auto spot = trail.back({"/a", {300, 0}});
     REQUIRE(spot);
-    CHECK(spot->at.line == 102);
+    CHECK(spot->at == guoi::text::Position{102, 7});
+    spot = trail.back(*spot);
+    REQUIRE(spot);
+    CHECK(spot->at.line == 100);
     CHECK_FALSE(trail.can_go_back());
 }

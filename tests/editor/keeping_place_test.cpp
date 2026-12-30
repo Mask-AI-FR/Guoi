@@ -254,6 +254,41 @@ TEST_CASE("lines that a server puts above the caret do not push it out of the wi
     CHECK(reader.caret_in(420));
 }
 
+TEST_CASE("the text stays while somebody deletes lines until it fits into the window") {
+    Reader reader(many_lines(25));
+    reader.caret_to({24, 0});
+    reader.scroll_to(10);
+    for (int i = 0; i < 8; ++i) reader.run("delete_line");
+    CHECK(reader.first_line() == 10);
+    CHECK(reader.caret_in(420));
+    reader.press(keys::kUp, 0, 9); // above the first line that is seen
+    CHECK(reader.first_line() < 10);
+}
+
+TEST_CASE("a text that another program made short enough to fit is seen from its start") {
+    Reader reader(many_lines(25));
+    reader.caret_to({24, 0});
+    reader.scroll_to(10);
+    reader.document.replace_all(guoi::text::Text(many_lines(12)));
+    reader.build();
+    CHECK(reader.scrolled() == 0);
+}
+
+TEST_CASE("the text stays while the end of the longest line gets shorter") {
+    Reader reader(std::string(400, 'a') + "\nshort");
+    reader.press(keys::kEnd);
+    const int left = reader.start_of_row(0).column;
+    REQUIRE(left > 200);
+    reader.press(keys::kBackspace, 0, 5);
+    reader.press(keys::kLeft, 0, 5);
+    reader.press(keys::kDelete, 0, 5);
+    CHECK(reader.start_of_row(0).column == left);
+    reader.wheel(-1, 0); // there is nothing more to see on the right
+    CHECK(reader.start_of_row(0).column == left);
+    reader.wheel(1, 0);
+    CHECK(reader.start_of_row(0).column == left - 6);
+}
+
 TEST_CASE("typing in the middle of a long line does not move the text sideways") {
     Reader reader(std::string(400, 'a') + "\nshort");
     reader.wheel(-40, 0);
@@ -263,7 +298,7 @@ TEST_CASE("typing in the middle of a long line does not move the text sideways")
     REQUIRE(reader.start_of_row(0).column == left);
     reader.type("b");
     CHECK(reader.start_of_row(0).column == left);
-    reader.press(guoi::keys::kLeft);
+    reader.press(keys::kLeft);
     CHECK(reader.start_of_row(0).column == left);
     reader.run("undo");
     CHECK(reader.start_of_row(0).column == left);

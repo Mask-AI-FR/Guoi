@@ -67,6 +67,7 @@ private:
 
 int run(const Start& start) {
     settings::load();
+    settings::learn_program_folders();
     look::load_fonts();
     use_chosen_colours();
     Opening opening(start);

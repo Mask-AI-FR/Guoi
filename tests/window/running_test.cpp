@@ -89,3 +89,24 @@ TEST_CASE("the commands of the terminal are there while one sees it, and stay ou
     CHECK(window.window().tab_names() == std::vector<std::string>{"bread.py"});
     CHECK(window.shows("bakery 2"));
 }
+
+TEST_CASE("Ctrl+S and Ctrl+K work at the prompt of a terminal, and stay with a program that fills it") {
+    test::WholeWindow window({{"bread.py", "a = 1\n"}});
+    if (!window.works()) return;
+    open(window, "bread.py");
+    window.type("b");
+    window.press('J', keys::kCtrl);
+    window.press('S', keys::kCtrl);
+    CHECK(window.read("bread.py") == "ba = 1\n");
+    window.press('K', keys::kCtrl);
+    window.type("cake");
+    CHECK(window.shows("Search “cake” in all files"));
+    window.press(keys::kEscape);
+
+    window.type("printf '\\033[?1049h'; echo full; read line"); // as vim and nano do
+    window.press(keys::kEnter);
+    REQUIRE(window.soon([&] { return window.shows("full") && !window.shows("1049h"); }));
+    window.press('K', keys::kCtrl);
+    window.type("cake");
+    CHECK_FALSE(window.shows("Search “cake” in all files"));
+}

@@ -28,8 +28,7 @@ void PlaceDialog::open(Wish wish) {
     m_content = {};
     m_rows.clear();
     read_places();
-    write(shown_folder(m_wish.folder) + m_wish.name);
-    look::hold_typing(); // a name is often typed before the field is there
+    suggest(shown_folder(m_wish.folder) + m_wish.name);
 }
 
 void PlaceDialog::close() {
@@ -50,13 +49,28 @@ void PlaceDialog::read_places() {
 
 // ── What is typed and what is shown ────────────────────────────────────────
 
-void PlaceDialog::write(const std::string& text) {
-    m_write = true;
-    typed(text);
+void PlaceDialog::suggest(const std::string& text) {
+    const std::size_t name = text.rfind('/') + 1;
+    const std::size_t dot = text.rfind('.');
+    m_ending = saving() && dot != std::string::npos && dot > name ? text.substr(dot) : std::string();
+    fill(text, saving() ? name : text.size());
+}
+
+void PlaceDialog::fill(const std::string& text, std::size_t chosen_from) {
+    m_fill = Marked{chosen_from, text.size() - m_ending.size()};
+    look::hold_typing(); // what is typed before the field shows this belongs behind it
+    show(text);
 }
 
 void PlaceDialog::typed(const std::string& text) {
-    if (const std::string meant = from_last_beginning(text); meant != text) return write(meant);
+    std::string meant = from_last_beginning(text);
+    if (has_own_ending(m_typed.name, meant.substr(meant.rfind('/') + 1), m_ending)) meant.resize(meant.size() - std::exchange(m_ending, {}).size());
+    if (!meant.ends_with(m_ending)) m_ending.clear(); // changed by hand: no suggestion any more
+    if (meant == text) return show(text);
+    fill(meant, meant.size() - m_ending.size());
+}
+
+void PlaceDialog::show(const std::string& text) {
     m_text = text;
     m_typed = cut_path(text, platform::home_folder().string());
     if (m_typed.folder != m_content.path) return look_at(m_typed.folder);
@@ -74,12 +88,12 @@ void PlaceDialog::look_at(const std::string& folder) {
         if (question != m_question) return;
         m_reading = false;
         m_content = std::move(content);
-        typed(m_text);
+        show(m_text);
     }));
     platform::repaint();
 }
 
-void PlaceDialog::go_into(const std::string& folder) { write(shown_folder(folder) + (saving() ? m_typed.name : std::string())); }
+void PlaceDialog::go_into(const std::string& folder) { suggest(shown_folder(folder) + (saving() ? m_typed.name : std::string())); }
 
 void PlaceDialog::choose(int row) {
     m_chosen = std::clamp(row, -1, static_cast<int>(m_rows.size()) - 1);
@@ -113,7 +127,7 @@ void PlaceDialog::complete() {
     if (m_rows.empty()) return;
     const FolderEntry& entry = m_rows[static_cast<std::size_t>(std::max(m_chosen, 0))];
     if (entry.folder) go_into(joined(m_typed.folder, entry.name));
-    else write(shown_folder(m_typed.folder) + entry.name);
+    else suggest(shown_folder(m_typed.folder) + entry.name);
 }
 
 void PlaceDialog::finish() {

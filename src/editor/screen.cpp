@@ -60,15 +60,18 @@ int Screen::cells_across() const {
 // A long text can be scrolled until its last lines are in the upper half, so
 // nobody has to work at the bottom edge of the window.
 float Screen::content_height() const {
-    if (all_seen()) return height() + m_room;
+    if (fits()) return height() + std::max(m_room, m_stays);
     return top_of(m_layout.rows()) + 10 + std::floor(height() * 0.6f);
 }
 
-bool Screen::all_seen() const { return top_of(m_layout.rows()) + 10 - m_room <= height(); }
+bool Screen::fits() const { return top_of(m_layout.rows()) + 10 - m_room <= height(); }
+
+bool Screen::all_seen() const { return fits() && m_stays <= m_room; }
 
 void Screen::set_room_above(float room) {
     if (room == m_room) return;
     m_wanted_top = std::max(scroll_y() + room - m_room, 0.0f);
+    if (m_stays > 0) m_stays = *m_wanted_top;
     m_room = room;
 }
 
@@ -78,12 +81,13 @@ float Screen::scroll_y() const {
 }
 
 float Screen::widest_x() const {
+    if (m_layout.width() > 0) return 0;
     const float room = m_area.w - m_sizes.text;
     const float text = static_cast<float>(m_widest + 4) * m_sizes.cell; // the caret at the end needs some air
-    return m_layout.width() > 0 ? 0 : std::max(text - room, 0.0f);
+    return std::max(text - room, m_left); // the longest line may have got shorter since
 }
 
-void Screen::scroll_x_to(float left) { m_left = std::round(std::clamp(left, 0.0f, std::max(widest_x(), 0.0f))); }
+void Screen::scroll_x_to(float left) { m_left = std::round(std::clamp(left, 0.0f, widest_x())); }
 
 int Screen::first_row() const { return std::clamp(static_cast<int>((scroll_y() - top_of(0)) / m_sizes.row), 0, std::max(m_layout.rows() - 1, 0)); }
 
@@ -168,20 +172,34 @@ float Screen::left_for(const Wish& wish) const {
 void Screen::settle() {
     if (m_wish && m_area.h > 0) {
         const Wish wish = *std::exchange(m_wish, std::nullopt);
+        const float now = scroll_y();
         m_wanted_top = top_for(wish);
-        m_left = left_for(wish);
+        // Who deletes lines until the text fits goes on where they are: it does
+        // not jump to its start.
+        m_stays = fits() ? std::min(now, *m_wanted_top) : 0;
+        m_left = std::round(left_for(wish));
     }
-    if (m_wanted_top && m_ui) {
-        const float most = std::max(content_height() - height(), 0.0f);
-        m_ui->set_scroll_offset(m_scroll_key, std::round(std::clamp(*m_wanted_top, 0.0f, most)));
-        m_wanted_top.reset();
-    }
-    // The long line that was scrolled to may be gone, or go on below now. This
-    // must be known before anything is drawn: later the text would jump.
+    settle_top();
+    settle_left();
+}
+
+void Screen::settle_top() {
+    if (!m_ui) return;
+    // The text may be shorter now, or the window higher.
+    const float most = std::floor(std::max(content_height() - height(), 0.0f));
+    const bool beyond = scroll_y() >= most + 1;
+    if (m_wanted_top || beyond) m_ui->set_scroll_offset(m_scroll_key, std::round(std::clamp(scroll_y(), 0.0f, most)));
+    m_wanted_top.reset();
+}
+
+void Screen::settle_left() {
     if (!std::exchange(m_widest_known, true)) m_widest = 0;
     const auto [first, end] = drawn_rows();
     for (int row = first; row < end; ++row) m_widest = std::max(m_widest, m_layout.line(m_layout.row(row).line).cells());
-    scroll_x_to(m_left);
+    // The long line that was scrolled to may be gone, or go on below now. As long
+    // as something of the text is seen here, it stays where it is.
+    const bool some_seen = static_cast<float>(m_widest) * m_sizes.cell > m_left;
+    if (!some_seen || m_layout.width() > 0) m_left = 0;
 }
 
 } // namespace guoi::editor

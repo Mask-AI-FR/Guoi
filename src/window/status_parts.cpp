@@ -55,13 +55,22 @@ void add_text(WindowState& state, StatusBar& bar) {
     };
 }
 
+// "No problems" is only true when somebody looked for them. Without smart help
+// for this language nobody does, and the list behind the word says why.
+std::string problem_words(const WindowState& state, int problems) {
+    if (problems > 0) return counted(problems, "problem", "problems");
+    TextFile* file = state.workspace->files().current_text();
+    const bool looked = file && state.workspace->parts().servers->info(file->language()).state == lsp::State::ready;
+    return looked ? "No problems" : "Problems";
+}
+
 } // namespace
 
 StatusBar status_now(WindowState& state) {
     StatusBar out;
     add_git(state, out);
     const int problems = state.workspace->parts().problems->count();
-    const std::string words = problems == 0 ? "No problems" : counted(problems, "problem", "problems");
+    const std::string words = problem_words(state, problems);
     if (!state.workspace->root().empty() || problems > 0) {
         out.left.push_back({words, {}, state.keys.tip("Show the problems", "view.problems"), [&state](float) { state.workspace->show_side(SideView::problems); }});
     }

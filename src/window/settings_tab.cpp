@@ -27,6 +27,7 @@ public:
         const settings::Extra servers{"Smart help", [&workspace](bamboo::Ui& inside) { return lsp::servers_page(inside, *workspace.parts().servers); }};
         return settings::settings_page(ui, every_command(), {servers}, [&workspace] { workspace.open(settings::file_path()); });
     }
+    void focus() override { settings::focus_settings_page(m_state.ui); }
 
 private:
     [[nodiscard]] std::vector<keys::Command> every_command() {

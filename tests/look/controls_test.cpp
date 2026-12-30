@@ -204,6 +204,17 @@ TEST_CASE("a folder of which only dots would be left is not shown at all") {
     CHECK(gone);
 }
 
+TEST_CASE("a folder with a short name is shown") {
+    for (const std::string folder : {"src", "api", "lib", "ui"}) {
+        test::Stage stage(test::with_overlays([&folder](bamboo::Ui& ui) {
+            bamboo::Element out = bamboo::div().flex_col().w(bamboo::px(300));
+            return out.child(look::row(ui, {.words = "routes.go", .place = folder}));
+        }));
+        if (!stage.works()) return;
+        CHECK_MESSAGE(stage.shows(folder), folder);
+    }
+}
+
 TEST_CASE("an empty page keeps the room for its words when its box is low") {
     float height = 400;
     test::Stage stage([&](bamboo::Ui& ui) {

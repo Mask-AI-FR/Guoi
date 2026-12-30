@@ -2,11 +2,13 @@
 
 #include "editor/screen.hpp"
 #include "look/keyboard.hpp"
+#include "look/tokens.hpp"
 #include "platform/tasks.hpp"
 #include "text/columns.hpp"
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <stdexcept>
 
 namespace guoi::test {
@@ -117,9 +119,20 @@ void Hands::build() {
     (void)built;
     if (!m_placed) lay_out({0, 0, ui.width(), ui.height()});
     m_placed = true;
+    stop_at_the_end();
     const std::size_t before = std::exchange(m_picture, picture_of(m_frame));
     if (!asked && before != m_picture) m_silently = true;
     tell_pointer();
+}
+
+// A window never scrolls beyond the end of what it shows.
+void Hands::stop_at_the_end() {
+    for (bamboo::NodeId id = 0; id < static_cast<bamboo::NodeId>(m_frame.node_count()); ++id) {
+        if (m_frame.node(id).scroll_key != "test/scroll") continue;
+        const float height = m_frame.node(m_frame.node(id).children.front()).style.height.value;
+        float& top = ui.scroll["test/scroll"];
+        top = std::clamp(top, 0.0f, std::max(height - m_area.h, 0.0f));
+    }
 }
 
 void Hands::lay_out(bamboo::Rect area) {
@@ -325,6 +338,25 @@ std::optional<bamboo::Rect> Hands::card_with(std::string_view key) const {
             const bamboo::Style& style = m_frame.node(id).style;
             if (m_frame.node(child).key == key) return bamboo::Rect{style.left, style.top, style.width.value, style.height.value};
         }
+    }
+    return std::nullopt;
+}
+
+std::optional<bamboo::Rect> Hands::caret_box() {
+    const bamboo::Color colour = look::tokens().here;
+    const auto is_caret = [&](const bamboo::Style& style) {
+        return style.width.value == 2 && style.bg.visible() && style.bg.r == colour.r && style.bg.g == colour.g && style.bg.b == colour.b;
+    };
+    for (bamboo::NodeId id = 0; id < static_cast<bamboo::NodeId>(m_frame.node_count()); ++id) {
+        const bamboo::Style& style = m_frame.node(id).style;
+        if (!is_caret(style)) continue;
+        bamboo::Rect out{0, -scrolled(), style.width.value, style.height.value};
+        for (bamboo::NodeId at = id; at != bamboo::kInvalidNode; at = m_frame.node(at).parent) {
+            const bamboo::Style& box = m_frame.node(at).style;
+            if (box.left != bamboo::kAuto) out.x += box.left;
+            if (box.top != bamboo::kAuto) out.y += box.top;
+        }
+        return out;
     }
     return std::nullopt;
 }
