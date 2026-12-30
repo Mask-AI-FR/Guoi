@@ -1,0 +1,16 @@
+array_back() ends the program when the list is empty. The scanner of HTML, where
+this one comes from, looks first.
+--- a/src/scanner.c
++++ b/src/scanner.c
+@@ -310,6 +310,11 @@
+ }
+ 
+ static bool scan_raw_text(Scanner *scanner, TSLexer *lexer) {
++    // Changed for Guoi: without an open tag there is nothing to look for.
++    if (scanner->tags.size == 0) {
++        return false;
++    }
++
+     lexer->mark_end(lexer);
+ 
+     const char *end_delimiter = array_back(&scanner->tags)->type == SCRIPT ? "</script" : "</style";

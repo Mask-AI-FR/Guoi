@@ -1,0 +1,25 @@
+isdigit() looks its answer up in a table for the letters 0 to 255. This scanner
+asked it about every letter there is, and one far behind the table ended the
+program: "echo {" and a letter of an icon font, or the flag of England.
+iswdigit() knows all letters.
+--- a/src/scanner.c
++++ b/src/scanner.c
+@@ -1155,7 +1155,8 @@
+         advance(lexer);
+         lexer->mark_end(lexer);
+ 
+-        while (isdigit(lexer->lookahead)) {
++        // Changed for Guoi, here and below: isdigit() only knows the letters up to 255.
++        while (iswdigit(lexer->lookahead)) {
+             advance(lexer);
+         }
+ 
+@@ -1169,7 +1170,7 @@
+         }
+         advance(lexer);
+ 
+-        while (isdigit(lexer->lookahead)) {
++        while (iswdigit(lexer->lookahead)) {
+             advance(lexer);
+         }
+ 

@@ -33,9 +33,9 @@ guoi_parser(html github:tree-sitter/tree-sitter-html 73a3947324f6efddf9e17c0ea58
 guoi_parser(json github:tree-sitter/tree-sitter-json 254c42a6476413b776221e03982ac8ae159eeb72
     5735ec109268bdc25eb67875b96bc891de1f405253a1d3f9528a504249b0f832)
 guoi_parser(bash github:tree-sitter/tree-sitter-bash a06c2e4415e9bc0346c6b86d401879ffb44058f7
-    879e8951ea2cc82455407e3eda0293319657ec53e83191e0fb5a67430d10d804)
+    879e8951ea2cc82455407e3eda0293319657ec53e83191e0fb5a67430d10d804 REPAIRED)
 guoi_parser(zsh crate:tree-sitter-zsh 0.64.3
-    a6754e5a3ccff5f019acbf5c5f6ed249ab1381ca73677751f7acdcd4dc101c7c BIG)
+    a6754e5a3ccff5f019acbf5c5f6ed249ab1381ca73677751f7acdcd4dc101c7c BIG REPAIRED)
 guoi_parser(fish github:ram02z/tree-sitter-fish b7f1d682941e0c62dfcd6bf9ef481638351bab16
     74f7888b79069882065c3c446a184cd845f804f122eec4db43c0d7ce36b12059)
 guoi_parser(nu github:nushell/tree-sitter-nu 99817023fe9be1c56d1723112b757a9aa6217f3c
@@ -64,7 +64,7 @@ guoi_parser(lua github:tree-sitter-grammars/tree-sitter-lua 2eb7203be0ef826d96b0
 guoi_parser(luau github:tree-sitter-grammars/tree-sitter-luau 8c7009de9cec5db2327ec70317104c3048027d2e
     6735e4d31c3a8733c3213c7097d263f92f3056c98c12b1b86c560b093917cf53)
 guoi_parser(perl crate:ts-parser-perl 2.1.4
-    84646e613a1fceede83453728d4ee3aa7339b816951e8f81a1ab4fa53a088197 QUERIES none)
+    84646e613a1fceede83453728d4ee3aa7339b816951e8f81a1ab4fa53a088197 REPAIRED QUERIES none)
 guoi_parser(r github:r-lib/tree-sitter-r 58a22794466c0fc15b0d3b40531db751593721e8
     642b13978f724c78f067e6b17edd8ffff223c48e8ea09776324e1f4e8e75ca1c)
 guoi_parser(julia github:tree-sitter/tree-sitter-julia e0f9dcd180fdcfcfa8d79a3531e11d99e79321d3
@@ -128,7 +128,7 @@ guoi_parser(vue github:tree-sitter-grammars/tree-sitter-vue 8b28a02df3165b677230
 guoi_parser(svelte github:tree-sitter-grammars/tree-sitter-svelte 15fc6d113b0ce365275981502b5b360aeb96eb9e
     86653310adb5a5bacaa3034a399a6918d04ff3e72fc189cad695e864921d4a0a BASE html)
 guoi_parser(astro github:virchau13/tree-sitter-astro 213f6e6973d9b456c6e50e86f19f66877e7ef0ee
-    0876aab720967ec051622593f558030ccc64ecc3c862707a41f89c8f197d9357 BASE html)
+    0876aab720967ec051622593f558030ccc64ecc3c862707a41f89c8f197d9357 REPAIRED BASE html)
 guoi_parser(scss crate:tree-sitter-scss-modern 0.4.1
     89bb3fbebb0fa29c2c5fd09ec5f2ff5f80f2a4d2edef4c5cfb8bb9bb06348984)
 guoi_parser(less github:jimliang/tree-sitter-less e5ae6245f841b5778c79ac93b28fa4f56b679c5d
@@ -181,7 +181,7 @@ guoi_parser(make github:tree-sitter-grammars/tree-sitter-make b96175ccd8f5419a1b
 guoi_parser(cmake github:uyha/tree-sitter-cmake 5e38efc070e1c18c494b372cbca3472fc2595d7c
     71be98112021ca520c53f2bbcbfcb1ecdb3d81889a9499495e430b6a34c72e5e)
 guoi_parser(just github:casey/tree-sitter-just 5685543a6e64f66335e25518c9ae8ffa1dae3d01
-    80796f469a8456e75e11f430bbfe1299caaea92bce9784b4b6b6f2165b8b9a36 QUERIES queries/just)
+    80796f469a8456e75e11f430bbfe1299caaea92bce9784b4b6b6f2165b8b9a36 REPAIRED QUERIES queries/just)
 guoi_parser(meson github:tree-sitter-grammars/tree-sitter-meson 6142ade1993c5ba4f4eaea28a58d08056177063c
     49a13f722189819e8602a500343b027e58b5c10aca634a169bca60a040999e77)
 guoi_parser(kdl github:tree-sitter-grammars/tree-sitter-kdl d3943eaa8c4d200e1cd16b3b933f69f69f84bb82

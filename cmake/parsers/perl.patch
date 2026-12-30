@@ -1,0 +1,14 @@
+lexerstate_is_paired_delimiter() looks at the last quote without asking whether
+there is one, and without one that ends the program.
+--- a/src/scanner.c
++++ b/src/scanner.c
+@@ -1732,7 +1732,8 @@
+   }
+ 
+   // the idea here is in a 3 part quotelike, we return a skip instead of a begin
+-  if (valid_symbols[TOKEN_QUOTELIKE_MIDDLE_SKIP]) {
++  // Changed for Guoi: only when there is a quote to look at.
++  if (valid_symbols[TOKEN_QUOTELIKE_MIDDLE_SKIP] && state->quotes.size) {
+     if (!lexerstate_is_paired_delimiter(state)) TOKEN(TOKEN_QUOTELIKE_MIDDLE_SKIP);
+   }
+ 

@@ -13,7 +13,7 @@ The same simple colours fill the gaps where a parser does not understand somethi
 
 ## A mistake in a parser
 
-A parser is C code from somebody else that reads files from anybody, so a mistake in it is a door. `tests/syntax/deep_test.cpp` gives every parser files that are nested 600 levels deep and words of 3,000 letters. It found two that wrote behind the 1,024 bytes tree-sitter has for what they remember (Python and Typst). To correct one:
+A parser is C code from somebody else that reads files from anybody, so a mistake in it is a door. `tests/syntax/deep_test.cpp` gives every parser files that are nested 600 levels deep and words of 3,000 letters. It found two that wrote behind the 1,024 bytes tree-sitter has for what they remember (Python and Typst). `tests/syntax/far_letters_test.cpp` gives them signs of icon fonts and flags, far behind the letters people write with: Bash, Zsh and Just looked those up in a table that ends at 255, and that ended the whole app. So in a scanner, `isdigit()` and its relatives are only for letters below 128; `iswdigit()` knows all of them. Two more (Astro and Perl) looked at the end of a list that may be empty, which stops the program. To correct one:
 
 1. Write the change as `cmake/parsers/<parser>.patch` (paths from the top of the download, such as `a/src/scanner.c`), with the reason in front of it, and add `REPAIRED` to its line in `cmake/ParserVersions.cmake`.
 2. When a newer version of the parser no longer needs the patch, take both away. A patch that does not fit stops the build.

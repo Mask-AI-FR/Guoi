@@ -1,0 +1,15 @@
+isspace() looks its answer up in a table for the letters 0 to 255. This scanner
+asked it about every letter there is, and one far behind the table ended the
+program: a line that begins with a letter of an icon font.
+--- a/src/scanner.c
++++ b/src/scanner.c
+@@ -192,7 +192,8 @@
+   }
+ 
+   if (valid_symbols[INDENT] || valid_symbols[DEDENT]) {
+-    while (!lexer->eof(lexer) && isspace(lexer->lookahead)) {
++    // Changed for Guoi: all it looks for is below 128.
++    while (!lexer->eof(lexer) && lexer->lookahead < 128 && isspace(lexer->lookahead)) {
+       switch (lexer->lookahead) {
+       case '\n':
+         if (valid_symbols[INDENT]) {

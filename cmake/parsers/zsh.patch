@@ -1,0 +1,24 @@
+isdigit() looks its answer up in a table for the letters 0 to 255. This scanner
+asked it about every letter there is, and one far behind the table ends the
+program (see bash.patch). iswdigit() knows all letters.
+--- a/src/scanner.c
++++ b/src/scanner.c
+@@ -3991,7 +3991,8 @@
+             // Don't enter context - brace expressions are handled by grammar
+             // The grammar will handle the entire {1..10} pattern itself
+ 
+-            while (isdigit(lexer->lookahead)) {
++            // Changed for Guoi, here and below: isdigit() only knows the letters up to 255.
++            while (iswdigit(lexer->lookahead)) {
+                 advance(lexer);
+             }
+ 
+@@ -4005,7 +4006,7 @@
+             }
+             advance(lexer);
+ 
+-            while (isdigit(lexer->lookahead)) {
++            while (iswdigit(lexer->lookahead)) {
+                 advance(lexer);
+             }
+ 
