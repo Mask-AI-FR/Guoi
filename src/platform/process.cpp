@@ -75,6 +75,29 @@ std::vector<std::string> environment_now() {
     return out;
 }
 
+// The folders of PATH that programs may come from. An empty or relative one
+// means the folder somebody works in: a project, maybe of a stranger.
+std::vector<std::string> safe_folders() {
+    std::vector<std::string> out;
+    const std::string folders = program_folders();
+    for (std::string_view rest = folders; !rest.empty();) {
+        const std::size_t end = std::min(rest.find(':'), rest.size());
+        if (rest.front() == '/') out.emplace_back(rest.substr(0, end));
+        rest.remove_prefix(std::min(end + 1, rest.size()));
+    }
+    // An empty PATH would mean the folder of the project again.
+    if (out.empty()) out = {"/usr/local/bin", "/usr/bin", "/bin"};
+    return out;
+}
+
+// For what a program starts itself: Git looks for git-lfs there, and a
+// language server for node.
+std::string safe_path() {
+    std::string out;
+    for (const std::string& folder : safe_folders()) out += (out.empty() ? "PATH=" : ":") + folder;
+    return out;
+}
+
 std::vector<std::string> environment_of(const Command& command) {
     std::vector<std::string> out;
     for (const std::string& text : environment()) {
@@ -83,7 +106,7 @@ std::vector<std::string> environment_of(const Command& command) {
                                           [name](const auto& pair) { return pair.first == name; });
         const bool hidden = std::find(command.hidden.begin(), command.hidden.end(), name) != command.hidden.end();
         if (replaced || hidden) continue;
-        out.push_back(name == "PATH" ? "PATH=" + program_folders() : text);
+        out.push_back(name == "PATH" ? safe_path() : text);
     }
     for (const auto& [name, value] : command.environment) out.push_back(name + "=" + value);
     return out;
@@ -238,14 +261,9 @@ std::string find_program(std::string_view name) {
         const std::string path(name);
         return ::access(path.c_str(), X_OK) == 0 ? path : std::string();
     }
-    const std::string folders = program_folders();
-    std::string_view rest = folders;
-    while (!rest.empty()) {
-        const std::size_t end = std::min(rest.find(':'), rest.size());
-        const std::string path = std::string(rest.substr(0, end)) + "/" + std::string(name);
-        // An empty or relative folder in PATH would run programs out of the project.
-        if (path.front() == '/' && ::access(path.c_str(), X_OK) == 0) return path;
-        rest.remove_prefix(std::min(end + 1, rest.size()));
+    for (const std::string& folder : safe_folders()) {
+        const std::string path = folder + "/" + std::string(name);
+        if (::access(path.c_str(), X_OK) == 0) return path;
     }
     return {};
 }

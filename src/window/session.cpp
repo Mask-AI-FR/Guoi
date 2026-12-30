@@ -111,7 +111,7 @@ void write_session(const std::filesystem::path& file, const Session& session) {
                                                    {"lately", std::move(lately)},
                                                    {"run", session.run.command},
                                                    {"run_open_file", session.run.open_file}});
-    (void)platform::write_file(file, json::dump(value, 1) + "\n");
+    (void)platform::write_private_file(file, json::dump(value, 1) + "\n");
 }
 
 } // namespace guoi::window

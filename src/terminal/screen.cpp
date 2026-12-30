@@ -254,18 +254,23 @@ void Screen::sign(char32_t sign, int mods) {
     vterm_keyboard_unichar(m_engine->term, sign, VTERM_MOD_NONE);
 }
 
-void Screen::paste(std::string_view text) {
-    std::string clean;
-    clean.reserve(text.size());
+std::string as_typed(std::string_view text) {
+    std::string out;
+    out.reserve(text.size());
     for (std::size_t i = 0; i < text.size(); ++i) {
         const char byte = text[i];
         // The Enter key sends \r, so a pasted line has to end like that too.
-        if (byte == '\n') clean += clean.ends_with('\r') && i > 0 && text[i - 1] == '\r' ? "" : "\r";
-        // Text with an escape code could end the paste early and press Enter.
-        else if (byte != '\x1b') clean += byte;
+        if (byte == '\n') out += i > 0 && text[i - 1] == '\r' ? "" : "\r";
+        // The codes of Escape, Ctrl+C and others could end the paste early,
+        // and what stands behind them would be typed, with Enter.
+        else if (byte == '\t' || byte == '\r' || (static_cast<unsigned char>(byte) >= 0x20 && byte != '\x7f')) out += byte;
     }
+    return out;
+}
+
+void Screen::paste(std::string_view text) {
     vterm_keyboard_start_paste(m_engine->term);
-    m_answers += clean;
+    m_answers += as_typed(text);
     vterm_keyboard_end_paste(m_engine->term);
 }
 

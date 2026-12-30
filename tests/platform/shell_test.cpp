@@ -78,6 +78,27 @@ TEST_CASE("programs are found in the folders the shell knows, and so is what the
     CHECK(platform::run({.words = {"/bin/sh", "-c", "echo $PATH"}, .environment = {{"PATH", "/only/this"}}}).output == "/only/this\n");
 }
 
+TEST_CASE("a program we start never looks for others in the folder it works in") {
+    // That is what an empty or relative part of PATH means, and the folder may be the project of a stranger.
+    const OwnShell shell("exit 0");
+    const platform::Command question{.words = {"/bin/sh", "-c", "echo $PATH"}};
+    platform::set_program_folders(":node_modules/.bin:/usr/bin:.::/bin:");
+    CHECK(platform::run(question).output == "/usr/bin:/bin\n");
+    platform::set_program_folders("node_modules/.bin");
+    CHECK(platform::run(question).output == "/usr/local/bin:/usr/bin:/bin\n");
+}
+
+TEST_CASE("the shell is asked at home, not in the project that Guoi was started in") {
+    const OwnShell shell("echo GUOI-PROGRAM-FOLDERS; pwd");
+    const char* home = std::getenv("HOME");
+    const std::string before = home ? home : "/";
+    ::setenv("HOME", shell.folder().c_str(), 1);
+    const auto found = platform::ask_shell_for_folders();
+    ::setenv("HOME", before.c_str(), 1);
+    REQUIRE(found);
+    CHECK(std::filesystem::equivalent(*found, shell.folder()));
+}
+
 TEST_CASE("without a shell of one's own there is still one") {
     const OwnShell shell("exit 0");
     CHECK(platform::users_shell().name == "shell");

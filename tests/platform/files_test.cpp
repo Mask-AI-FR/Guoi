@@ -10,6 +10,8 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <array>
+#include <cstdint>
 #include <cstdlib>
 #include <fstream>
 #include <iterator>
@@ -125,6 +127,53 @@ TEST_CASE("the group of a file, and what others put on it, survive a save") {
     CHECK(::getxattr(noted.c_str(), "user.note", nullptr, 0) == 4);
     CHECK(*read_file(noted) == "second");
     CHECK(std::distance(fs::directory_iterator(folder.path), {}) <= 3); // nothing is left beside them
+}
+
+TEST_CASE("a save lets nobody in who was kept out before") {
+    const Folder folder;
+    const fs::path file = folder.path / "orders.txt";
+    REQUIRE(write_file(file, "a"));
+    // One more person may read and write it, and its group may do nothing:
+    // the owner, a person, the group, the most that is given, the others.
+    struct Rule {
+        std::uint16_t who, may;
+        std::uint32_t id;
+    };
+    const std::uint32_t nobody = 0xFFFFFFFF;
+    const std::array<Rule, 5> rules{{{1, 6, nobody}, {2, 6, ::getuid() + 1}, {4, 0, nobody}, {16, 6, nobody}, {32, 0, nobody}}};
+    std::string list("\2\0\0\0", 4);
+    list.append(reinterpret_cast<const char*>(rules.data()), sizeof rules);
+    constexpr const char* kRules = "system.posix_acl_access";
+    if (::setxattr(file.c_str(), kRules, list.data(), list.size(), 0) != 0) {
+        MESSAGE("not tested: this disk keeps no rules for single people");
+        return;
+    }
+    REQUIRE(write_file(file, "b"));
+    CHECK(*read_file(file) == "b");
+    CHECK(::getxattr(file.c_str(), kRules, nullptr, 0) == static_cast<ssize_t>(list.size()));
+    // A folder can give such rules to every new file. This one never had them.
+    REQUIRE(::removexattr(file.c_str(), kRules) == 0);
+    REQUIRE(::setxattr(folder.path.c_str(), "system.posix_acl_default", list.data(), list.size(), 0) == 0);
+    REQUIRE(write_file(file, "c"));
+    CHECK(*read_file(file) == "c");
+    CHECK(::getxattr(file.c_str(), kRules, nullptr, 0) < 0);
+    CHECK(std::distance(fs::directory_iterator(folder.path), fs::directory_iterator()) == 1);
+}
+
+TEST_CASE("what the app keeps for itself is only for the user") {
+    const Folder folder;
+    const fs::path file = folder.path / "state/sessions/bakery.json";
+    const auto rights = [](const fs::path& path) { return static_cast<unsigned>(fs::status(path).permissions()); };
+    REQUIRE(write_private_file(file, "{}"));
+    CHECK(*read_file(file) == "{}");
+    CHECK(rights(file) == 0600);
+    CHECK(rights(folder.path / "state/sessions") == 0700);
+    CHECK(rights(folder.path / "state") == 0700);
+    // Who shares the file on purpose keeps it like that.
+    fs::permissions(file, fs::perms(0644));
+    REQUIRE(write_private_file(file, "[]"));
+    CHECK(*read_file(file) == "[]");
+    CHECK(rights(file) == 0644);
 }
 
 TEST_CASE("a full disk takes nothing away, not even from a file with two names") {

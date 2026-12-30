@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <chrono>
 #include <condition_variable>
 #include <cstdlib>
@@ -238,6 +239,27 @@ TEST_CASE("a lot of output arrives whole") {
     Watched sh("head -c 20000000 /dev/zero | tr '\\0' x; echo; echo end");
     REQUIRE(sh.wait([&] { return sh.words.ends_with("end\r\n"); }));
     CHECK(sh.words.size() == 20000000 + 2 + 5);
+}
+
+TEST_CASE("a program that asks and never reads the answers does not fill the memory") {
+    // It asks twenty million times what it could know, and reads only then.
+    std::mutex mutex;
+    std::condition_variable news;
+    std::string words;
+    const auto program = Program::start({"/bin/sh", {"sh", "-c", "stty raw -echo; head -c 20000000 /dev/zero; printf done; timeout --foreground 1 cat | wc -c; printf .end"}, "/", {}, {80, 24}},
+                                        {[&](std::string_view bytes) {
+                                             const std::lock_guard lock(mutex);
+                                             if (bytes.back() != '\0') words += bytes;
+                                             news.notify_all();
+                                             return std::string(static_cast<std::size_t>(std::count(bytes.begin(), bytes.end(), '\0')), 'a');
+                                         },
+                                         [](int) {}, {}});
+    REQUIRE(program);
+    std::unique_lock lock(mutex);
+    REQUIRE(news.wait_for(lock, kLongest, [&] { return words.find(".end") != std::string::npos; }));
+    const std::size_t from = words.rfind("done") + 4;
+    CHECK(std::atoi(words.c_str() + from) > 0);
+    CHECK(std::atoi(words.c_str() + from) < 200'000);
 }
 
 TEST_CASE("the user's shell is one that can be started") {

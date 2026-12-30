@@ -48,7 +48,7 @@ platform::Result<platform::Done> trust(const fs::path& folder) {
     const std::lock_guard lock(g_file);
     json::Value folders = trusted_folders();
     folders.push(real(folder).string());
-    return platform::write_file(list_file(), json::dump(json::Value::object({{"folders", std::move(folders)}})));
+    return platform::write_private_file(list_file(), json::dump(json::Value::object({{"folders", std::move(folders)}})));
 }
 
 } // namespace guoi::lsp

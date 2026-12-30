@@ -34,7 +34,7 @@ std::string preview(const std::string& text, std::ptrdiff_t lines) {
     std::string out;
     std::size_t from = 0;
     for (std::size_t i = 0; i < kShownLines && from < text.size(); ++i) {
-        const std::size_t end = std::min(text.find('\n', from), text.size());
+        const std::size_t end = std::min(text.find('\r', from), text.size());
         std::size_t length = std::min(end - from, kShownLetters);
         while (length > 0 && from + length < text.size() && (static_cast<unsigned char>(text[from + length]) & 0xC0) == 0x80) --length;
         out += (i ? "\n" : "") + text.substr(from, length) + (length < end - from ? "..." : "");
@@ -59,12 +59,13 @@ std::string selected_words(const Pane& pane) {
     return words_in(*screen, pane.selection.range());
 }
 
-void paste_words(Pane& pane, std::string text) {
+void paste_words(Pane& pane, const std::string& words) {
+    std::string text = as_typed(words);
     if (text.empty()) return;
     if (runs_full_screen(pane)) return send(pane, text); // an editor takes it as text
     // A line break at the end would run the line before anybody has read it.
-    text.erase(text.find_last_not_of("\r\n") + 1);
-    const auto lines = std::count(text.begin(), text.end(), '\n') + 1;
+    text.erase(text.find_last_not_of('\r') + 1);
+    const auto lines = std::count(text.begin(), text.end(), '\r') + 1;
     if (lines > 1) ask_before_paste(pane, text, lines);
     else send(pane, text);
 }

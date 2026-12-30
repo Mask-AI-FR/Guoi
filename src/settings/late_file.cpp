@@ -51,7 +51,7 @@ void LateFile::write_newest(const std::shared_ptr<State>& state) {
     while (state->waiting) {
         const std::string text = *std::exchange(state->waiting, std::nullopt);
         lock.unlock();
-        const auto written = platform::write_file(state->path, text);
+        const auto written = platform::write_private_file(state->path, text);
         const std::uint64_t stamp = platform::stamp(state->path);
         lock.lock();
         state->stamp = stamp;

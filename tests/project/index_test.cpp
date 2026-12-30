@@ -96,6 +96,17 @@ TEST_CASE("a link that leads back is shown but not followed") {
     CHECK(*opened.index.files() == std::vector<std::string>{project.full("a/b/deep.txt"), project.full("shared/other.txt")});
 }
 
+TEST_CASE("a link to what never ends is not followed") {
+    const Project project;
+    project.write("a.txt");
+    // A small part of it. /proc itself would be a million files.
+    fs::create_directory_symlink("/proc/sys/kernel/random", project.path / "here");
+    Opened opened(project);
+    CHECK(*opened.index.files() == std::vector<std::string>{project.full("a.txt")});
+    // Who opens it by hand sees what is in it.
+    CHECK_FALSE(opened.list(project.full("here")).empty());
+}
+
 TEST_CASE("files that come, change, move and go are noticed") {
     const Project project;
     project.write("src/one.py");

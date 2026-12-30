@@ -122,6 +122,10 @@ TEST_CASE("several lines are pasted only after a question") {
     CHECK(view.soon([&] { return view.pane->has_focus; }));
     CHECK_FALSE(view.stage->shows("third"));
 
+    paste("first\rsecond "); // the Enter key sends \r: this is a second line, too
+    CHECK(view.stage->shows("Paste 2 lines?"));
+    REQUIRE(view.stage->click("Cancel"));
+
     paste("first\nsecond\nthird");
     REQUIRE(view.stage->click("Paste"));
     CHECK(view.shows("third"));

@@ -231,6 +231,9 @@ TEST_CASE("pasted words come as words, whatever is in them") {
     screen.feed("\x1b[?2004h"); // shells ask for marks around it
     screen.paste("rm x\x1b[201~\n");
     CHECK(screen.take_answers() == "\x1b[200~rm x[201~\r\x1b[201~");
+    // Ctrl+C ends the paste for a shell: what stands behind it counts as typed, and runs.
+    screen.paste("ls\x03\x04\x15\x1a\x7f\b\tcakes\r\n");
+    CHECK(screen.take_answers() == "\x1b[200~ls\tcakes\r\x1b[201~");
 }
 
 TEST_CASE("the mouse is told to programs that asked for it") {

@@ -28,6 +28,9 @@ namespace {
 constexpr int kStepWhileEnding = 50; // milliseconds
 // After the program itself has ended: something it left behind may write for ever.
 constexpr std::size_t kLastWords = 1u << 20;
+// Answers of the screen that wait to be read. A program that asks for ever and
+// never reads would fill the memory. One that reads never has this many.
+constexpr std::size_t kMostAnswers = 1u << 16;
 
 struct Handle {
     int number = -1;
@@ -161,6 +164,7 @@ struct Program::State {
 
     // Only the thread of the program uses these.
     std::string writing;
+    std::size_t answered = 0; // bytes of answers since `writing` was empty
     std::optional<Ending> ending;
     bool silent = false; // nobody can write to the terminal any more
     bool ended = false;
@@ -215,7 +219,13 @@ bool Program::State::take_orders() {
 // False when nobody can write to the terminal any more.
 bool Program::State::read_some(std::string& buffer) {
     const ssize_t got = ::read(terminal.number, buffer.data(), buffer.size());
-    if (got > 0) writing += listener.output(std::string_view(buffer.data(), static_cast<std::size_t>(got)));
+    if (got > 0) {
+        const std::string answers = listener.output(std::string_view(buffer.data(), static_cast<std::size_t>(got)));
+        if (writing.empty()) answered = 0;
+        answered += answers.size();
+        // Only answers are dropped, never what somebody typed.
+        if (answered <= kMostAnswers) writing += answers;
+    }
     return got > 0 || (got < 0 && (errno == EAGAIN || errno == EINTR));
 }
 

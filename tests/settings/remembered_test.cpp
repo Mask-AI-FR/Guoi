@@ -17,6 +17,8 @@ TEST_CASE("sizes and folders are remembered") {
     CHECK(text.find("1500") != std::string::npos);
     CHECK(text.find("\"/b\"") != std::string::npos);
     CHECK(text.find("\"maximized\": true") != std::string::npos);
+    // Which projects somebody works on is nobody else's business.
+    CHECK(std::filesystem::status(folder.state_file()).permissions() == std::filesystem::perms(0600));
 }
 
 TEST_CASE("a window that was left big comes back big") {

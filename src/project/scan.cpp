@@ -22,6 +22,9 @@ constexpr auto kTurn = std::chrono::milliseconds(15);
 // somebody who opens the whole computer.
 constexpr std::array<std::string_view, 4> kNotFiles = {"/proc", "/sys", "/dev", "/run"};
 
+// A link can lead there out of any project. Not to /run: sticks are found in it.
+bool never_ends(const std::string& path) { return is_inside(path, "/proc") || is_inside(path, "/sys") || is_inside(path, "/dev"); }
+
 } // namespace
 
 void Scan::add(std::string path, RulesPtr above, std::function<void()> after) {
@@ -106,7 +109,7 @@ bool Scan::worth_reading(const Entry& entry) {
 bool Scan::worth_following(const std::string& link) {
     const std::string there = real_path(link);
     const std::string root = real_path(m_root);
-    if (there.empty() || is_inside(there, root) || is_inside(root, there)) return false;
+    if (there.empty() || never_ends(there) || is_inside(there, root) || is_inside(root, there)) return false;
     const std::lock_guard lock(m_mutex);
     for (const auto& [known, place] : m_followed) {
         if (known != link && (is_inside(there, place) || is_inside(place, there))) return false;

@@ -1,5 +1,6 @@
 #include "platform/shell.hpp"
 
+#include "platform/files.hpp"
 #include "platform/process.hpp"
 
 #include <pwd.h>
@@ -73,6 +74,9 @@ std::optional<std::string> ask_shell_for_folders() {
     // printenv, because each kind of shell writes a list in its own way.
     command.words = {users_shell().path, "-l", "-i", "-c", "echo " + std::string(kMark) + "; printenv PATH"};
     command.environment = {{"TERM", "dumb"}}; // no colours, no decorated prompt
+    // Some shells add folders for the project they are in. That one may belong
+    // to a stranger, and the answer is kept for all others.
+    command.folder = home_folder();
     const Finished answer = run(command, kPatience, 1u << 20);
     // Fails open: what we have been given stays, and programs in the usual
     // folders are found all the same.

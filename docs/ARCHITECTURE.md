@@ -323,7 +323,12 @@ stopped (`MERGE_HEAD` and the like). Without it, every changed file is copied.
 * An app that the desktop starts does not know what the user added to `PATH` in
   the files of the shell. So Guoi asks the shell once at the start and looks for
   programs there too: for Run, Git hooks and language servers
-  (`src/platform/shell.hpp`).
+  (`src/platform/shell.hpp`). Folders of `PATH` without their whole path, such as
+  `.`, do not count: Guoi works in projects that can be a stranger's.
+* What is pasted into the terminal are words, never orders: the codes of Ctrl+C,
+  Escape and others are left out, and several lines are asked about first.
+* What Guoi keeps for itself says which projects somebody works on, so only the
+  user can read it (`platform::write_private_file`).
 * Guoi opens no network connection by itself. Installing a language server,
   push and pull do, each after a click.
 * A language server comes from Guoi's own folder or from `PATH`, never from the

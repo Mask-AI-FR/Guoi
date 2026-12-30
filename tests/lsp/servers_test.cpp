@@ -109,6 +109,8 @@ TEST_CASE("a server that runs parts of a project waits for one yes per folder" *
         servers->trust_project(shop.rust);
         REQUIRE(shop.reaches(*servers, shop.rust, State::ready));
         CHECK(shop.loop.until([&] { return servers->problems().contains(shop.file("a.rs")); }));
+        // The list says which projects somebody works on.
+        CHECK(fs::status(shop.own.path() / "data/guoi/trusted_folders.json").permissions() == fs::perms(0600));
     }
     fs::create_directories(shop.own.path() / "project" / "inside");
     const auto inside = shop.open(shop.project() + "/inside");

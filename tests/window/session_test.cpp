@@ -16,8 +16,10 @@ TEST_CASE("a folder comes back with its tabs, places and sizes") {
     before.layout = Layout{SideView::changes, false, true, 311, 180};
     before.lately = {before.tabs[1].path, before.tabs[0].path};
     before.run = {"npm run dev", true};
-    const auto file = session_file(folder.path(), "/home/somebody/bakery");
+    const auto file = session_file(std::filesystem::path(folder.path()) / "sessions", "/home/somebody/bakery");
     write_session(file, before);
+    // The name of the project stands in the name of the file.
+    CHECK(std::filesystem::status(file.parent_path()).permissions() == std::filesystem::perms::owner_all);
 
     const Session after = read_session(file);
     REQUIRE(after.tabs.size() == 2);

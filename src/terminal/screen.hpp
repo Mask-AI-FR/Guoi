@@ -31,6 +31,10 @@ struct Caret {
     friend bool operator==(const Caret&, const Caret&) = default;
 };
 
+// Words from the clipboard, as the keys would send them: \r for each line
+// break. Signs that are orders, such as the one of Ctrl+C, are left out.
+[[nodiscard]] std::string as_typed(std::string_view text);
+
 // Rows are counted from the start of the program: first those that left the
 // screen, then the ones on it. A number stays with its words, until the width
 // of the screen changes.

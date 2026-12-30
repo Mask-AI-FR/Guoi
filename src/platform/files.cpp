@@ -213,6 +213,54 @@ Result<std::string> read_to_end(const FileHandle& file, std::size_t said, std::u
     return bytes;
 }
 
+// With the folders above it that are missing.
+void make_private_folder(const fs::path& path) {
+    if (path.empty() || ::mkdir(path.c_str(), 0700) == 0 || errno != ENOENT) return;
+    make_private_folder(path.parent_path());
+    ::mkdir(path.c_str(), 0700);
+}
+
+// `rights` are for a file that is not there yet; the folder is.
+Result<Done> write(const fs::path& path, std::string_view bytes, mode_t rights) {
+    using Out = Result<Done>;
+    std::error_code error;
+    fs::path target = path;
+    if (fs::is_symlink(fs::symlink_status(path, error))) {
+        target = fs::canonical(path, error);
+        if (error) return Out::failed("This link points to a file that does not exist");
+    }
+    struct stat before {};
+    const bool exists = ::stat(target.c_str(), &before) == 0;
+    if (exists && ::access(target.c_str(), W_OK) != 0) return Out::failed(reason_of(errno, kMayNotChange));
+    // A new file would lose another owner and extras, and split a file with several names.
+    bool same_file = exists && (before.st_uid != ::geteuid() || before.st_nlink > 1 || has_extras(target));
+
+    static std::atomic<unsigned> counter = 0;
+    const std::string ending = ".guoi-" + std::to_string(::getpid()) + "-" + std::to_string(++counter);
+    const std::string name = (target.parent_path() / (with_room(target.filename().string()) + ending)).string();
+    const FileHandle file(::open(name.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, exists ? 0600 : rights));
+    if (file.get() < 0) return exists && errno == EACCES ? write_over(target, bytes) : Out::failed(reason_of(errno, kMayNotAdd));
+    const auto give_up = [&name](int code) {
+        ::unlink(name.c_str());
+        return Out::failed(reason_of(code));
+    };
+    if (!write_all(file.get(), bytes)) return give_up(errno);
+    // Fails open: who may not give a file to its group, or uses a disk that keeps
+    // no rights, still saves. The old file stays then, and is written over. So it is
+    // where the folder lets more people into every new file: the old one kept them out.
+    if (exists && !same_file) same_file = has_extras(name) || ::fchown(file.get(), static_cast<uid_t>(-1), before.st_gid) != 0 || ::fchmod(file.get(), before.st_mode & 07777) != 0;
+    if (::fsync(file.get()) != 0) return give_up(errno);
+    if (same_file) {
+        // Until all of it is written, the new text is safe in the file beside it.
+        const Result<Done> over = write_over(target, bytes);
+        if (!over) return Out::failed(over.reason() + ". The whole text is in " + fs::path(name).filename().string());
+        ::unlink(name.c_str());
+        return over;
+    }
+    if (::rename(name.c_str(), target.c_str()) != 0) return give_up(errno);
+    return Done{};
+}
+
 } // namespace
 
 Result<std::string> read_file(const fs::path& path, std::uintmax_t largest) {
@@ -242,43 +290,14 @@ Result<std::string> read_start(const fs::path& path, std::size_t most) {
 }
 
 Result<Done> write_file(const fs::path& path, std::string_view bytes) {
-    using Out = Result<Done>;
-    std::error_code error;
-    fs::path target = path;
-    if (fs::is_symlink(fs::symlink_status(path, error))) {
-        target = fs::canonical(path, error);
-        if (error) return Out::failed("This link points to a file that does not exist");
-    }
-    if (target.has_parent_path()) fs::create_directories(target.parent_path(), error);
-    struct stat before {};
-    const bool exists = ::stat(target.c_str(), &before) == 0;
-    if (exists && ::access(target.c_str(), W_OK) != 0) return Out::failed(reason_of(errno, kMayNotChange));
-    // A new file would lose another owner and extras, and split a file with several names.
-    bool same_file = exists && (before.st_uid != ::geteuid() || before.st_nlink > 1 || has_extras(target));
+    std::error_code error; // then the file says why it cannot be written
+    if (path.has_parent_path()) fs::create_directories(path.parent_path(), error);
+    return write(path, bytes, 0666);
+}
 
-    static std::atomic<unsigned> counter = 0;
-    const std::string ending = ".guoi-" + std::to_string(::getpid()) + "-" + std::to_string(++counter);
-    const std::string name = (target.parent_path() / (with_room(target.filename().string()) + ending)).string();
-    const FileHandle file(::open(name.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, exists ? 0600 : 0666));
-    if (file.get() < 0) return exists && errno == EACCES ? write_over(target, bytes) : Out::failed(reason_of(errno, kMayNotAdd));
-    const auto give_up = [&name](int code) {
-        ::unlink(name.c_str());
-        return Out::failed(reason_of(code));
-    };
-    if (!write_all(file.get(), bytes)) return give_up(errno);
-    // Fails open: who may not give a file to its group, or uses a disk that keeps
-    // no rights, still saves. The old file stays then, and is written over.
-    if (exists && !same_file) same_file = ::fchown(file.get(), static_cast<uid_t>(-1), before.st_gid) != 0 || ::fchmod(file.get(), before.st_mode & 07777) != 0;
-    if (::fsync(file.get()) != 0) return give_up(errno);
-    if (same_file) {
-        // Until all of it is written, the new text is safe in the file beside it.
-        const Result<Done> over = write_over(target, bytes);
-        if (!over) return Out::failed(over.reason() + ". The whole text is in " + fs::path(name).filename().string());
-        ::unlink(name.c_str());
-        return over;
-    }
-    if (::rename(name.c_str(), target.c_str()) != 0) return give_up(errno);
-    return Done{};
+Result<Done> write_private_file(const fs::path& path, std::string_view bytes) {
+    make_private_folder(path.parent_path());
+    return write(path, bytes, 0600);
 }
 
 std::uint64_t stamp(const fs::path& path) {
