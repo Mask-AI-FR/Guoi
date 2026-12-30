@@ -1,5 +1,6 @@
 // The Run button with real programs: what starts, when, and what the window
-// makes of its output.
+// makes of its output. The code of a script is on the screen as well, so what
+// a script prints must not stand in it.
 #include "whole_window.hpp"
 
 #include <doctest/doctest.h>
@@ -44,7 +45,7 @@ TEST_CASE("Run starts nothing before somebody has seen the command, and later on
 }
 
 TEST_CASE("Ctrl and a click on a place in the output of a program open the file there") {
-    test::WholeWindow window({{"check.sh", "echo prices.py:3 is wrong; sleep 20\n"}, {"prices.py", "bread = 2\ncake = 4\npie = -1\n"}});
+    test::WholeWindow window({{"check.sh", "printf '%s:%s is wrong' prices.py 3; sleep 20\n"}, {"prices.py", "bread = 2\ncake = 4\npie = -1\n"}});
     if (!window.works()) return;
     open(window, "check.sh");
     window.press(kF5);
@@ -60,17 +61,17 @@ TEST_CASE("Ctrl and a click on a place in the output of a program open the file 
 }
 
 TEST_CASE("the window does not close over a program that is still working") {
-    test::WholeWindow window({{"oven.sh", "echo hot; sleep 20\n"}});
+    test::WholeWindow window({{"oven.sh", "echo $((40 + 2)) loaves; sleep 20\n"}});
     if (!window.works()) return;
     open(window, "oven.sh");
     window.press(kF5);
     window.press(keys::kEnter);
-    REQUIRE(window.soon([&] { return window.shows("hot"); }));
+    REQUIRE(window.soon([&] { return window.shows("42 loaves"); }));
     CHECK_FALSE(window.window().may_close());
     window.settle();
     CHECK(window.shows("Stop what runs in the terminal?"));
     window.click("Cancel");
-    CHECK(window.shows("hot"));
+    CHECK(window.shows("42 loaves"));
 
     // The button is "Stop" now, and after it nothing is in the way.
     CHECK(window.click("Stop"));

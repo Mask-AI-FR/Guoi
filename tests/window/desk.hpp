@@ -14,6 +14,7 @@
 
 #include <deque>
 #include <functional>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -72,10 +73,11 @@ struct Desk {
         file.document().apply({{at, 0, words}}, {after});
     }
     bool save(window::TextFile& file) {
-        bool saved = false;
-        saver.save(file, [&saved](bool done) { saved = done; });
+        // The answer can come much later, after a question to the person.
+        const auto saved = std::make_shared<bool>(false);
+        saver.save(file, [saved](bool done) { *saved = done; });
         platform::settle();
-        return saved;
+        return *saved;
     }
     // Somebody else writes. The second word differs in time as well as in text.
     void look_at_disk() {

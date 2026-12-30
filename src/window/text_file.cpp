@@ -89,7 +89,16 @@ void TextFile::tell_everybody(const text::Text& now, const std::vector<text::Cha
     m_hooks.changed(*this);
 }
 
-bamboo::Element TextFile::build(bamboo::Ui& ui) { return m_tools->view.build(ui); }
+bamboo::Element TextFile::build(bamboo::Ui& ui) {
+    const bool has_keyboard = m_tools->view.focused();
+    // Only when it goes: "Show suggestions" in the list of commands opens them
+    // a moment before the code has the keyboard again.
+    if (std::exchange(m_had_keyboard, has_keyboard) && !has_keyboard) {
+        m_tools->completer.close();
+        m_tools->help.close();
+    }
+    return m_tools->view.build(ui);
+}
 void TextFile::focus() { m_tools->view.focus(); }
 
 std::vector<keys::Command> TextFile::commands() {

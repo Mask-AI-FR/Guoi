@@ -1,8 +1,11 @@
-#include "window/temporary_folder.hpp"
 #include "window/content.hpp"
+
+#include "platform/files.hpp"
+#include "window/temporary_folder.hpp"
 
 #include <doctest/doctest.h>
 
+#include <filesystem>
 #include <string>
 #include <variant>
 
@@ -44,6 +47,15 @@ TEST_CASE("a big file is not read before somebody says so") {
     REQUIRE(std::holds_alternative<BigContent>(read_content(path, 1000)));
     CHECK(std::get<BigContent>(read_content(path, 1000)).size == 2000);
     CHECK(std::holds_alternative<TextContent>(read_content(path, 3000)));
+}
+
+TEST_CASE("a file that is too big for Guoi gives a reason, not a question") {
+    const TemporaryFolder folder;
+    const std::string path = folder.write("huge.txt", "");
+    std::filesystem::resize_file(path, guoi::platform::kLargestFile + 1); // takes no place on the disk
+    const Content content = read_content(path);
+    REQUIRE(std::holds_alternative<NoContent>(content));
+    CHECK(std::get<NoContent>(content).reason == "This file is too big to open");
 }
 
 TEST_CASE("a folder or a missing file gives a reason") {

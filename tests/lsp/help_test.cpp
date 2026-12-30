@@ -178,6 +178,8 @@ TEST_CASE("a suggestion that brings a call shows its arguments, and Tab the next
     desk.stage().press(keys::kTab);
     REQUIRE(desk.view().selected_text() == "tax");
     CHECK(desk.sees("A part of the price."));
+    desk.help().close(); // as the window does when the keyboard goes somewhere else
+    CHECK_FALSE(desk.view().card_shown("arguments"));
 }
 
 TEST_CASE("formatting changes what the server says, and saving never waits in vain" * kSkip) {

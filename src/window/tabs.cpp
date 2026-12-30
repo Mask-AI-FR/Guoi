@@ -121,7 +121,8 @@ std::vector<TabName> Tabs::names() const {
     std::vector<TabName> out;
     std::map<std::string, std::vector<std::size_t>> same;
     for (const Tab& tab : m_tabs) {
-        const std::string name = tab.path.empty() ? tab.title : std::filesystem::path(tab.path).filename().string();
+        std::string name = tab.path.empty() ? tab.title : std::filesystem::path(tab.path).filename().string();
+        std::ranges::replace(name, '\n', ' '); // allowed in the name of a file, but a tab is one line
         if (tab.kind == TabKind::file && !tab.path.empty()) same[name].push_back(out.size());
         out.push_back({name, {}});
     }

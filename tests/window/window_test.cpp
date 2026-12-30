@@ -3,6 +3,7 @@
 
 #include <doctest/doctest.h>
 
+#include <filesystem>
 #include <thread>
 
 using namespace guoi;
@@ -209,6 +210,50 @@ TEST_CASE("nobody claims that there are no problems when nobody looked for them"
     open(window, "notes");
     CHECK(window.shows("Problems"));
     CHECK_FALSE(window.shows("No problems"));
+}
+
+TEST_CASE("suggestions do not stay over the place the keyboard went to") {
+    test::WholeWindow window({{"bread.py", "flour = 1\n"}});
+    if (!window.works()) return;
+    open(window, "bread");
+    window.press(keys::kEnd, keys::kCtrl);
+    window.type("flo");
+    window.stage().wait(1);
+    window.settle();
+    INFO(window.stage().words());
+    REQUIRE(window.shows("Word in this file"));
+    window.press('J', keys::kCtrl);
+    CHECK_FALSE(window.shows("Word in this file"));
+    window.press('1', keys::kCtrl);
+    CHECK_FALSE(window.shows("Word in this file"));
+
+    // Asked for by name, they come although the keyboard was in that list.
+    window.press('P', kCtrlShift);
+    window.type("show suggestions");
+    window.press(keys::kEnter);
+    window.stage().wait(1);
+    window.settle();
+    CHECK(window.shows("Word in this file"));
+}
+
+TEST_CASE("the side bar stays as wide as it was made, also in a folder that was never open") {
+    test::WholeWindow window({{"main.py", "print(1)\n"}});
+    if (!window.works()) return;
+    window.write("../cafe/menu.txt", "tea");
+    // These words stand in the middle of the empty page beside the side bar.
+    const auto middle = [&window] { return window.stage().place_of("Find a file, some text, a command").x; };
+    const float usual = middle();
+    window::Session before;
+    before.layout = window::Layout{.side_width = window::kSideWidth + 60};
+    const std::filesystem::path state = std::filesystem::path(window.root()).parent_path() / "state/guoi";
+    window::write_session(window::session_file(state, window.root()), before);
+    window.start_again();
+    CHECK(middle() == usual + 30);
+    window.press('O', keys::kCtrl);
+    window.type("cafe");
+    window.press(keys::kEnter);
+    REQUIRE(window.shows("menu.txt"));
+    CHECK(middle() == usual + 30);
 }
 
 TEST_CASE("Ctrl+B hides the side bar and brings it back") {

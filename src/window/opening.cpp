@@ -13,6 +13,7 @@
 #include <bamboo/core/window_extras.hpp>
 
 #include <algorithm>
+#include <cmath>
 #include <filesystem>
 #include <system_error>
 #include <utility>
@@ -200,8 +201,10 @@ void remember_size(bamboo::Ui& ui) {
     settings::Remembered& size = settings::remembered();
     size.maximized = ui.window_is_maximized();
     if (size.maximized) return;
-    size.width = static_cast<int>(ui.width());
-    size.height = static_cast<int>(ui.height());
+    // On a sharp screen these are no whole numbers. Cut off instead of rounded,
+    // the window would get a little smaller each time.
+    size.width = static_cast<int>(std::lround(ui.width()));
+    size.height = static_cast<int>(std::lround(ui.height()));
 }
 
 bool may_close(WindowState& state) {

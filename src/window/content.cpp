@@ -74,7 +74,8 @@ std::string kind_of(const std::string& path, std::string_view bytes) {
 Content read_content(const std::string& path, std::uintmax_t largest) {
     std::error_code error;
     const std::uintmax_t size = std::filesystem::file_size(path, error);
-    if (!error && size > largest) return BigContent{size};
+    // One that nobody can open is no question: read_file() has the words for it.
+    if (!error && size > largest && size <= platform::kLargestFile) return BigContent{size};
     // The stamp comes first: should somebody write the file while it is being
     // read, the next look at the disk finds another stamp and reads again.
     const std::uint64_t stamp = platform::stamp(path);

@@ -123,7 +123,7 @@ Session Workspace::session() {
 }
 
 void Workspace::restore(Session session) {
-    m_layout = session.layout;
+    if (session.layout) m_layout = *session.layout;
     m_run = std::move(session.run);
     std::vector<Tab> tabs;
     for (SessionTab& tab : session.tabs) {

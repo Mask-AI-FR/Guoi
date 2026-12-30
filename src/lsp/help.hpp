@@ -40,6 +40,8 @@ public:
     void on_rest(text::Position at);
     void on_leave();
     void on_follow(text::Position at);
+    // The keyboard went somewhere else: no card stays over the new place.
+    void close();
 
     // Go to definition, find uses, rename, format, explain.
     [[nodiscard]] std::vector<keys::Command> commands();

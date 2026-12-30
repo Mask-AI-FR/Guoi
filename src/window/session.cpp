@@ -89,7 +89,7 @@ Session read_session(const std::filesystem::path& file) {
     for (const json::Value& one : (*value)["lately"].items()) {
         if (is_file(one.as_string())) out.lately.push_back(one.as_string());
     }
-    out.layout = layout_from_json((*value)["layout"]);
+    if ((*value)["layout"].is_object()) out.layout = layout_from_json((*value)["layout"]);
     out.run = {(*value)["run"].as_string(), (*value)["run_open_file"].as_bool()};
     return out;
 }
@@ -107,7 +107,7 @@ void write_session(const std::filesystem::path& file, const Session& session) {
     for (const std::string& path : session.lately) lately.emplace_back(path);
     const json::Value value = json::Value::object({{"tabs", std::move(tabs)},
                                                    {"shown", session.shown},
-                                                   {"layout", layout_to_json(session.layout)},
+                                                   {"layout", layout_to_json(session.layout.value_or(Layout{}))},
                                                    {"lately", std::move(lately)},
                                                    {"run", session.run.command},
                                                    {"run_open_file", session.run.open_file}});

@@ -125,3 +125,9 @@ TEST_CASE("files with the same name show the folder that tells them apart") {
     CHECK(names[3].folder == "a/x");
     CHECK(names[4].folder == "b/x");
 }
+
+TEST_CASE("a name with a line break stays in its tab") {
+    Tabs tabs;
+    tabs.add(file("/p/two\nlines.txt"));
+    CHECK(tabs.names()[0].name == "two lines.txt");
+}

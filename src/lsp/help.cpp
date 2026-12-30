@@ -55,6 +55,11 @@ void Help::on_leave() {
 
 void Help::on_follow(text::Position at) { m_state->go_to_definition(at); }
 
+void Help::close() {
+    m_state->stop_explaining();
+    m_state->stop_describing();
+}
+
 void Help::format(int tab_size, bool tabs, std::function<void()> done) {
     m_state->format(tab_size, tabs, [done = std::move(done)](bool) { done(); });
 }

@@ -119,6 +119,7 @@ private:
     bool m_not_written = false; // something typed here was in a save that did not work
     bool m_writing = false;
     bool m_gone = false;
+    bool m_had_keyboard = false; // when it was drawn the last time
     editor::Document m_document;
     std::unique_ptr<Tools> m_tools;
 };

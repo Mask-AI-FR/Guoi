@@ -7,6 +7,7 @@
 #include "window/layout.hpp"
 
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -29,7 +30,7 @@ struct RunChoice {
 struct Session {
     std::vector<SessionTab> tabs;
     int shown = 0; // which of the tabs
-    Layout layout;
+    std::optional<Layout> layout; // nothing: this folder was never open before
     std::vector<std::string> lately; // files, the newest first
     RunChoice run;
 };
