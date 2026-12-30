@@ -67,6 +67,7 @@ void Client::start() {
     m_abilities = {};
     platform::Command command;
     command.words = m_setup.launch.words;
+    command.environment = {kNoReports};
     // Without a project it still must not start in a folder full of other things.
     command.folder = m_setup.folder.empty() ? "/" : m_setup.folder;
     command.nice = kStepBack;

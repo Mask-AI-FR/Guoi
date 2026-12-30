@@ -177,7 +177,7 @@ Outcome build(const Recipe& recipe, const Workshop& workshop, const platform::Ca
     command.folder = workshop.folder.string();
     command.environment = {{"GOBIN", tree}, {"GOPATH", (workshop.folder / "go").string()}, {"GOCACHE", (workshop.folder / "cache").string()},
                            {"GOFLAGS", "-modcacherw"}, {"GOTOOLCHAIN", "local"}, {"DOTNET_CLI_HOME", workshop.folder.string()},
-                           {"NUGET_PACKAGES", (workshop.folder / "packages").string()}, {"DOTNET_CLI_TELEMETRY_OPTOUT", "1"}, {"DOTNET_NOLOGO", "1"}};
+                           {"NUGET_PACKAGES", (workshop.folder / "packages").string()}, kNoReports, {"DOTNET_NOLOGO", "1"}};
     command.nice = 10; // it takes every core there is
     step("Building, this can take a minute");
     if (platform::find_program(command.words.front()).empty()) return Outcome::failed("The program " + command.words.front() + " is needed for it, and it is not on this computer.");

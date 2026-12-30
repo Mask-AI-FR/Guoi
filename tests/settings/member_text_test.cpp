@@ -54,6 +54,13 @@ TEST_CASE("signs inside words and comments do not end a value") {
     CHECK(with_value(before, {"b"}, false) == R"({ "a": "x \" } , //", /* } , */ "b": false, "d": 4 })");
 }
 
+TEST_CASE("a new value never lands inside a comment, and none is read from there") {
+    CHECK(with_value("{\n  \"a\": 1 /* one\n  two */\n}\n", {"b"}, 2) == "{\n  \"a\": 1, /* one\n  two */\n  \"b\": 2\n}\n");
+    CHECK(with_value("{\n  \"a\": 1 // not /* here\n}\n", {"b"}, 2) == "{\n  \"a\": 1, // not /* here\n  \"b\": 2\n}\n");
+    // The star that begins a comment does not end it.
+    CHECK(with_value("{ /*/ \"a\": 1, */ \"a\": 2 }", {"a"}, 3) == "{ /*/ \"a\": 1, */ \"a\": 3 }");
+}
+
 TEST_CASE("whatever is changed, the text can be read again and says the new value") {
     const std::vector<std::string> texts = {"{}", "{ }", "{\n}", "{\"a\":1}", "{\"a\":1,}", "{\n\"a\": {\"x\": 1}, // c\n}", "// top\n{\n  \"a\": 1 /* c */\n}\n// end\n",
                                             "{\n  \"a\": {\n    \"deep\": {}\n  }\n}", "{\"s\": 5}", "{\"s\": {\"t\": 1}, \"b\": 2}", "{\"s\": {\"t\": 1,}}"};

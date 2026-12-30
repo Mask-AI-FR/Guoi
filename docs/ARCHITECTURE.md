@@ -374,7 +374,8 @@ stopped (`MERGE_HEAD` and the like). Without it, every changed file is copied.
 * What Guoi keeps for itself says which projects somebody works on, so only the
   user can read it (`platform::write_private_file`).
 * Guoi opens no network connection by itself. Installing a language server,
-  push and pull do, each after a click.
+  push and pull do, each after a click. Some programs report each start to
+  their maker; those that smart help starts are told not to (`lsp::kNoReports`).
 * A language server comes from Guoi's own folder or from `PATH`, never from the
   opened project. Downloads are exact versions with their SHA-256, checked
   before anything is unpacked (`languages/servers.json`, its fields are
@@ -385,11 +386,15 @@ stopped (`MERGE_HEAD` and the like). Without it, every changed file is copied.
 
 ## Building and packing
 
-GitHub builds and tests every push (`.github/workflows/build.yml`). The finished
-app is then packed three times, and compiled only once: as an archive, for Debian
-(`packaging/debian/`) and for Arch (`packaging/arch/`). `packaging/try.sh`
-installs each package in a clean system and starts Guoi there. A version puts
-the same three files on the Releases page (`release.yml`).
+GitHub builds and tests every push (`.github/workflows/build.yml`), once more
+with a checker for memory and once with one for threads. All that reads what
+strangers wrote (files, answers of servers and of Git, output of programs) also
+gets it with spoiled bytes, thousands of times (`tests/support/bad_bytes.hpp`).
+
+The finished app is then packed three times, and compiled only once: as an
+archive, for Debian (`packaging/debian/`) and for Arch (`packaging/arch/`).
+`packaging/try.sh` installs each package in a clean system and starts Guoi there.
+A version puts the same three files on the Releases page (`release.yml`).
 
 What Guoi needs from a system stands in `packaging/debian/control` and
 `packaging/arch/PKGBUILD`. Libraries that are opened while it runs, X11 and

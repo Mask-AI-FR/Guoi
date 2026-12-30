@@ -45,6 +45,14 @@ bool joins_character_before(char32_t codepoint) {
     return codepoint >= 0x300 && !is_control(codepoint) && columns_of(codepoint) == 0;
 }
 
+// Some bytes only look like a sign: they are more than it needs, half of a pair
+// of UTF-16, or a number past the last sign there is.
+bool is_sign(char32_t codepoint, int bytes) {
+    constexpr std::array<char32_t, 5> kSmallest = {0, 0, 0x80, 0x800, 0x10000}; // for each count of bytes
+    const bool half_pair = codepoint >= 0xD800 && codepoint < 0xE000;
+    return codepoint >= kSmallest[static_cast<std::size_t>(bytes)] && codepoint <= 0x10FFFF && !half_pair;
+}
+
 } // namespace
 
 Decoded decode(std::string_view bytes, std::size_t at) {
@@ -60,7 +68,7 @@ Decoded decode(std::string_view bytes, std::size_t at) {
         if ((next & 0xC0) != 0x80) return {0xFFFD, 1};
         codepoint = (codepoint << 6) | (next & 0x3F);
     }
-    return {codepoint, length};
+    return is_sign(codepoint, length) ? Decoded{codepoint, length} : Decoded{0xFFFD, 1};
 }
 
 std::string encode(char32_t codepoint) {
@@ -102,10 +110,9 @@ std::string all_seen(std::string_view words) {
     out.reserve(words.size());
     for (std::size_t at = 0; at < words.size();) {
         const Decoded next = decode(words, at);
-        const auto bytes = static_cast<std::size_t>(next.bytes);
-        if (is_control(next.codepoint) && next.codepoint != U'\n') out += picture_of(next.codepoint);
-        else out += words.substr(at, bytes);
-        at += bytes;
+        const bool hides = is_control(next.codepoint) && next.codepoint != U'\n';
+        out += hides ? picture_of(next.codepoint) : encode(next.codepoint);
+        at += static_cast<std::size_t>(next.bytes);
     }
     return out;
 }

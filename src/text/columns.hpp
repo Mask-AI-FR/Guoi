@@ -14,6 +14,7 @@ struct Decoded {
     int bytes = 0; // 0 at the end of the string
 };
 
+// What is not UTF-8 is read as U+FFFD, byte by byte.
 [[nodiscard]] Decoded decode(std::string_view bytes, std::size_t at);
 [[nodiscard]] std::string encode(char32_t codepoint);
 

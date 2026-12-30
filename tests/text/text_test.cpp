@@ -122,6 +122,19 @@ TEST_CASE("a sign that hides, or turns the line around, takes a cell and has a p
     }
 }
 
+TEST_CASE("bytes that only look like a sign are none") {
+    // Half of a pair of UTF-16, a number past the last sign, and "/" in three bytes instead of one.
+    for (const std::string bytes : {"\xED\xA0\x80", "\xF4\x90\x80\x80", "\xE0\x80\xAF"}) {
+        CHECK((decode(bytes, 0).codepoint == 0xFFFD && decode(bytes, 0).bytes == 1));
+        CHECK_FALSE(valid_utf8(bytes));
+        CHECK(valid_utf8(all_seen("a" + bytes + "\xFF")));
+    }
+    CHECK(decode("\xF4\x8F\xBF\xBF", 0).codepoint == 0x10FFFF);
+    CHECK(decode("\xED\x9F\xBF", 0).codepoint == 0xD7FF);
+    CHECK(decode("\xEE\x80\x80", 0).codepoint == 0xE000);
+    CHECK(all_seen("a\xFF.py") == "a\uFFFD.py");
+}
+
 TEST_CASE("a sign turned into an emoji is two cells wide, as it is drawn") {
     const std::string line = "\u2764\uFE0Fx";
     CHECK(cell_of_byte(line, 6, 4) == 2);

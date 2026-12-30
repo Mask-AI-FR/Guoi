@@ -24,6 +24,22 @@ struct Object {
     std::vector<Member> members;
 };
 
+// The place after "*/". The star of "/*" is not the one that ends it.
+std::size_t end_of_comment(std::string_view text, std::size_t begin) {
+    const std::size_t end = text.find("*/", begin + 2);
+    return end == kNone ? text.size() : end + 2;
+}
+
+// Where the line with this place ends. A comment that begins on it and ends on
+// another one belongs to it.
+std::size_t end_of_line(std::string_view text, std::size_t at) {
+    while (at < text.size() && text[at] != '\n') {
+        if (text.substr(at).starts_with("//")) return text.find('\n', at);
+        at = text.substr(at).starts_with("/*") ? end_of_comment(text, at) : at + 1;
+    }
+    return at < text.size() ? at : kNone;
+}
+
 // Walks over text that json::parse() has accepted, so it never meets nonsense.
 class Walk {
 public:
@@ -61,7 +77,7 @@ private:
     void skip_space() {
         while (m_at < m_text.size()) {
             if (m_text.substr(m_at).starts_with("//")) m_at = std::min(m_text.find('\n', m_at), m_text.size());
-            else if (m_text.substr(m_at).starts_with("/*")) m_at = std::min(m_text.find("*/", m_at) + 2, m_text.size());
+            else if (m_text.substr(m_at).starts_with("/*")) m_at = end_of_comment(m_text, m_at);
             else if (std::string_view(" \t\r\n").find(m_text[m_at]) != kNone) ++m_at;
             else return;
         }
@@ -130,11 +146,11 @@ void add_member(std::string& text, const Object& object, const std::string& name
     }
     const Member& last = object.members.back();
     // A comment behind the last value stays on its line.
-    const std::size_t end_of_line = text.find('\n', last.end);
-    const bool own_line = end_of_line != kNone && end_of_line < object.close;
+    const std::size_t end = end_of_line(text, last.end);
+    const bool own_line = end != kNone && end < object.close;
     // From the back to the front, so the places stay right.
     if (!own_line) text.insert(object.close, "\n" + outside);
-    text.insert(own_line ? end_of_line : (last.comma == kNone ? last.end : last.comma + 1), line);
+    text.insert(own_line ? end : (last.comma == kNone ? last.end : last.comma + 1), line);
     if (last.comma == kNone) text.insert(last.end, ",");
 }
 

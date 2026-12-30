@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace guoi::lsp {
@@ -60,6 +61,10 @@ struct Recipe {
 // Those that come with Guoi, read once.
 [[nodiscard]] const std::vector<Recipe>& recipes();
 [[nodiscard]] const Recipe* recipe_for(const std::vector<Recipe>& all, const syntax::Language& language);
+
+// For every program this part starts. The .NET that comes from its maker reports
+// each start over the internet, also when it is only asked for its version.
+inline constexpr std::pair<const char*, const char*> kNoReports{"DOTNET_CLI_TELEMETRY_OPTOUT", "1"};
 
 // The first program that is not here or too old, for people: "Java 21 or newer".
 // Empty when all is well. Starts the programs to ask them for their version.

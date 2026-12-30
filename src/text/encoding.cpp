@@ -143,11 +143,9 @@ bool valid_utf8(std::string_view bytes) {
             ++at;
             continue;
         }
-        const Decoded next = decode(bytes, at);
-        const bool wrong_length = (next.bytes == 3 && next.codepoint < 0x800) || (next.bytes == 4 && next.codepoint < 0x10000);
-        const bool half_pair = next.codepoint >= 0xD800 && next.codepoint < 0xE000;
-        if (next.bytes == 1 || wrong_length || half_pair || next.codepoint > 0x10FFFF) return false;
-        at += static_cast<std::size_t>(next.bytes);
+        const int read = decode(bytes, at).bytes;
+        if (read == 1) return false;
+        at += static_cast<std::size_t>(read);
     }
     return true;
 }

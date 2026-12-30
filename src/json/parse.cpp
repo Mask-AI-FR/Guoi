@@ -1,5 +1,6 @@
 #include "json/json.hpp"
 
+#include <algorithm>
 #include <charconv>
 #include <cstdint>
 
@@ -27,7 +28,7 @@ private:
     bool fail(const char* reason) {
         if (m_reason.empty()) {
             m_reason = reason;
-            m_error_at = m_at;
+            m_error_at = std::min(m_at, m_text.size()); // it is past the end after a last backslash
         }
         return false;
     }

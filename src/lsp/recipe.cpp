@@ -101,6 +101,7 @@ void read_install(const json::Value& install, Recipe& recipe) {
 int told_version(const std::string& program) {
     platform::Command command;
     command.words = {program, "--version"};
+    command.environment = {kNoReports};
     const platform::Finished finished = platform::run(command, 10);
     const std::size_t digit = finished.output.find_first_of("0123456789");
     return finished.code == 0 && digit != std::string::npos ? std::atoi(finished.output.c_str() + digit) : 0;

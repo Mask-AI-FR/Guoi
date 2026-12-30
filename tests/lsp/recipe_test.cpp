@@ -128,6 +128,18 @@ TEST_CASE("what a server needs is said when it is not there or too old") {
     CHECK(missing_need(recipe) == "no-such-program 3 or newer");
 }
 
+TEST_CASE("a program asked for its version is told not to report that to its maker") {
+    const test::OwnFolder own;
+    const fs::path program = own.path() / "bin" / "some-sdk";
+    write_program(program);
+    std::ofstream(program) << "#!/bin/sh\n[ \"$DOTNET_CLI_TELEMETRY_OPTOUT\" = 1 ] && echo 11.0.1\n";
+    const test::Variable path("PATH", program.parent_path().string() + ":/usr/bin:/bin");
+    const test::Variable reports("DOTNET_CLI_TELEMETRY_OPTOUT", "0");
+    Recipe recipe;
+    recipe.needs = {{"some-sdk", 11}};
+    CHECK(missing_need(recipe).empty());
+}
+
 TEST_CASE("our own copy of a server goes first, and one inside the project is never started") {
     const test::OwnFolder own;
     const test::Variable data("XDG_DATA_HOME", (own.path() / "data").string());

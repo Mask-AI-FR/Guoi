@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <limits>
 
 namespace guoi::lsp {
 
@@ -51,7 +52,8 @@ std::string related_places(const json::Value& entry, const std::string& path) {
         if (words.empty()) continue;
         if (left-- == 0) break;
         const std::string place = path_of(part["location"]["uri"].as_string());
-        const std::string line = std::to_string(std::max<std::int64_t>(0, part["location"]["range"]["start"]["line"].as_int()) + 1);
+        const std::int64_t before = std::clamp<std::int64_t>(part["location"]["range"]["start"]["line"].as_int(), 0, std::numeric_limits<int>::max());
+        const std::string line = std::to_string(before + 1);
         const bool here = place.empty() || place == path;
         out += "\n" + (here ? "Line " : std::filesystem::path(place).filename().string() + ", line ") + line + ": " + words;
     }

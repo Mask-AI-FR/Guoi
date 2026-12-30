@@ -1,0 +1,32 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Guoi builder <builder@guoi.invalid>
+Date: Thu, 31 Dec 2026 00:01:49 +0100
+Subject: [PATCH] Help texts: a line stays while something looks at its text
+
+Help texts: a line stays while something looks at its text. The reader of Markdown kept a view of a line it had just thrown away, for every part of an explanation that begins with an HTML tag and for the line behind a table. It only read there, and nothing was seen to go wrong, but what it read was no longer its own.
+
+diff --git a/components/markdown/syntax/block.cpp b/components/markdown/syntax/block.cpp
+index 733be8b..3f1e4d3 100644
+--- a/components/markdown/syntax/block.cpp
++++ b/components/markdown/syntax/block.cpp
+@@ -1029,7 +1029,9 @@ private:
+     }
+ 
+     void html(const Lines& lines, size_t& k, std::vector<Block>& out) {
+-        const std::string_view first = trim(strip_columns(lines[k], std::min(line_indent(lines[k]), 3)).text);
++        // Guoi: the line has to stay while something looks at its text.
++        const Line top = strip_columns(lines[k], std::min(line_indent(lines[k]), 3));
++        const std::string_view first = trim(top.text);
+         const bool comment = starts_with(first, "<!--");
+         const bool script = starts_with_ci(first, "<script") || starts_with_ci(first, "<style");
+         size_t m = k;
+@@ -1173,7 +1175,8 @@ private:
+         if (k < lines.size() && b.caption.empty() && !blank(lines[k])) {
+             const int ind = line_indent(lines[k]);
+             if (ind < 4) {
+-                const std::string_view tt = trim(strip_columns(lines[k], ind).text);
++                const Line top = strip_columns(lines[k], ind); // Guoi: it has to stay, as in html()
++                const std::string_view tt = trim(top.text);
+                 if (starts_with_ci(tt, "table:")) {
+                     b.caption = std::string(trim(tt.substr(6)));
+                     ++k;

@@ -1,4 +1,4 @@
-add_library(guoi_test_support STATIC support/main.cpp support/picture.cpp support/screen.cpp support/seen.cpp support/stage.cpp support/stage_pointer.cpp)
+add_library(guoi_test_support STATIC support/bad_bytes.cpp support/main.cpp support/picture.cpp support/screen.cpp support/seen.cpp support/stage.cpp support/stage_pointer.cpp)
 target_include_directories(guoi_test_support PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(guoi_test_support PUBLIC guoi_options doctest bamboui)
 

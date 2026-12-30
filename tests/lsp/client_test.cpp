@@ -2,6 +2,7 @@
 
 #include "lsp/answers.hpp"
 #include "lsp/fake_server.hpp"
+#include "lsp/own_folder.hpp"
 #include "lsp/window_loop.hpp"
 
 #include <doctest/doctest.h>
@@ -297,6 +298,13 @@ TEST_CASE("a server steps back while the computer is busy" * kSkip) {
     Desk desk("good");
     REQUIRE(desk.become_ready());
     CHECK(desk.given()["nice"].as_int() == std::max(5, ::getpriority(PRIO_PROCESS, 0)));
+}
+
+TEST_CASE("a server made with .NET is told not to report its start to anybody" * kSkip) {
+    const test::Variable reports("DOTNET_CLI_TELEMETRY_OPTOUT", "0");
+    Desk desk("good");
+    REQUIRE(desk.become_ready());
+    CHECK(desk.given()["no reports"].as_string() == "1");
 }
 
 TEST_CASE("leaving a server never takes long, even when it does not listen" * kSkip) {

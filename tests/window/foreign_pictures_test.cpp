@@ -2,10 +2,16 @@
 // it have a file only when somebody opens a picture. That reader had mistakes
 // that ended the app or filled the memory: these examples keep their repairs
 // (patches/bamboui/0036) from getting lost with a newer version of it.
+#include "support/bad_bytes.hpp"
+#include "window/picture_size.hpp"
+#include "window/temporary_folder.hpp"
+
 #include <doctest/doctest.h>
 
+#include <cstdint>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 // Inside libbamboo.so, which has no header for them.
@@ -36,8 +42,8 @@ std::string trouble_with(const std::string& bytes) {
 // of a frame: go back to the one before it afterwards. As big as a real picture,
 // because a small one hides the mistake: it read wrong memory, but no forbidden one.
 constexpr int kWide = 800, kHigh = 600;
-std::string jumping_point(int frames) {
-    std::string out = "GIF89a" + small_first(kWide) + small_first(kHigh) + std::string("\x80\0\0\0\0\0\xff\xff\xff", 9);
+std::string jumping_point(int frames, int wide = kWide, int high = kHigh) {
+    std::string out = "GIF89a" + small_first(wide) + small_first(high) + std::string("\x80\0\0\0\0\0\xff\xff\xff", 9);
     for (int i = 0; i < frames; ++i) {
         out += std::string("!\xf9\4\x0c\5\0\0\0", 8);
         out += "," + small_first(i) + small_first(0) + small_first(1) + small_first(1) + std::string("\0\2\2L\1\0", 6);
@@ -90,6 +96,19 @@ std::string jpeg_in_passes(int passes) {
     return out + "\xff\xd9";
 }
 
+// How many points the reader made of a file, over all its frames. 0: it is no picture.
+std::uint64_t points_of(std::string_view bytes) {
+    int width = 0, height = 0, frames = 1, channels = 0;
+    int* delays = nullptr;
+    const auto* const start = reinterpret_cast<const unsigned char*>(bytes.data());
+    const int length = static_cast<int>(bytes.size());
+    const Pixels pixels(bytes.starts_with("GIF8") ? stbi_load_gif_from_memory(start, length, &delays, &width, &height, &frames, &channels, 4)
+                                                  : stbi_load_from_memory(start, length, &width, &height, &channels, 4),
+                        stbi_image_free);
+    stbi_image_free(delays);
+    return pixels ? static_cast<std::uint64_t>(width) * static_cast<std::uint64_t>(height) * static_cast<std::uint64_t>(frames) : 0;
+}
+
 } // namespace
 
 TEST_CASE("a picture that moves and goes back to the frame before can be read") {
@@ -112,4 +131,17 @@ TEST_CASE("a PNG unpacks to what its size needs, not to far more") {
 TEST_CASE("a JPEG cannot keep a processor busy with thousands of passes") {
     CHECK(trouble_with(jpeg_in_passes(20)).empty());
     CHECK(trouble_with(jpeg_in_passes(1001)) == "too many scans");
+}
+
+TEST_CASE("a spoiled picture is never bigger than it was measured before") {
+    const guoi::test::TemporaryFolder folder;
+    const guoi::test::BadBytes from{.examples = {jumping_point(3, 9, 7), one_point_png(packed_zeros(1)), jpeg_in_passes(3)},
+                                    .pieces = {std::string("!\xf9\4\x0c\5\0\0\0", 8), "!\xf9\5", "!\xfe", "!", ",", ";", std::string(1, '\0'), "IDAT", "IHDR", "\xff\xda", "\xff\xc4"},
+                                    .rounds = 1500};
+    guoi::test::with_bad_bytes(from, [&folder](std::string_view bytes, guoi::test::Chance&) {
+        const auto measured = guoi::window::picture_size(folder.write("picture", bytes), bytes).pixels;
+        // Guoi says "too big" about bigger ones and leaves them alone. Its limit is higher, but this test has no time.
+        if (measured > 1'000'000) return;
+        CHECK(points_of(bytes) <= measured);
+    });
 }

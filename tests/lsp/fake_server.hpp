@@ -150,6 +150,7 @@ def handle(m):
         if mode == "never": sys.stderr.write("No config found.\nfatal: cannot start\n"); sys.stderr.flush(); os._exit(3)
         given["experimental"] = p["capabilities"].get("experimental", {})
         given["nice"] = os.getpriority(os.PRIO_PROCESS, 0)
+        given["no reports"] = os.environ.get("DOTNET_CLI_TELEMETRY_OPTOUT")
         projects.extend(f["uri"] for f in p["workspaceFolders"] or [])
         if mode == "folders": time.sleep(0.2) # it has a lot to read first
         answer(id, {"capabilities": abilities})
