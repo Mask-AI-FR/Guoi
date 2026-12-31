@@ -3,8 +3,8 @@
 #include <malloc.h>
 #include <unistd.h>
 
-#include <atomic>
 #include <cstdio>
+#include <mutex>
 
 namespace guoi::platform {
 
@@ -34,7 +34,13 @@ long free_inside() {
 // The allocator only gives back what is free at the end of a pile, and each thread
 // has a pile of its own: one small thing that stays keeps everything below it.
 void give_memory_back() {
-    static std::atomic<long> cannot_go = 0; // asking for that again and again would be work for nothing
+    // One thread at a time: a second one would only do the same work once more. And when
+    // another allocator serves the program (the memory checker's, or one the user put in
+    // front), the C library sets its own up at this first question, which two at once break.
+    static std::mutex busy;
+    const std::unique_lock alone(busy, std::try_to_lock);
+    if (!alone) return;
+    static long cannot_go = 0; // asking for that again and again would be work for nothing
     if (free_inside() < cannot_go + kWorthIt) return;
     ::malloc_trim(0);
     cannot_go = free_inside();

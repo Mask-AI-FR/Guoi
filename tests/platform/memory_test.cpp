@@ -1,10 +1,13 @@
+#include "platform/memory.hpp"
 #include "platform/tasks.hpp"
 
 #include <doctest/doctest.h>
 #include <unistd.h>
 
+#include <atomic>
 #include <fstream>
 #include <memory>
+#include <thread>
 #include <vector>
 
 using namespace guoi::platform;
@@ -38,3 +41,21 @@ TEST_CASE("what finished work leaves free goes back to the system when nothing n
 }
 
 #endif
+
+// Two helpers that ran out of work together brought the program down here: but only
+// with the memory checker, and only the first time, so this is the first test that asks.
+TEST_CASE("several helpers can tidy up at the same moment") {
+    constexpr int kHelpers = 4;
+    std::atomic<int> here = 0;
+    {
+        std::vector<std::jthread> helpers;
+        for (int i = 0; i < kHelpers; ++i) {
+            helpers.emplace_back([&here] {
+                ++here;
+                while (here < kHelpers) {} // nobody sleeps, so that all go on in the same moment
+                give_memory_back();
+            });
+        }
+    }
+    CHECK(here == kHelpers);
+}
