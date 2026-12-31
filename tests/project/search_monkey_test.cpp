@@ -13,6 +13,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <map>
+#include <memory>
 #include <random>
 #include <string>
 #include <string_view>
@@ -30,6 +31,13 @@ class Monkey {
 public:
     Monkey(unsigned seed, Desk& desk) : m_random(seed), m_desk(desk) {
         for (int i = 0; i < 12; ++i) disk();
+    }
+
+    // Once the index is there. The view was told first.
+    void listen() {
+        m_desk.index->also_tell([heard = m_heard, marker = m_desk.bakery.full(kMarker)](const std::vector<std::string>& paths) {
+            if (std::ranges::find(paths, marker) != paths.end()) *heard = true;
+        });
     }
 
     // Does one thing and says which.
@@ -61,6 +69,8 @@ public:
     }
 
 private:
+    static constexpr const char* kMarker = "heard"; // a file without a word in it
+
     int number(int from, int to) { return std::uniform_int_distribution<int>(from, to)(m_random); }
     template <class List>
     typename List::const_reference one_of(const List& list) { return list[static_cast<std::size_t>(number(0, static_cast<int>(list.size()) - 1))]; }
@@ -77,7 +87,7 @@ private:
         const bool without_logs = hides_logs();
         for (const auto& entry : fs::recursive_directory_iterator(m_desk.bakery.path)) {
             const std::string path = m_desk.short_path(entry.path().string());
-            if (!entry.is_regular_file() || (without_logs && path.ends_with(".log"))) continue;
+            if (!entry.is_regular_file() || path == kMarker || (without_logs && path.ends_with(".log"))) continue;
             const auto open = m_desk.open_files.find(entry.path().string());
             const auto contents = project::read_contents(entry.path().string());
             if (open != m_desk.open_files.end() && open->second.unsaved) out[path] = open->second.text.str();
@@ -173,7 +183,20 @@ private:
         say(m_replacement);
         fill(m_replacement);
     }
+    // What another program wrote is heard of a moment later. A file that is replaced
+    // in between is left alone, which is right, and would look like a mistake here.
+    void hear_of_the_disk() {
+        if (!std::exchange(m_disk_changed, false)) return;
+        // There are no news of what was there when the folders were read.
+        const auto all_read = std::make_shared<bool>(false);
+        m_desk.index->when_complete([all_read] { *all_read = true; });
+        if (!test::soon([&] { return m_desk.stage->draw_when_asked(), *all_read; })) return blame("the folders are never read");
+        *m_heard = false;
+        m_desk.bakery.write(kMarker, ""); // news come in the order of what happened
+        if (!test::soon([&] { return m_desk.stage->draw_when_asked(), *m_heard; })) blame("nobody heard of the disk");
+    }
     bool ready_to_replace() {
+        hear_of_the_disk();
         open_replacing();
         const std::string wrong = trouble();
         if (!wrong.empty()) blame(wrong);
@@ -247,6 +270,7 @@ private:
         const std::string path = m_desk.bakery.full(name);
         const auto open = m_desk.open_files.find(path);
         say(name);
+        m_disk_changed = true;
         switch (number(0, 7)) {
         case 0: m_desk.open_files.erase(path); fs::remove(path); return say("deleted");
         case 1: m_desk.bakery.write(".gitignore", hides_logs() ? "" : "*.log\n"); return say("rules");
@@ -268,8 +292,8 @@ private:
         if (what == 1) return m_desk.type_in(file->first, "price\n" + file->second), say("one more");
         // Opened, or saved.
         Desk::Open& open = m_desk.open_files[path];
-        if (open.unsaved) m_desk.bakery.write(file->first, file->second);
-        open = {text::Text(file->second), false, open.before};
+        if (open.unsaved) m_desk.bakery.write(file->first, file->second), m_disk_changed = true;
+        open = {text::Text(project::read_contents(path).text), false, open.before};
     }
     void take_back() {
         if (m_desk.open_files.empty()) return;
@@ -288,6 +312,8 @@ private:
     std::string m_only_in;
     std::string m_replacement;
     bool m_replaces = false;
+    bool m_disk_changed = false;
+    std::shared_ptr<bool> m_heard = std::make_shared<bool>(false);
     std::string m_trouble;
     std::string m_said;
 };
@@ -297,6 +323,7 @@ void play(unsigned seed, int steps) {
     Monkey monkey(seed, desk);
     desk.open();
     if (!desk.stage->works()) return;
+    monkey.listen();
     std::string story;
     for (int step = 0; step < steps; ++step) {
         story += ", " + monkey.act();

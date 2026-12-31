@@ -340,6 +340,8 @@ stopped (`MERGE_HEAD` and the like). Without it, every changed file is copied.
   an open file: what changed is searched again by itself, after "Stop" only the
   files in the list. What was replaced stays out of the list until somebody asks
   again, also when the new words hold the old ones (`src/project/search_follow.cpp`).
+  While everything is searched again because of a change, the list of before stays
+  and can be used, also for replacing; that search begins again afterwards.
 
 ## The terminal
 

@@ -31,8 +31,7 @@ bool SearchView::State::on_field_key(int pressed, int mods) {
     if (pressed == keys::kDown) return go_to_list(), true;
     if (!is_enter(pressed)) return false;
     // Somebody who presses Enter does not want to wait for the pause.
-    const bool list_is_right = phase == Phase::resting && !answer.results.empty();
-    if (list_is_right) go_to_list();
+    if (list_is_right()) go_to_list();
     else if (phase != Phase::replacing && !question.wanted.words.empty()) ask_now();
     return true;
 }

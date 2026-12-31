@@ -45,13 +45,14 @@ struct SearchView::State::Work {
     std::vector<ReplaceOrder> orders;
     std::size_t next = 0;    // the first that is not worked on yet
     bool stopped = false;
+    bool ask_after = false;  // it came in the middle of a search, which has to begin again
     std::size_t matches = 0; // replaced
     std::size_t files = 0;
     std::vector<std::pair<std::string, std::string>> left_alone;
     std::unordered_map<std::string, std::vector<Hit>> hits; // of the files that are done, for the list
 };
 
-bool SearchView::State::can_replace() const { return replaces && phase == Phase::resting && !answer.results.empty(); }
+bool SearchView::State::can_replace() const { return replaces && list_is_right(); }
 
 // "All" must not mean "all that were found so far".
 bool SearchView::State::can_replace_all() const { return can_replace() && answer.end == SearchRun::End::all_done && !answer.cut_off; }
@@ -85,7 +86,7 @@ void SearchView::State::ask_to_replace_all() {
     yes.main = true;
     yes.click = [weak = weak_from_this(), orders] {
         const auto state = weak.lock();
-        if (state && state->phase == Phase::resting) state->begin(std::move(*orders));
+        if (state && (state->phase == Phase::resting || state->asks_again())) state->begin(std::move(*orders));
     };
     no.words = "Cancel";
     ask.answers = {yes, no};
@@ -93,12 +94,14 @@ void SearchView::State::ask_to_replace_all() {
 }
 
 void SearchView::State::begin(std::vector<ReplaceOrder> orders) {
+    const bool ask_after = asks_again();
     come_to_rest();
     phase = Phase::replacing;
     since = std::chrono::steady_clock::now();
     part = 0;
     answer.left_alone.clear();
     work = std::make_shared<Work>();
+    work->ask_after = ask_after;
     work->wanted = answer.question.wanted;
     work->replacement = replacement;
     work->orders = std::move(orders);
@@ -204,6 +207,7 @@ void SearchView::State::finish() {
     if (!words.empty()) look::say(words, !done->left_alone.empty());
     platform::repaint();
     if (question != answer.question) ask_soon();
+    else if (done->ask_after) ask_again();
     if (after_replacing) platform::on_window(std::exchange(after_replacing, nullptr));
 }
 

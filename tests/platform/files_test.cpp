@@ -212,6 +212,11 @@ TEST_CASE("only the file somebody knows is replaced, and what comes after it has
     fs::remove(file);
     CHECK(*replace_file(file, "fifth", *over) == 0); // deleted, and so it stays
     CHECK_FALSE(fs::exists(file));
+    const auto deep = replace_file(folder.path / "shop/orders.txt", "first", 0);
+    REQUIRE(deep);
+    fs::remove_all(folder.path / "shop");
+    CHECK(*replace_file(folder.path / "shop/orders.txt", "second", *deep) == 0);
+    CHECK_FALSE(fs::exists(folder.path / "shop")); // its folder too
 }
 
 TEST_CASE("what the app keeps for itself is only for the user") {

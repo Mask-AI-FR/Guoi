@@ -134,6 +134,10 @@ void SearchView::State::stop() {
     answer.cut_off = true;
 }
 
+bool SearchView::State::asks_again() const { return phase == Phase::searching && old_answer && answer.question == question; }
+
+bool SearchView::State::list_is_right() const { return !answer.results.empty() && (phase == Phase::resting || asks_again()); }
+
 bool SearchView::State::takes_long() const {
     return (phase == Phase::searching || phase == Phase::replacing) && Clock::now() - since >= kSlow;
 }

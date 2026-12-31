@@ -115,6 +115,10 @@ struct SearchView::State : std::enable_shared_from_this<SearchView::State> {
     void ask_again();
     void stop();
     void come_to_rest();
+    // The same question, because files changed. The list stays on the screen until
+    // the end of it, and everything in it can be used meanwhile.
+    [[nodiscard]] bool asks_again() const;
+    [[nodiscard]] bool list_is_right() const; // it belongs to what is typed
     [[nodiscard]] bool takes_long() const;
     void draw_when_slow();
     void go_through(std::shared_ptr<const std::vector<std::string>> files);

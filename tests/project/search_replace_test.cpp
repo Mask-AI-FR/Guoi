@@ -4,10 +4,30 @@
 
 #include <doctest/doctest.h>
 
+#include <chrono>
+#include <memory>
 #include <string>
+#include <thread>
 
 using namespace guoi;
 using Desk = test::SearchDesk;
+
+namespace {
+
+// Other rules may change anything, so the view searches the same again. It finds
+// nothing as long as the slow disk is there.
+std::unique_ptr<test::SlowDisk> while_it_searches_again(const Desk& desk, const std::string& rules) {
+    desk.index->touched({desk.bakery.write(".gitignore", rules)});
+    platform::settle(); // the view knows it now, and begins with the next drawing
+    auto slow = std::make_unique<test::SlowDisk>();
+    desk.stage->draw();
+    std::this_thread::sleep_for(std::chrono::milliseconds(320)); // before that it does not say so
+    desk.stage->draw();
+    REQUIRE(desk.stage->shows("Stop"));
+    return slow;
+}
+
+} // namespace
 
 TEST_CASE("every result shows what it will become, and one of them can be replaced") {
     Desk desk;
@@ -259,6 +279,36 @@ TEST_CASE("a letter typed while the replacing is worked out does not move it to 
     CHECK(desk.sees("Replaced 4 matches in 2 files. prices.py was left alone: It changed after the search"));
     CHECK(desk.open_files[prices].text.str() == "# PRICE = 3\n");
     CHECK(desk.bakery.text("shop/prices.py") == "PRICE = 3\n");
+}
+
+TEST_CASE("the list can be used while the same is searched again because files changed") {
+    Desk desk;
+    desk.bakery.write(".gitignore", "*.log\n");
+    desk.bakery.write("web/oven.log", "price\n"); // hidden until there are other rules
+    desk.open();
+    if (!desk.stage->works()) return;
+    desk.look_for("price");
+    REQUIRE(desk.sees("5 matches in 3 files"));
+    desk.stage->press('H', keys::kCtrl | keys::kShift);
+    desk.stage->type("cost");
+    {
+        const auto slow = while_it_searches_again(desk, "");
+        desk.stage->press(keys::kEnter); // to the first match
+        desk.stage->press(keys::kEnter, keys::kCtrl);
+    }
+    // One match less, and the one that only this search could find.
+    CHECK(desk.sees("5 matches in 4 files"));
+    CHECK(desk.stage->shows("oven.log"));
+    CHECK(desk.bakery.text("shop/orders.py").starts_with("def total(basket):\n    cost = basket.price\n"));
+    desk.stage->press(keys::kEscape);
+    desk.stage->press(keys::kEnter, keys::kCtrl);
+    REQUIRE(desk.sees("Replace 5 matches in 4 files?"));
+    {
+        const auto slow = while_it_searches_again(desk, "*.tmp\n");
+        desk.stage->press(keys::kEnter);
+    }
+    CHECK(desk.sees("Replaced 5 matches in 4 files"));
+    CHECK(desk.bakery.text("web/oven.log") == "cost\n");
 }
 
 TEST_CASE("whoever closes the folder in the middle of Replace all waits until every file is done") {
