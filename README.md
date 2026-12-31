@@ -9,6 +9,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/Mask-AI-FR/Guoi/actions/workflows/build.yml?query=branch%3Amain+event%3Apush"><img alt="Build" src="https://github.com/Mask-AI-FR/Guoi/actions/workflows/build.yml/badge.svg?branch=main&event=push"></a>
   <a href="LICENSE"><img alt="Licence: MIT" src="https://img.shields.io/badge/licence-MIT-4e7f2b"></a>
   <img alt="Runs on Linux, 64 bit" src="https://img.shields.io/badge/Linux-x64-0b6bc2?logo=linux&logoColor=white">
   <img alt="Written in C++20" src="https://img.shields.io/badge/C%2B%2B-20-0b6bc2?logo=cplusplus&logoColor=white">
@@ -35,8 +36,7 @@ Open a folder and start. Guoi is a single C++ program that your graphics card dr
 nothing while nothing changes, so the rest of your computer stays quick.
 
 > [!NOTE]
-> **Guoi is being built right now.** The first version is not finished, and this code changes many times a day. Curious?
-> Here is how to [try it](#try-it).
+> **Guoi is new.** The first version is ready to try, and no release is out yet. Here is how to [get it](#try-it).
 
 ## What it does
 
@@ -108,7 +108,7 @@ Your language is missing? It is [one entry in a list](docs/LANGUAGES.md).
 
 GitHub builds the app after every change, and gives it out only when all tests pass.
 
-1. Open the newest [green build](https://github.com/Mask-AI-FR/Guoi/actions/workflows/build.yml?query=branch%3Amain+is%3Asuccess).
+1. Open the newest [green build](https://github.com/Mask-AI-FR/Guoi/actions/workflows/build.yml?query=branch%3Amain+event%3Apush+is%3Asuccess).
    You need to be signed in to GitHub.
 2. At the bottom of its page, download the file for your Linux. It stays there for three days.
 3. Unzip it, open a terminal in that folder, and install:

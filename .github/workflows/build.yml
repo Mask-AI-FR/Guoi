@@ -114,11 +114,9 @@ jobs:
           key: compiled-${{ matrix.kind }}-ubuntu-24.04-gcc-14-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: compiled-${{ matrix.kind }}-ubuntu-24.04-gcc-14-
 
-      # Guoi has no C++ modules. Looking for them reads every file twice, and
-      # ccache remembers nothing that was compiled that way.
       - name: Configure, with bamboui
         run: |
-          cmake -S . -B build -G Ninja $SETTINGS -DCMAKE_CXX_SCAN_FOR_MODULES=OFF \
+          cmake -S . -B build -G Ninja $SETTINGS \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             -DGUOI_DOWNLOADS="$HOME/parts/downloads" \
             -DGUOI_BAMBOUI_DIR="$HOME/parts/bamboui" \

@@ -426,6 +426,14 @@ archive, for Debian (`packaging/debian/`) and for Arch (`packaging/arch/`).
 `packaging/try.sh` installs each package in a clean system and starts Guoi there.
 A version puts the same three files on the Releases page (`release.yml`).
 
+A change can be built and tested there before it is published. It goes along as
+text (up to 60 KB), so no branch and no commit is made, and nothing is packed:
+
+```sh
+gh workflow run build.yml -f name=my-change -f from=$(git rev-parse origin/main) \
+  -f change="$(git diff --binary origin/main | xz -9 | base64 -w0)"
+```
+
 What Guoi needs from a system stands in `packaging/debian/control` and
 `packaging/arch/PKGBUILD`. Libraries that are opened while it runs, X11 and
 Vulkan, have to be written there by hand: `ldd` does not show them.
