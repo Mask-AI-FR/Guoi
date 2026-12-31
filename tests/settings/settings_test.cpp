@@ -21,6 +21,7 @@ TEST_CASE("a choice is kept and read again") {
         now.theme = settings::Theme::light;
         now.code_size = 15;
         now.trim_on_save = true;
+        now.check_updates = false;
         now.shortcuts["file.save"] = "Ctrl+Alt+S";
     });
     const Settings chosen = settings::current();

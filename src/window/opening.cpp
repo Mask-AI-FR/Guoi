@@ -78,7 +78,27 @@ Workspace::Hooks workspace_hooks(WindowState& state) {
     out.code_menu = [&state](float x, float y) { open_code_menu(state, x, y); };
     out.zoom = [&state](int steps) { zoom(state, steps); };
     out.choose_place = [&state](TextFile& file, std::function<void(const std::string&)> chosen) { ask_where_to_save(state, file, std::move(chosen)); };
-    out.ran = [&state](int code) { state.runner.ended(code); };
+    out.ran = [&state](int code) {
+        if (state.updater.state() == Updater::State::in_terminal && !state.workspace->parts().terminals->running("Update")) {
+            state.updater.terminal_ended(code);
+            return;
+        }
+        state.runner.ended(code);
+    };
+    return out;
+}
+
+Updater::Hooks updater_hooks(WindowState& state) {
+    Updater::Hooks out;
+    out.changed = [] { platform::repaint(); };
+    out.run_in_terminal = [&state](const std::string& command) {
+        Workspace& workspace = *state.workspace;
+        workspace.layout().terminal = true;
+        workspace.parts().terminals->run("Update", command);
+        workspace.parts().terminals->focus();
+        platform::repaint();
+    };
+    out.restart = [&state] { restart_window(state); };
     return out;
 }
 
@@ -147,7 +167,8 @@ LeftBehind find_left_behind() {
 
 } // namespace
 
-WindowState::WindowState(bamboo::Ui& ui_) : ui(ui_), palette(palette_hooks(*this)), runner([this]() -> Workspace& { return *workspace; }) {
+WindowState::WindowState(bamboo::Ui& ui_)
+    : ui(ui_), palette(palette_hooks(*this)), runner([this]() -> Workspace& { return *workspace; }), updater(updater_hooks(*this)) {
     follow_settings(*this);
 }
 
@@ -224,6 +245,24 @@ void remember_size(bamboo::Ui& ui) {
     // the window would get a little smaller each time.
     size.width = static_cast<int>(std::lround(ui.width()));
     size.height = static_cast<int>(std::lround(ui.height()));
+}
+
+void restart_window(WindowState& state) {
+    leave(state, [&state] {
+        state.workspace->remember();
+        remember_size(state.ui);
+        settings::save_remembered();
+        settings::finish();
+        const std::string program = state.updater.executable().string();
+        const std::string folder = state.workspace->root();
+        const platform::Command cmd = folder.empty() ? platform::Command{{program, "--new"}} : platform::Command{{program, folder}};
+        if (!program.empty() && platform::start_alone(cmd)) {
+            state.may_go = true;
+            state.ui.window_close();
+        } else {
+            look::say("Could not restart Guoi. Close and reopen it to use the new version.", true);
+        }
+    });
 }
 
 bool may_close(WindowState& state) {

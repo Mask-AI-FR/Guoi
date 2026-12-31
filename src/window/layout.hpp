@@ -32,7 +32,9 @@ struct TitleRoom {
     std::string_view search_words; // the longest that fit into it
     bool search_shortcut = true;
     bool run_word = true;
+    bool show_update = false;
+    bool update_word = false;
 };
-[[nodiscard]] TitleRoom title_room(float window_width, const Layout& layout);
+[[nodiscard]] TitleRoom title_room(float window_width, const Layout& layout, bool has_update = false);
 
 } // namespace guoi::window

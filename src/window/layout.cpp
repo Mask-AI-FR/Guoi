@@ -17,6 +17,8 @@ constexpr float kLowestCode = 120;
 constexpr float kWindowButtons = 106;
 constexpr float kRunWithWord = 96;
 constexpr float kRunIcon = 62;
+constexpr float kUpdateWithWord = 152;
+constexpr float kUpdateIcon = 38;
 constexpr float kWidestSearch = 296;
 constexpr float kNarrowestSearch = 90;
 
@@ -37,12 +39,17 @@ Layout fitted(Layout wanted, float width, float height) {
     return wanted;
 }
 
-TitleRoom title_room(float window_width, const Layout& layout) {
+TitleRoom title_room(float window_width, const Layout& layout, bool has_update) {
     TitleRoom room;
     // The search box begins where the code does. Without the side bar it stays
     // where it usually is, so nothing jumps when somebody hides and shows it.
     room.name = layout.side ? layout.side_width : std::min(layout.side_width, kSideWidth);
-    const float beside_name = window_width - room.name - kWindowButtons;
+    float beside_name = window_width - room.name - kWindowButtons;
+    if (has_update && beside_name >= kRunIcon + kUpdateIcon + kNarrowestSearch) {
+        room.show_update = true;
+        room.update_word = beside_name >= kRunWithWord + kUpdateWithWord + 220;
+        beside_name -= room.update_word ? kUpdateWithWord : kUpdateIcon;
+    }
     const float with_word = beside_name - kRunWithWord;
     room.search_shortcut = with_word >= 280;
     room.run_word = with_word >= 200;

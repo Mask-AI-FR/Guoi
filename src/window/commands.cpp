@@ -113,6 +113,10 @@ void add_window_commands(List& list) {
     list.add("settings.open", "Settings", {"Ctrl+,"}, open_settings);
     list.add("window.new", "New window", {"Ctrl+Shift+N"}, open_another_window);
     list.add("window.full", "Full screen", {"F11"}, [](WindowState& state) { bamboo::toggle_fullscreen(state.ui); });
+    list.add("window.update", "Check for updates", {}, [](WindowState& state) {
+        if (state.updater.state() == Updater::State::idle) state.updater.check(false);
+        else state.updater.act();
+    });
     list.add("window.about", "About Guoi", {}, [](WindowState&) { say_about(); });
     list.add("window.close", "Close the window", {"Ctrl+Q"}, [](WindowState& state) { state.ui.window_close(); });
 }

@@ -6,6 +6,7 @@
 #include "window/runner.hpp"
 #include "window/session.hpp"
 #include "window/shown_keys.hpp"
+#include "window/updater.hpp"
 #include "window/workspace.hpp"
 
 #include <bamboo/core/app.hpp>
@@ -26,6 +27,7 @@ struct WindowState {
     Palette palette;
     PlaceDialog place_dialog;
     Runner runner;
+    Updater updater;
     ShownKeys keys;      // as of the last drawing
     bool may_go = false; // every question about unsaved texts is answered
     Lifetime lifetime;   // goes first
@@ -43,6 +45,8 @@ void open_dragged(WindowState& state, const std::string& path); // from the tree
 void ask_what_to_open(WindowState& state); // Ctrl+O
 void open_another_window(WindowState& state);
 void open_settings(WindowState& state);
+// Asks about unsaved work, saves the session, starts the updated binary and closes this window.
+void restart_window(WindowState& state);
 
 // ── Going away ──
 // False: a question has to be answered first; the window closes after that.

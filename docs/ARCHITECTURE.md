@@ -117,6 +117,15 @@ corners stay filled. A window that fills the screen has square ones.
   has no minimising, and it lets X11 programs fill the screen only as full
   screen. There the title bar has no button to minimise, and its square and a
   double click use full screen: no button does nothing.
+* A new version is checked quietly against GitHub Releases after startup when
+  `check_updates` is enabled (`src/window/release_info.*`, `update_install.*`,
+  `updater.*`). When a newer release exists, an Update button appears in the
+  title bar. Every download is restricted to Guoi's own HTTPS GitHub Release
+  URLs and verified against `SHA256SUMS` before anything is unpacked or
+  installed. Writable tarball installs swap Guoi's own files atomically and
+  roll back on error; Arch and Debian packages upgrade through `pkexec` (or
+  Guoi's terminal when no polkit agent is running), then restart cleanly once
+  unsaved files are settled.
 * A narrow window does without the less important parts of its bars, each as a
   whole: half a word at the edge helps nobody. `title_room` says what goes first
   at the top, `make_fit` in `status_bar.cpp` what goes first at the bottom. The
@@ -415,9 +424,10 @@ stopped (`MERGE_HEAD` and the like). Without it, every changed file is copied.
   Escape and others are left out, and several lines are asked about first.
 * What Guoi keeps for itself says which projects somebody works on, so only the
   user can read it (`platform::write_private_file`).
-* Guoi opens no network connection by itself. Installing a language server,
-  push and pull do, each after a click. Some programs report each start to
-  their maker; those that smart help starts are told not to (`lsp::kNoReports`).
+* Guoi checks GitHub Releases for new versions when `check_updates` is on (it
+  can be turned off in Settings). Installing an update, installing a language
+  server, push and pull run only after a click. Some programs report each start
+  to their maker; those that smart help starts are told not to (`lsp::kNoReports`).
 * A language server comes from Guoi's own folder or from `PATH`, never from the
   opened project. Downloads are exact versions with their SHA-256, checked
   before anything is unpacked (`languages/servers.json`, its fields are

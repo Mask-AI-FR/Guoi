@@ -51,6 +51,7 @@ public:
         if (m_window) return *m_window;
         connect_tasks(ui);
         m_window = std::make_unique<MainWindow>(ui);
+        m_window->check_for_updates_on_start();
         if (settings::remembered().maximized) ui.window_maximize();
         if (m_beginning.wait_for(kLongestWait) == std::future_status::ready) begin();
         return *m_window;

@@ -46,6 +46,22 @@ Element search_box(Ui& ui, const TitleBar& bar) {
     return out;
 }
 
+Element update_button(Ui& ui, const TitleBar& bar) {
+    const UpdateButton& what = *bar.update;
+    const bamboo::Color behind = what.accent ? tokens().solid : tokens().raise;
+    const bamboo::Color words = what.accent ? tokens().on_solid : tokens().soft;
+    const bamboo::Color icon_colour = what.accent ? tokens().on_solid : tokens().mark;
+    Element out = div().flex_row().items_center().gap(6).h(px(kControl)).px(bar.room.update_word ? 10 : 8).rounded(8).shrink(0).bg(behind).ignore_drag();
+    out.child(look::icon(what.icon, 14, icon_colour));
+    if (bar.room.update_word && !what.words.empty()) out.child(look::label(what.words, words, look::kSmallText));
+    if (what.click) {
+        out.on_click(what.click).cursor(bamboo::Cursor::Hand);
+        hover_colour(out, what.accent ? bamboo::mix(tokens().solid, bamboo::colors::black, 0.14f) : tokens().pick);
+    }
+    look::tip(ui, out, what.tip);
+    return out;
+}
+
 // Run and the small arrow beside it are one piece: the arrow chooses what runs.
 Element run_button(Ui& ui, const TitleBar& bar) {
     Element start = div().flex_row().items_center().gap(6).h(px(kControl)).pl(9).pr(bar.room.run_word ? 8 : 6).rounded(8);
@@ -109,6 +125,10 @@ Element title_bar(Ui& ui, const TitleBar& bar) {
     out.child(folder_button(bar));
     out.child(search_box(ui, bar));
     out.child(bamboo::spacer());
+    if (bar.update && bar.room.show_update) {
+        out.child(update_button(ui, bar));
+        if (!bar.can_run) out.child(div().w(px(kBesideRun)).shrink(0));
+    }
     if (bar.can_run) out.child(run_button(ui, bar).mx(kBesideRun));
     out.child(window_buttons(ui, bar.desktop));
     return out;

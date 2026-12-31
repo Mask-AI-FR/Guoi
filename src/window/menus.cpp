@@ -65,9 +65,16 @@ void open_folder_menu(WindowState& state, float x, float y) {
         items.push_back({.words = name, .icon = "Folder", .run = [&state, folder = folders[i]] { open_folder(state, folder); }});
     }
     items.push_back({});
-    for (look::MenuItem& item : items_of(commands, {{"settings.open", "Settings"}, {"go.command", "Keyboard"}, {"window.about", "Info"}})) {
+    for (look::MenuItem& item : items_of(commands, {{"settings.open", "Settings"}, {"go.command", "Keyboard"}})) {
         items.push_back(std::move(item));
     }
+    const Updater::State update_state = state.updater.state();
+    if (update_state == Updater::State::available || update_state == Updater::State::ready) {
+        items.push_back({.words = state.updater.button_words(),
+                         .icon = update_state == Updater::State::ready ? "ArrowClockwise" : "ArrowDownload",
+                         .run = [&state] { state.updater.act(); }});
+    }
+    for (look::MenuItem& item : items_of(commands, {{"window.about", "Info"}})) items.push_back(std::move(item));
     look::open_menu(x, y, std::move(items));
 }
 

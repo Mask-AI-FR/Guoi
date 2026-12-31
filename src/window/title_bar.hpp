@@ -8,9 +8,18 @@
 #include <bamboo/core/window_extras.hpp>
 
 #include <functional>
+#include <optional>
 #include <string>
 
 namespace guoi::window {
+
+struct UpdateButton {
+    std::string words;
+    std::string icon;
+    std::string tip;
+    bool accent = true; // primary solid pill when ready to act; quiet pill while busy
+    std::function<void()> click;
+};
 
 struct TitleBar {
     std::string folder; // its name; empty when none is open
@@ -21,6 +30,7 @@ struct TitleBar {
     std::string find_keys;
     std::string run_tip;
     std::string choose_tip;
+    std::optional<UpdateButton> update;
     std::function<void(float x, float y)> folder_menu;
     std::function<void()> find;
     std::function<void()> run; // or stop, while it is running

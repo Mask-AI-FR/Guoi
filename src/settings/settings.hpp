@@ -26,6 +26,7 @@ struct Settings {
     bool format_on_save = false;
     bool trim_on_save = false;    // spaces at the end of lines
     bool save_on_leave = false;   // when the window loses the keyboard
+    bool check_updates = true;    // check GitHub Releases for newer versions
     // Command id -> its keys: "Ctrl+K", "Ctrl+Y Ctrl+Shift+Z", or "" for none.
     std::map<std::string, std::string> shortcuts;
     friend bool operator==(const Settings&, const Settings&) = default;

@@ -12,6 +12,7 @@
 namespace guoi::window {
 
 class TextFile;
+class Updater;
 
 class MainWindow {
 public:
@@ -27,11 +28,14 @@ public:
     [[nodiscard]] bool may_close();
     void dropped(const std::vector<std::string>& paths);
     void focus_changed(bool focused);
+    // Schedules a quiet background check against GitHub Releases (called once at app startup).
+    void check_for_updates_on_start();
 
-    // What the tabs say, for tests.
+    // What the tabs say, and the updater, for tests.
     [[nodiscard]] std::vector<std::string> tab_names() const;
     [[nodiscard]] std::string shown_name() const;
     [[nodiscard]] std::vector<TextFile*> texts() const;
+    [[nodiscard]] Updater& updater();
 
 private:
     struct State;

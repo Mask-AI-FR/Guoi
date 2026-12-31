@@ -19,6 +19,7 @@
 #include <bamboo/core/window_corners.hpp>
 #include <bamboo/core/window_extras.hpp>
 
+#include <cstdlib>
 #include <filesystem>
 #include <string_view>
 #include <utility>
@@ -104,14 +105,25 @@ void MainWindow::State::open_files(const std::vector<std::string>& files) {
 
 TitleBar MainWindow::State::title(const Layout& layout) {
     TitleBar out;
+    const Updater::State update_state = now.updater.state();
+    const bool has_update = update_state != Updater::State::idle && update_state != Updater::State::checking;
     out.folder = std::filesystem::path(now.workspace->root()).filename().string();
-    out.room = title_room(now.ui.width(), layout);
+    out.room = title_room(now.ui.width(), layout, has_update);
     out.desktop = bamboo::window_abilities(now.ui);
     out.can_run = !now.workspace->root().empty() || now.workspace->files().current_text();
     out.running = now.runner.running();
     out.find_keys = now.keys.of("go.anything");
     out.run_tip = now.keys.tip(now.runner.tip(), out.running ? "run.stop" : "run.start");
     out.choose_tip = now.keys.tip("Choose what to run", "run.choose");
+    if (has_update) {
+        UpdateButton button;
+        button.words = now.updater.button_words();
+        button.icon = update_state == Updater::State::ready ? "ArrowClockwise" : "ArrowDownload";
+        button.tip = now.updater.button_tip();
+        button.accent = update_state == Updater::State::available || update_state == Updater::State::ready;
+        if (update_state != Updater::State::in_terminal) button.click = [this] { now.updater.act(); };
+        out.update = std::move(button);
+    }
     out.folder_menu = [this](float x, float y) { open_folder_menu(now, x, y); };
     out.find = [this] { now.palette.open(); };
     out.run = [this] { now.runner.running() ? now.runner.stop() : now.runner.start(); };
@@ -252,6 +264,15 @@ void MainWindow::focus_changed(bool focused) {
     settings::check_again();
     workspace.window_came_back();
 }
+
+void MainWindow::check_for_updates_on_start() {
+    if (!settings::current().check_updates || std::getenv("GUOI_NO_UPDATE_CHECK")) return;
+    platform::after(3.0f, m_state->now.lifetime.guard([this] {
+        if (settings::current().check_updates) m_state->now.updater.check(true);
+    }));
+}
+
+Updater& MainWindow::updater() { return m_state->now.updater; }
 
 std::vector<std::string> MainWindow::tab_names() const {
     std::vector<std::string> out;

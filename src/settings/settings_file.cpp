@@ -90,7 +90,8 @@ const std::vector<Entry>& entries() {
         yes_or_no("close_brackets", &Settings::close_brackets),
         yes_or_no("format_on_save", &Settings::format_on_save),
         yes_or_no("trim_on_save", &Settings::trim_on_save),
-        yes_or_no("save_on_leave", &Settings::save_on_leave)};
+        yes_or_no("save_on_leave", &Settings::save_on_leave),
+        yes_or_no("check_updates", &Settings::check_updates)};
     return all;
 }
 

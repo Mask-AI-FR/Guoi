@@ -153,8 +153,9 @@ for three days. You need to be signed in to GitHub.
 
 ## Your code stays with you
 
-- No account, and nothing is reported to anybody. Guoi goes online only when you click: to install smart help, to push and
-  to pull. A helper that would load more by itself says so before you install it.
+- No account, and nothing is reported to anybody. Guoi checks GitHub Releases for new versions (you can turn this off in
+  Settings), and goes online otherwise only when you click: to update Guoi, to install smart help, to push and to pull.
+  A helper that would load more by itself says so before you install it.
 - Opening a folder runs nothing that is inside it.
 - Guoi never asks for a password and never shows one.
 
