@@ -19,7 +19,7 @@
 <p align="center">
   <a href="#what-it-does">What it does</a> &nbsp;&nbsp;
   <a href="#all-kinds-of-code">Languages</a> &nbsp;&nbsp;
-  <a href="#try-it">Try it</a> &nbsp;&nbsp;
+  <a href="#get-it">Get it</a> &nbsp;&nbsp;
   <a href="#shortcuts">Shortcuts</a> &nbsp;&nbsp;
   <a href="#build-it-yourself">Build it</a> &nbsp;&nbsp;
   <a href="docs/ARCHITECTURE.md">How it is made</a>
@@ -36,7 +36,7 @@ Open a folder and start. Guoi is a single C++ program that your graphics card dr
 nothing while nothing changes, so the rest of your computer stays quick.
 
 > [!NOTE]
-> **Guoi is new.** The first version is ready to try, and no release is out yet. Here is how to [get it](#try-it).
+> **Guoi is new,** and its first version is out. Here is how to [get it](#get-it).
 
 ## What it does
 
@@ -104,26 +104,26 @@ on your computer.
 
 Your language is missing? It is [one entry in a list](docs/LANGUAGES.md).
 
-## Try it
+## Get it
 
-GitHub builds the app after every change, and gives it out only when all tests pass.
-
-1. Open the newest [green build](https://github.com/Mask-AI-FR/Guoi/actions/workflows/build.yml?query=branch%3Amain+event%3Apush+is%3Asuccess).
-   You need to be signed in to GitHub.
-2. At the bottom of its page, download the file for your Linux. It stays there for three days.
-3. Unzip it, open a terminal in that folder, and install:
+Download the file for your Linux from the [newest version](https://github.com/Mask-AI-FR/Guoi/releases/latest), open a
+terminal in that folder, and install:
 
 | Your Linux | Download | Install |
 | --- | --- | --- |
-| Arch | `guoi-arch` | `sudo pacman -U guoi-*.pkg.tar.zst` |
-| Debian 13, Ubuntu 24.04, or newer | `guoi-debian` | `sudo apt install ./guoi_*.deb` |
-| Any other | `guoi-linux-x64` | nothing to install: unpack the archive inside and start `bin/guoi` |
+| Arch | `guoi-…-x86_64.pkg.tar.zst` | `sudo pacman -U guoi-*.pkg.tar.zst` |
+| Debian 13, Ubuntu 24.04, or newer | `guoi_…_amd64.deb` | `sudo apt install ./guoi_*.deb` |
+| Any other | `guoi-…-linux-x64.tar.gz` | nothing to install: unpack it and start `bin/guoi` |
 
-The list is empty? Then the newest changes still have to pass. Come back later, or
-[build it yourself](#build-it-yourself).
+To be sure that a download is whole, take `SHA256SUMS` too and run `sha256sum --check --ignore-missing SHA256SUMS`.
 
 It runs on a 64-bit PC with Ubuntu 24.04, or a Linux of the same age or newer. It needs a graphics card with a Vulkan
 driver, and a desktop with X11 or XWayland.
+
+You want the newest changes before the next version? GitHub builds the app after every change, and gives it out only when
+all tests pass. The same three files are at the bottom of the page of each
+[green build](https://github.com/Mask-AI-FR/Guoi/actions/workflows/build.yml?query=branch%3Amain+event%3Apush+is%3Asuccess),
+for three days. You need to be signed in to GitHub.
 
 ## Shortcuts
 

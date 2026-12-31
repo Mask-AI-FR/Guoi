@@ -424,7 +424,10 @@ gets it with spoiled bytes, thousands of times (`tests/support/bad_bytes.hpp`).
 The finished app is then packed three times, and compiled only once: as an
 archive, for Debian (`packaging/debian/`) and for Arch (`packaging/arch/`).
 `packaging/try.sh` installs each package in a clean system and starts Guoi there.
-A version puts the same three files on the Releases page (`release.yml`).
+A version puts the same three files on the Releases page (`release.yml`): change
+the number in `CMakeLists.txt`, wait for a green build of `main`, then push a tag
+with that number, such as `v0.2.0`. It is built from the sources alone, without
+what earlier builds left on GitHub, so it takes longer than a push.
 
 A change can be built and tested there before it is published. It goes along as
 text (up to 60 KB), so no branch and no commit is made, and nothing is packed:
