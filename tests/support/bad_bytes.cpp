@@ -17,7 +17,13 @@ namespace guoi::test {
 namespace {
 
 constexpr std::size_t kLongest = 50'000;
-constexpr double kPatience = 5; // seconds for one text, on GitHub's slowest build
+// Seconds of work for one text, on GitHub's slowest computer. The thread check
+// looks at every step: a text that is read in 0.3 seconds took 5.4 there.
+#if defined(__SANITIZE_THREAD__)
+constexpr double kPatience = 30;
+#else
+constexpr double kPatience = 5;
+#endif
 constexpr std::string_view kDigits = "0123456789";
 
 // Signs that often mean something, letters cut in two, bytes that are none, and
