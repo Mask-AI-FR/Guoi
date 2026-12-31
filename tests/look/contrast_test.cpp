@@ -95,6 +95,16 @@ std::vector<Pair> code_pairs(const look::Tokens& t) {
 
 } // namespace
 
+TEST_CASE("the words of a main button that waits for something are weaker, and can be read") {
+    for (const look::Shade shade : {look::Shade::dark, look::Shade::light}) {
+        look::choose(shade, look::Accent::green);
+        const look::Tokens& t = look::tokens();
+        CHECK(contrast(t.faint, t.raise) >= 4);
+        CHECK(contrast(t.faint, t.pick) >= 3);
+    }
+    look::choose(look::Shade::dark, look::Accent::green);
+}
+
 TEST_CASE("every text can be read on what is behind it") {
     for (const look::Shade shade : {look::Shade::dark, look::Shade::light}) {
         for (const look::Accent accent : {look::Accent::green, look::Accent::blue}) {

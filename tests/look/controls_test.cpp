@@ -2,6 +2,7 @@
 
 #include "keys/keys.hpp"
 #include "look/messages.hpp"
+#include "support/seen.hpp"
 
 #include <doctest/doctest.h>
 
@@ -97,6 +98,19 @@ TEST_CASE("Enter and Space press the control that has the keyboard") {
     stage.press(keys::kTab);
     stage.press(' ');
     CHECK(page.on);
+}
+
+TEST_CASE("the words of a main button that waits for something can be read, in both looks") {
+    for (const look::Shade shade : {look::Shade::dark, look::Shade::light}) {
+        look::choose(shade, look::Accent::green);
+        const look::Button waits{.words = "Commit 2 files", .main = true, .enabled = false, .click = [] {}};
+        test::Stage stage(test::with_overlays([&](bamboo::Ui& ui) { return look::button(ui, waits); }));
+        if (stage.works()) {
+            stage.draw();
+            CHECK(test::painted_in(bamboo::detail::frame(), "Commit 2 files", look::tokens().faint)); // measured in contrast_test.cpp
+        }
+    }
+    look::choose(look::Shade::dark, look::Accent::green);
 }
 
 TEST_CASE("arrows move inside a choice and stop at its ends") {

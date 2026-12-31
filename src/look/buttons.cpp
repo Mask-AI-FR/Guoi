@@ -29,6 +29,12 @@ Paint paint_of(const Button& button) {
         const Color hovered = button.raised ? bamboo::mix(t.pick, t.soft, 0.25f) : t.pick;
         return {behind, hovered, button.risky ? t.error : t.text};
     }
+    // Grey until it can be pressed. Half see-through its words were pale on pale
+    // in the light look, and they are read then: they say what is going to happen.
+    if (!button.enabled) {
+        const Color behind = button.raised ? t.pick : t.raise;
+        return {behind, behind, t.faint};
+    }
     // Darker, not lighter: the white words must stay easy to read.
     const Color behind = button.risky ? t.danger : t.solid;
     return {behind, bamboo::mix(behind, bamboo::colors::black, 0.14f), t.on_solid};
@@ -67,7 +73,8 @@ Element button(Ui& ui, const Button& button) {
     }
     if (!button.words.empty()) out.child(label(button.words, paint.words, button.small ? 12.5f : kTextSize));
     tip(ui, out, button.tip);
-    if (!button.enabled || !button.click) return out.opacity(button.enabled ? 1.0f : 0.45f).border(kFocusBorder, paint.behind);
+    if (!button.enabled && !button.main) out.opacity(0.45f); // the main one has its own colours for that
+    if (!button.enabled || !button.click) return out.border(kFocusBorder, paint.behind);
 
     const std::string key = control_key("button", button.words.empty() ? button.tip : button.words);
     make_control(ui, out, key, button.click);
