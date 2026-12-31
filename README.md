@@ -19,6 +19,7 @@
 <p align="center">
   <a href="#what-it-does">What it does</a> &nbsp;&nbsp;
   <a href="#all-kinds-of-code">Languages</a> &nbsp;&nbsp;
+  <a href="#performance">Performance</a> &nbsp;&nbsp;
   <a href="#get-it">Get it</a> &nbsp;&nbsp;
   <a href="#shortcuts">Shortcuts</a> &nbsp;&nbsp;
   <a href="#build-it-yourself">Build it</a> &nbsp;&nbsp;
@@ -115,6 +116,58 @@ one click for 39, from Python and TypeScript to Terraform and LaTeX, and works f
 on your computer.
 
 Your language is missing? It is [one entry in a list](docs/LANGUAGES.md).
+
+## Performance
+
+Measured head-to-head against [Zed](https://zed.dev) `1.33.0` on Arch Linux (Wayland / niri, Intel Core i5-12600KF, NVIDIA GeForce RTX 4060), with clean isolated profiles, updates/telemetry/LSP disabled, warm shader and OS page cache, averaged over two interleaved runs per scenario (lower is better):
+
+### Memory, startup and load
+
+| Scenario | Metric | Guoi 0.1.1 | Zed 1.33.0 | Ratio |
+| --- | --- | ---: | ---: | ---: |
+| **Empty window** | Window mapped | **158 ms** | 269 ms | 1.7× faster |
+| | Ready (CPU settled) | **282 ms** | 2,329 ms | 8.3× faster |
+| | Settled memory (PSS) | **82.9 MiB** | 291.8 MiB | 3.5× less |
+| | Startup CPU work | **79.8 ms** | 806.5 ms | 10.1× less |
+| **Open folder** (Guoi repo, 1,020 files) | Window mapped | **177 ms** | 250 ms | 1.4× faster |
+| | Ready (CPU settled) | **854 ms** | 2,199 ms | 2.6× faster |
+| | Settled memory (PSS) | **86.5 MiB** | 296.4 MiB | 3.4× less |
+| | Load CPU work | **101.2 ms** | 877.5 ms | 8.7× less |
+| **5 MB C++ file** (154k lines, tree-sitter in both) | Window mapped | **173 ms** | 259 ms | 1.5× faster |
+| | Ready (CPU settled) | **1,847 ms** | 2,573 ms | 1.4× faster |
+| | Settled memory (PSS) | **263.7 MiB** | 644.6 MiB | 2.4× less |
+| | Load CPU work | **1,616 ms** | 2,967 ms | 1.8× less |
+| **35 MB C++ file** (1.07M lines)\* | Window mapped | **171 ms** | 250 ms | 1.5× faster |
+| | Ready (CPU settled) | **830 ms** | 5,691 ms | 6.9× faster |
+| | Settled memory (PSS) | **144.6 MiB** | 1,477.5 MiB | 10.2× less |
+| | Load CPU work | **691 ms** | 7,123 ms | 10.3× less |
+
+### System footprint and trade-offs
+
+| Metric | Guoi 0.1.1 | Zed 1.33.0 |
+| --- | ---: | ---: |
+| Main executable / total install | **9.0 MiB** / **174 MiB** | 239 MiB / 247 MiB |
+| GPU VRAM (Vulkan, RTX 4060) | 56 MiB | 56 MiB |
+| Processes / settled threads | **1** / **12–13** | 2 / 46–88 |
+| Open file descriptors | **61–65** | 182–186 |
+| Idle CPU — empty / folder | **0.15%** / **0.13%** | 0.68% / 0.19% |
+| Idle CPU — 5 MB / 35 MB file open | 0.76% / 0.94% | **0.49%** / **0.36%** |
+| Clean close — empty / folder / 35 MB | **123–124 ms** | 273–321 ms |
+| Clean close — 5 MB C++ file (AST) | 1,174 ms | **350 ms** |
+
+\* **Note on files over 16 MiB:** Guoi intentionally switches from tree-sitter to its fast lexical scanner above 16 MiB so very large files stay responsive and light; Zed runs full tree-sitter AST highlighting across all 1.07M lines of the 35 MB file.
+
+<details>
+<summary>How it was measured</summary>
+<br>
+
+- **Isolation:** Each run used fresh temporary `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_STATE_HOME`, and `XDG_CACHE_HOME` directories (plus `--user-data-dir` for Zed), seeded only with warmed GPU shader caches after an untimed warmup pass. Update checks, telemetry, and language servers were disabled in both editors.
+- **Window mapped:** Elapsed monotonic time from process launch until the compositor (`niri msg -j event-stream`) reported `WindowOpenedOrChanged`.
+- **Ready (CPU settled):** First timestamp where total process-tree CPU usage stayed below 2% for 400 ms with no subsequent burst.
+- **Memory & GPU:** Total process-tree Proportional Set Size (`Pss + SwapPss` from `/proc/<pid>/smaps_rollup`, summing main and child processes) after settling; per-PID VRAM from `nvidia-smi -q -d PIDS`.
+- **CPU work & idle CPU:** Summed across all threads in the process tree from `/proc/<pid>/task/*/schedstat` (nanosecond resolution); idle CPU measured over a 4-second quiet window after settling.
+
+</details>
 
 ## Get it
 
