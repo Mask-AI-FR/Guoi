@@ -3,7 +3,7 @@
 #pragma once
 
 #include "keys/keys.hpp"
-#include "look/tokens.hpp"
+#include "look/themes.hpp"
 
 #include <functional>
 #include <map>
@@ -16,7 +16,8 @@ enum class Theme { system, dark, light };
 
 struct Settings {
     Theme theme = Theme::dark;
-    look::Accent accent = look::Accent::green;
+    std::string dark_theme = std::string(look::kDefaultDark);
+    std::string light_theme = std::string(look::kDefaultLight);
     float code_size = 13;
     float terminal_size = 13;
     bool smart_help = true;       // language servers
@@ -34,6 +35,8 @@ struct Settings {
 // Dark or light, now. Theme::system is answered already: the desktop is asked
 // in the background and the listeners run when it changes its mind.
 [[nodiscard]] look::Shade shade();
+// The theme id to use now: dark_theme or light_theme, following shade().
+[[nodiscard]] const std::string& theme_id();
 // Reads the file. Called once at the start, and when the file changes.
 void load();
 // An app that the desktop starts does not know every folder with programs, the

@@ -19,7 +19,7 @@ int main() {
     guoi::settings::load();
     // GUOI_LIGHT=1 opens it in light colours.
     if (std::getenv("GUOI_LIGHT")) guoi::settings::change([](guoi::settings::Settings& now) { now.theme = guoi::settings::Theme::light; });
-    const auto follow = [](const guoi::settings::Settings& now) { guoi::look::choose(guoi::settings::shade(), now.accent); };
+    const auto follow = [](const guoi::settings::Settings&) { guoi::look::choose(guoi::settings::theme_id()); };
     guoi::settings::listen(follow);
     bool first = true;
     const int result = guoi::test::run_trial({.build = [&](bamboo::Ui& ui) {

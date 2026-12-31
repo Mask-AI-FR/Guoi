@@ -32,6 +32,18 @@ Pictures and fonts
   Inter                        the font for words                OFL-1.1
   Obel Mono                    the font for code                 OFL-1.1
 
+Themes
+
+  Tokyo Night          Enkia                                     MIT
+  Catppuccin           Catppuccin (Mocha and Latte)              MIT
+  Dracula              Dracula Theme                             MIT
+  One Dark             GitHub Inc. (Atom One Dark)               MIT
+  Gruvbox              Pavel Pertsev (morhetz)                   MIT
+  Nord                 Sven Greb                                 MIT
+  Rosé Pine            Rosé Pine                                 MIT
+  Everforest           sainnhe                                   MIT
+  GitHub Light         Primer (GitHub)                           MIT
+
 Language parsers
 
   One small tree-sitter library for each language, made by many people and

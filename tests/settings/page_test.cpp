@@ -47,7 +47,7 @@ bamboo::Element opened_page(bamboo::Ui& ui, bool& opened) {
 }
 
 // Tall enough for the whole page: nothing has to be scrolled.
-constexpr int kTall = 1700;
+constexpr int kTall = 2300;
 
 // From a heading down to what follows it. Counted from the letters: a heading
 // without enough room is less high than they are, and they stand on what follows.
@@ -63,12 +63,12 @@ TEST_CASE("a click on the settings page works at once") {
     look::close_overlays();
     test::Stage stage(page, 900, kTall);
     if (!stage.works()) return;
-    REQUIRE(stage.click("Light"));
+    REQUIRE(stage.click("Guoi Light"));
     CHECK(settings::current().theme == settings::Theme::light);
-    CHECK(stage.click("Like the desktop"));
+    CHECK(stage.click("On"));
     CHECK(settings::current().theme == settings::Theme::system);
-    CHECK(stage.click("Blue"));
-    CHECK(settings::current().accent == look::Accent::blue);
+    CHECK(stage.click("Tokyo Night"));
+    CHECK(settings::current().dark_theme == "tokyo-night");
     CHECK(stage.click("Close brackets and quotes"));
     CHECK_FALSE(settings::current().close_brackets);
     CHECK(stage.click("Close brackets and quotes"));
@@ -80,7 +80,7 @@ TEST_CASE("a click on the settings page works at once") {
 TEST_CASE("every heading keeps its room, and so does the end of the page, whatever needs two lines") {
     const test::OwnFolder folder;
     look::close_overlays();
-    const std::vector<std::pair<std::string, std::string>> parts = {{"Look", "Colours"}, {"Writing", "Suggestions while typing"}, {"Shortcuts", "Find a command, or keys such as Ctrl K"}, {"Languages", "It helps with what you write"}};
+    const std::vector<std::pair<std::string, std::string>> parts = {{"Look", "Dark"}, {"Writing", "Suggestions while typing"}, {"Shortcuts", "Find a command, or keys such as Ctrl K"}, {"Languages", "It helps with what you write"}};
     for (const int width : {1280, 700}) {
         CAPTURE(width);
         bool opened = false;
@@ -195,13 +195,13 @@ TEST_CASE("everything on the page is reached with the keyboard") {
     test::Stage stage(page, 900, kTall);
     if (!stage.works()) return;
     std::vector<std::string> stops;
-    for (int i = 0; i < 40; ++i) {
+    for (int i = 0; i < 60; ++i) {
         stage.press(keys::kTab);
         const std::string now = stage.keyboard();
         if (!stops.empty() && now == stops.front()) break;
         stops.push_back(now);
     }
-    CHECK(stops.size() == 18); // the page, the file, three parts, two choices, four for the sizes, six boxes, the search
+    CHECK(stops.size() == 33); // the page, the file, three parts, 16 theme cards, Follow the desktop, four for the sizes, six boxes, the search
     CHECK(std::ranges::count(stops, std::string("settings/search")) == 1);
 }
 
@@ -212,23 +212,24 @@ TEST_CASE("the page has the keyboard when it opens: it moves with the arrows, an
     test::Stage stage([&opened](bamboo::Ui& ui) { return opened_page(ui, opened); }, 900, 600);
     if (!stage.works()) return;
     stage.press(keys::kHome); // bamboui remembers how far another test scrolled
-    const float top = stage.place_of("Accent colour").y;
+    const float top = stage.place_of("Guoi Dark").y;
     stage.press(keys::kDown);
-    CHECK(stage.place_of("Accent colour").y == doctest::Approx(top - 60));
+    CHECK(stage.place_of("Guoi Dark").y == doctest::Approx(top - 60));
     stage.press(keys::kUp);
-    CHECK(stage.place_of("Accent colour").y == doctest::Approx(top));
+    CHECK(stage.place_of("Guoi Dark").y == doctest::Approx(top));
     CHECK_FALSE(stage.shows("Save when I go to another window"));
     stage.press(keys::kPageDown);
+    stage.press(keys::kPageDown);
     CHECK(stage.shows("Save when I go to another window"));
-    CHECK_FALSE(stage.shows("Accent colour"));
+    CHECK_FALSE(stage.shows("Guoi Dark"));
     stage.press(keys::kEnd);
     CHECK_FALSE(stage.shows("Save when I go to another window"));
     stage.press(keys::kHome);
-    CHECK(stage.place_of("Accent colour").y == doctest::Approx(top));
+    CHECK(stage.place_of("Guoi Dark").y == doctest::Approx(top));
     stage.press(keys::kTab);
     CHECK(stage.keyboard() == "look/button/Open settings.json");
     stage.press(keys::kPageDown); // no use for the button, so the page takes it
-    CHECK_FALSE(stage.shows("Accent colour"));
+    CHECK_FALSE(stage.shows("Guoi Dark"));
 }
 
 TEST_CASE("the words under the title lead to the parts of the page") {

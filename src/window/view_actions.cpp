@@ -1,5 +1,6 @@
 #include "window/view_actions.hpp"
 
+#include "look/themes.hpp"
 #include "look/tokens.hpp"
 #include "platform/tasks.hpp"
 #include "settings/settings.hpp"
@@ -102,7 +103,40 @@ void switch_colours() {
     });
 }
 
-void use_chosen_colours() { look::choose(settings::shade(), settings::current().accent); }
+void choose_theme(WindowState& state) {
+    const std::string& active = settings::theme_id();
+    std::vector<PaletteRow> rows;
+    int start = 0;
+    for (const look::Theme& theme : look::themes()) {
+        if (theme.id == active) start = static_cast<int>(rows.size());
+        PaletteRow row;
+        row.words = std::string(theme.name);
+        row.icon = theme.shade == look::Shade::dark ? "Moon" : "Brightness";
+        row.place = theme.shade == look::Shade::dark ? "Dark" : "Light";
+        if (theme.id == active) row.note = "now";
+        row.look = [id = theme.id] {
+            look::choose(id);
+            platform::repaint();
+        };
+        row.run = [id = theme.id, shade = theme.shade] {
+            settings::change([id, shade](settings::Settings& next) {
+                if (shade == look::Shade::dark) next.dark_theme = std::string(id);
+                else next.light_theme = std::string(id);
+                if (next.theme != settings::Theme::system || settings::shade() != shade) {
+                    next.theme = shade == look::Shade::dark ? settings::Theme::dark : settings::Theme::light;
+                }
+            });
+            use_chosen_colours();
+        };
+        rows.push_back(std::move(row));
+    }
+    state.palette.choose("Change the theme", std::move(rows), start, [] {
+        use_chosen_colours();
+        platform::repaint();
+    });
+}
+
+void use_chosen_colours() { look::choose(settings::theme_id()); }
 
 void follow_settings(WindowState& state) {
     const auto follow = state.lifetime.guard([&state](const settings::Settings&) {

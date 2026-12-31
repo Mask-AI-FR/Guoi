@@ -1,5 +1,6 @@
 // Every text of the app can be read: at least 4.5 to 1 between the words and
-// what is behind them, for both shades and both accent colours.
+// what is behind them, in every built-in theme.
+#include "look/themes.hpp"
 #include "look/tokens.hpp"
 
 #include <doctest/doctest.h>
@@ -66,6 +67,8 @@ std::vector<Pair> pairs(const look::Tokens& t) {
     add("main button", t.on_solid, t.solid);
     add("main button under the pointer", t.on_solid, bamboo::mix(t.solid, bamboo::colors::black, 0.14f));
     add("deleting button", t.on_solid, t.danger);
+    add("added sign on frame", t.added_sign, t.frame);
+    add("added sign on raise", t.added_sign, t.raise);
     add("added sign", t.added_sign, on(t.slab, t.added));
     add("removed sign", t.removed_sign, on(t.slab, t.removed));
     return out;
@@ -75,13 +78,16 @@ std::vector<Pair> pairs(const look::Tokens& t) {
 std::vector<Pair> code_pairs(const look::Tokens& t) {
     using syntax::Kind;
     std::vector<Pair> out;
-    const std::vector<std::pair<std::string, Kind>> kinds = {{"keyword", Kind::keyword}, {"function", Kind::function}, {"type", Kind::type},
-        {"string", Kind::string}, {"number", Kind::number}, {"tag", Kind::tag}, {"comment", Kind::comment}, {"plain", Kind::plain}};
+    const std::vector<std::pair<std::string, Kind>> kinds = {
+        {"keyword", Kind::keyword}, {"function", Kind::function}, {"type", Kind::type}, {"string", Kind::string},
+        {"number", Kind::number}, {"constant", Kind::constant}, {"parameter", Kind::parameter}, {"property", Kind::property},
+        {"variable", Kind::variable}, {"tag", Kind::tag}, {"attribute", Kind::attribute}, {"decorator", Kind::decorator},
+        {"punctuation", Kind::punctuation}, {"comment", Kind::comment}, {"plain", Kind::plain}};
     for (const auto& [name, kind] : kinds) {
         const Color words = look::code_colour(kind);
         out.push_back({name + " on slab", words, t.slab});
-        if (kind == Kind::comment) continue; // weak on purpose: 4.5 on the slab is enough
         out.push_back({name + " on the line of the caret", words, on(t.slab, t.band)});
+        if (kind == Kind::comment) continue; // weak on purpose: 4.5 on slab and caret band is enough
         out.push_back({name + " on an added line", words, on(t.slab, t.added)});
         out.push_back({name + " on a removed line", words, on(t.slab, t.removed)});
         out.push_back({name + " in another place of the word", words, on(t.slab, t.same)});
@@ -96,29 +102,27 @@ std::vector<Pair> code_pairs(const look::Tokens& t) {
 } // namespace
 
 TEST_CASE("the words of a main button that waits for something are weaker, and can be read") {
-    for (const look::Shade shade : {look::Shade::dark, look::Shade::light}) {
-        look::choose(shade, look::Accent::green);
+    for (const look::Theme& theme : look::themes()) {
+        look::choose(theme.id);
+        CAPTURE(theme.name);
         const look::Tokens& t = look::tokens();
         CHECK(contrast(t.faint, t.raise) >= 4);
         CHECK(contrast(t.faint, t.pick) >= 3);
     }
-    look::choose(look::Shade::dark, look::Accent::green);
+    look::choose(look::kDefaultDark);
 }
 
 TEST_CASE("every text can be read on what is behind it") {
-    for (const look::Shade shade : {look::Shade::dark, look::Shade::light}) {
-        for (const look::Accent accent : {look::Accent::green, look::Accent::blue}) {
-            look::choose(shade, accent);
-            CAPTURE(shade == look::Shade::dark ? "dark" : "light");
-            CAPTURE(accent == look::Accent::green ? "green" : "blue");
-            std::vector<Pair> all = pairs(look::tokens());
-            const std::vector<Pair> code = code_pairs(look::tokens());
-            all.insert(all.end(), code.begin(), code.end());
-            for (const Pair& pair : all) {
-                const double found = contrast(pair.words, pair.behind);
-                CHECK_MESSAGE(found >= kReadable, pair.what << ": " << found);
-            }
+    for (const look::Theme& theme : look::themes()) {
+        look::choose(theme.id);
+        CAPTURE(theme.name);
+        std::vector<Pair> all = pairs(look::tokens());
+        const std::vector<Pair> code = code_pairs(look::tokens());
+        all.insert(all.end(), code.begin(), code.end());
+        for (const Pair& pair : all) {
+            const double found = contrast(pair.words, pair.behind);
+            CHECK_MESSAGE(found >= kReadable, pair.what << ": " << found);
         }
     }
-    look::choose(look::Shade::dark, look::Accent::green);
+    look::choose(look::kDefaultDark);
 }

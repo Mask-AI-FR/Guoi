@@ -75,6 +75,10 @@ look::Shade shade() {
     return light ? look::Shade::light : look::Shade::dark;
 }
 
+const std::string& theme_id() {
+    return shade() == look::Shade::light ? state().now.light_theme : state().now.dark_theme;
+}
+
 std::string file_path() { return (platform::config_folder() / "settings.json").string(); }
 
 void load() {

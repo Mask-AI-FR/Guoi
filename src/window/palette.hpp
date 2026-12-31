@@ -37,8 +37,9 @@ public:
 
     // `start` is what stands in the field already: "", ">", "@" or ":".
     void open(const std::string& start = {});
-    // Any other list to choose from; typing narrows it.
-    void choose(const std::string& title, std::vector<PaletteRow> rows);
+    // Any other list to choose from; typing narrows it. `chosen` is highlighted
+    // at the start, and `cancel` runs if the list closes without a choice.
+    void choose(const std::string& title, std::vector<PaletteRow> rows, int chosen = 0, std::function<void()> cancel = {});
     void close();
     [[nodiscard]] bool is_open() const { return m_open; }
 
@@ -46,12 +47,13 @@ public:
     [[nodiscard]] bamboo::Element build(bamboo::Ui& ui, float left);
 
 private:
-    void show(const std::string& start);
+    void show(const std::string& start, int chosen = 0);
     void typed(const std::string& text);
-    void collect();
+    void collect(int initial = 0);
     void collect_anything(const std::string& words);
     void found(int question, const std::string& words, const Hooks::Found& files);
     void set_rows(std::vector<PaletteRow> rows, int chosen = 0);
+    void preview();
     void open_found(const std::string& path, const std::optional<text::Range>& at);
     [[nodiscard]] int row_around_caret() const;
     [[nodiscard]] std::string nothing_here() const;
@@ -71,6 +73,7 @@ private:
     std::string m_text;
     std::string m_title;             // of a list to choose from
     std::vector<PaletteRow> m_given; // that list
+    std::function<void()> m_cancel;  // undoes a live preview when closed without choosing
     std::vector<PaletteRow> m_rows;  // what is shown
     int m_chosen = 0;
     int m_question = 0;          // only the answer to the newest one counts

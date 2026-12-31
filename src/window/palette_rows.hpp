@@ -25,6 +25,7 @@ struct PaletteRow {
     std::vector<std::pair<std::size_t, std::size_t>> marks; // parts of `words` that were typed
     int depth = 0;     // of a function inside a class
     std::function<void()> run;
+    std::function<void()> look; // runs while this row is highlighted, for a live preview
 };
 
 // The first sign says what is looked for: ">save", "@total", ":12".

@@ -1,3 +1,4 @@
+#include "look/themes.hpp"
 #include "look/tokens.hpp"
 #include "terminal/colours.hpp"
 #include "terminal/row_letters.hpp"
@@ -19,10 +20,10 @@ bool same(bamboo::Color a, bamboo::Color b) { return a.r == b.r && a.g == b.g &&
 
 // The colours of the app are the same for all tests; this gives them back.
 struct Colours {
-    look::Shade shade = look::shade();
-    look::Accent accent = look::accent();
-    explicit Colours(look::Shade now) { look::choose(now, look::Accent::green); }
-    ~Colours() { look::choose(shade, accent); }
+    std::string before = std::string(look::theme_id());
+    explicit Colours(std::string_view id) { look::choose(id); }
+    explicit Colours(look::Shade now) { look::choose(now == look::Shade::dark ? look::kDefaultDark : look::kDefaultLight); }
+    ~Colours() { look::choose(before); }
 };
 
 // The worst of everything a program can ask for by number.
@@ -44,16 +45,18 @@ float hardest_to_read(bool swapped) {
 } // namespace
 
 TEST_CASE("whatever colours a program chooses, its words can be read") {
-    for (const look::Shade shade : {look::Shade::dark, look::Shade::light}) {
-        const Colours now(shade);
+    for (const look::Theme& theme : look::themes()) {
+        CAPTURE(theme.name);
+        const Colours now(theme.id);
         CHECK(hardest_to_read(false) >= 4.4f); // 4.5, less what is lost in whole numbers
         CHECK(hardest_to_read(true) >= 4.4f);
     }
 }
 
 TEST_CASE("weak words are weaker than others, and can still be read") {
-    for (const look::Shade shade : {look::Shade::dark, look::Shade::light}) {
-        const Colours now(shade);
+    for (const look::Theme& theme : look::themes()) {
+        CAPTURE(theme.name);
+        const Colours now(theme.id);
         Style style;
         const float usual = look::contrast(paint_of(style).letters, look::tokens().slab);
         style.weak = true;

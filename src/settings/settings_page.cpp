@@ -4,6 +4,7 @@
 
 #include "look/widgets.hpp"
 #include "settings/shortcuts_view.hpp"
+#include "settings/theme_cards.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -95,15 +96,14 @@ Element sample() {
 Element look_group(Ui& ui) {
     const Settings& now = current();
     Element out = part("Look");
-    // In the order of the words; Theme has another one.
-    const std::vector<Theme> themes = {Theme::dark, Theme::light, Theme::system};
-    const int theme = static_cast<int>(std::ranges::find(themes, now.theme) - themes.begin());
-    out.child(line("Colours", look::choice(ui, {"Dark", "Light", "Like the desktop"}, theme, [themes](int at) {
-        change([&](Settings& next) { next.theme = themes[static_cast<std::size_t>(at)]; });
-    })));
-    out.child(line("Accent colour", look::choice(ui, {"Green", "Blue"}, now.accent == look::Accent::green ? 0 : 1, [](int at) {
-        change([&](Settings& next) { next.accent = at == 0 ? look::Accent::green : look::Accent::blue; });
-    })));
+    out.child(theme_cards(ui));
+    out.child(line("Follow the desktop, with one dark and one light theme",
+                   look::choice(ui, {"Off", "On"}, now.theme == Theme::system ? 1 : 0, [](int at) {
+                       change([at](Settings& next) {
+                           if (at == 1) next.theme = Theme::system;
+                           else next.theme = shade() == look::Shade::light ? Theme::light : Theme::dark;
+                       });
+                   })));
     out.child(line("Size of the code", size_control(ui, &Settings::code_size, "code")));
     out.child(line("Size in the terminal", size_control(ui, &Settings::terminal_size, "text in the terminal")));
     return out.child(div().h(px(8))).child(sample());

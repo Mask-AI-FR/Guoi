@@ -35,23 +35,26 @@ constexpr std::size_t kLately = 12;
 // ── Opening and closing ────────────────────────────────────────────────────
 
 void Palette::open(const std::string& start) {
+    if (const auto cancel = std::exchange(m_cancel, {})) cancel();
     m_title.clear();
     m_given.clear();
     show(start);
 }
 
-void Palette::choose(const std::string& title, std::vector<PaletteRow> rows) {
+void Palette::choose(const std::string& title, std::vector<PaletteRow> rows, int chosen, std::function<void()> cancel) {
+    if (const auto before = std::exchange(m_cancel, {})) before();
     m_title = title;
     m_given = std::move(rows);
-    show({});
+    m_cancel = std::move(cancel);
+    show({}, chosen);
 }
 
-void Palette::show(const std::string& start) {
+void Palette::show(const std::string& start, int chosen) {
     m_open = true;
     m_placed = false;
     m_text = start;
     m_enter_waits = false;
-    collect();
+    collect(chosen);
     look::hold_typing(); // Enter in one list can open the next one
     platform::repaint();
 }
@@ -61,7 +64,9 @@ void Palette::close() {
     m_open = false;
     ++m_question;
     m_rows.clear();
+    const auto cancel = std::exchange(m_cancel, {});
     if (m_placed) look::give_keyboard_back();
+    if (cancel) cancel();
     platform::repaint();
 }
 
@@ -73,11 +78,11 @@ void Palette::typed(const std::string& text) {
     collect();
 }
 
-void Palette::collect() {
+void Palette::collect(int initial) {
     ++m_question;
     m_waiting = false;
     const Typed wish = read_typed(m_text);
-    if (!m_title.empty()) return set_rows(fitting_rows(m_text, m_given));
+    if (!m_title.empty()) return set_rows(fitting_rows(m_text, m_given), m_text.empty() ? initial : 0);
     TextFile* file = m_hooks.text();
     const auto go = [file = file ? file->weak_from_this() : std::weak_ptr<TextFile>(), open = m_hooks.open](text::Range range) {
         const auto here = file.lock();
@@ -136,7 +141,16 @@ void Palette::set_rows(std::vector<PaletteRow> rows, int chosen) {
     m_rows = std::move(rows);
     m_chosen = std::clamp(chosen, 0, std::max(0, static_cast<int>(m_rows.size()) - 1));
     m_reveal = true;
+    preview();
     platform::repaint();
+}
+
+void Palette::preview() {
+    if (m_chosen >= 0 && m_chosen < static_cast<int>(m_rows.size())) {
+        if (const auto& look = m_rows[static_cast<std::size_t>(m_chosen)].look) look();
+    } else if (m_cancel) {
+        m_cancel();
+    }
 }
 
 int Palette::row_around_caret() const {
@@ -191,6 +205,7 @@ void Palette::step(int by) {
     if (by == 1 || by == -1) m_chosen = (m_chosen + by + count) % count;
     else m_chosen = std::clamp(m_chosen + by, 0, count - 1);
     m_reveal = true;
+    preview();
     platform::repaint();
 }
 
@@ -198,6 +213,7 @@ void Palette::run(int row) {
     if (row < 0 || row >= static_cast<int>(m_rows.size())) return;
     const std::function<void()> what = m_rows[static_cast<std::size_t>(row)].run;
     // Closed first: what runs may open the next question, or move the keyboard.
+    m_cancel = {};
     close();
     if (what) what();
 }
@@ -233,6 +249,7 @@ Element Palette::row_view(Ui& ui, int number) {
     return std::move(out.on_hover_enter([this, &ui, number] {
         if (!m_open || !m_pointer.moved(ui) || m_chosen == number) return;
         m_chosen = number;
+        preview();
         platform::repaint();
     }));
 }
@@ -240,7 +257,10 @@ Element Palette::row_view(Ui& ui, int number) {
 Element Palette::rows_view(Ui& ui, float most_height) {
     const auto count = static_cast<float>(std::min(static_cast<int>(m_rows.size()), kRowsShown));
     const float height = std::min(count * look::kRow, most_height);
-    if (std::exchange(m_reveal, false)) m_list.reveal(ui, static_cast<std::size_t>(m_chosen), m_rows.size());
+    if (m_reveal) {
+        m_list.reveal(ui, static_cast<std::size_t>(m_chosen), m_rows.size());
+        if (m_rows.size() <= 2 || m_list.rows_per_page() > 1 || height < 2 * look::kRow) m_reveal = false;
+    }
     Element list = m_list.build(ui, m_rows.size(), [this, &ui](std::size_t number) { return row_view(ui, static_cast<int>(number)); });
     return div().flex_col().h(px(height)).shrink(0).child(std::move(list));
 }

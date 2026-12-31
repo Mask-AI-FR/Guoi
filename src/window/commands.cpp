@@ -102,6 +102,7 @@ void add_view_commands(List& list) {
         file.set_wraps(!file.wraps());
     }, has_text);
     list.add("view.colours", "Switch between dark and light", {}, [](WindowState&) { switch_colours(); });
+    list.add("view.theme", "Change the theme", {}, choose_theme);
 }
 
 void add_window_commands(List& list) {

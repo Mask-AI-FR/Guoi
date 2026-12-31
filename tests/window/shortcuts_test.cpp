@@ -83,10 +83,10 @@ TEST_CASE("the settings have the keyboard as soon as they open") {
     test::WholeWindow window({{"main.py", "print(1)\n"}});
     if (!window.works()) return;
     window.press(',', keys::kCtrl);
-    REQUIRE(window.shows("Colours"));
+    REQUIRE(window.shows("Guoi Dark"));
     for (int i = 0; i < 3; ++i) window.press(keys::kPageDown);
     INFO(window.stage().words());
-    CHECK_FALSE(window.shows("Colours"));
+    CHECK_FALSE(window.shows("Guoi Dark"));
 }
 
 TEST_CASE("keys are shown the way people read them") {

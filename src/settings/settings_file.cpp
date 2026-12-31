@@ -66,10 +66,23 @@ Entry one_of(const char* name, T Settings::* place, std::vector<std::pair<const 
             }};
 }
 
+Entry theme_name(const char* name, std::string Settings::* place, look::Shade wanted) {
+    return {name,
+            [place, wanted](const json::Value& value, Settings& out) {
+                if (!value.is_string()) return false;
+                const look::Theme* found = look::find_theme(value.as_string());
+                if (!found || found->shade != wanted) return false;
+                out.*place = found->id;
+                return true;
+            },
+            [place](const Settings& from) { return json::Value(from.*place); }};
+}
+
 const std::vector<Entry>& entries() {
     static const std::vector<Entry> all = {
         one_of<Theme>("theme", &Settings::theme, {{"dark", Theme::dark}, {"light", Theme::light}, {"system", Theme::system}}),
-        one_of<look::Accent>("accent", &Settings::accent, {{"green", look::Accent::green}, {"blue", look::Accent::blue}}),
+        theme_name("dark_theme", &Settings::dark_theme, look::Shade::dark),
+        theme_name("light_theme", &Settings::light_theme, look::Shade::light),
         size("code_size", &Settings::code_size),
         size("terminal_size", &Settings::terminal_size),
         yes_or_no("smart_help", &Settings::smart_help),

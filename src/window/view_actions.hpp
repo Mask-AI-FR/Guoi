@@ -25,6 +25,7 @@ void show_changes(WindowState& state);
 
 void zoom(WindowState& state, int steps); // 0: back to the usual size
 void switch_colours();
+void choose_theme(WindowState& state);
 void use_chosen_colours();
 // Colours and sizes as the settings say. Call it once for a window.
 void follow_settings(WindowState& state);

@@ -45,18 +45,31 @@ TEST_CASE("what somebody else wrote in the meantime is not lost") {
     folder.write("{\n  \"code_size\": 15\n}\n");
     settings::load();
     folder.write("{\n  \"code_size\": 15,\n  \"note\": \"new\"\n}\n");
-    settings::change([](Settings& now) { now.accent = look::Accent::blue; });
-    CHECK(folder.text() == "{\n  \"code_size\": 15,\n  \"note\": \"new\",\n  \"accent\": \"blue\"\n}\n");
+    settings::change([](Settings& now) { now.dark_theme = "tokyo-night"; });
+    CHECK(folder.text() == "{\n  \"code_size\": 15,\n  \"note\": \"new\",\n  \"dark_theme\": \"tokyo-night\"\n}\n");
 }
 
 TEST_CASE("wrong values give the usual ones and are named") {
-    const settings::Reading reading = settings::read_settings(R"({"theme": "purple", "code_size": 500, "smart_help": "yes", "accent": "blue", "shortcuts": {"a": "Ctrl+", "b": "F5"}})");
+    const settings::Reading reading = settings::read_settings(
+        R"({"theme": "purple", "dark_theme": "rice", "light_theme": "dracula", "code_size": 500, "smart_help": "yes", "accent": "blue", "shortcuts": {"a": "Ctrl+", "b": "F5"}})");
     CHECK(reading.mistake.empty());
-    CHECK(reading.wrong == std::vector<std::string>{"theme", "code_size", "smart_help", "shortcuts: a"});
+    CHECK(reading.wrong == std::vector<std::string>{"theme", "dark_theme", "light_theme", "code_size", "smart_help", "shortcuts: a"});
     Settings expected;
-    expected.accent = look::Accent::blue;
     expected.shortcuts["b"] = "F5";
     CHECK(reading.settings == expected);
+}
+
+TEST_CASE("old settings with accent keep working without complaints") {
+    const test::OwnFolder folder;
+    folder.write("{\n  \"theme\": \"dark\",\n  \"accent\": \"blue\"\n}\n");
+    const settings::Reading reading = settings::read_settings(folder.text());
+    CHECK(reading.mistake.empty());
+    CHECK(reading.wrong.empty());
+    CHECK(reading.settings.dark_theme == look::kDefaultDark);
+    CHECK(reading.settings.light_theme == look::kDefaultLight);
+    settings::load();
+    settings::change([](Settings& now) { now.dark_theme = "maskai"; });
+    CHECK(folder.text() == "{\n  \"theme\": \"dark\",\n  \"accent\": \"blue\",\n  \"dark_theme\": \"maskai\"\n}\n");
 }
 
 TEST_CASE("a file with a mistake is never written over") {
@@ -126,10 +139,17 @@ TEST_CASE("the answer of the desktop is understood") {
 
 TEST_CASE("like the desktop starts with the last answer") {
     const test::OwnFolder folder;
-    settings::change([](Settings& now) { now.theme = settings::Theme::system; });
+    settings::change([](Settings& now) {
+        now.theme = settings::Theme::system;
+        now.dark_theme = "nord";
+        now.light_theme = "rice";
+    });
     CHECK(settings::shade() == look::Shade::dark);
+    CHECK(settings::theme_id() == "nord");
     settings::remembered().light_desktop = true;
     CHECK(settings::shade() == look::Shade::light);
+    CHECK(settings::theme_id() == "rice");
     settings::change([](Settings& now) { now.theme = settings::Theme::dark; });
     CHECK(settings::shade() == look::Shade::dark);
+    CHECK(settings::theme_id() == "nord");
 }

@@ -394,3 +394,40 @@ TEST_CASE("a new tab is completely on the screen, however many there are") {
         CHECK(place.x + place.w < 1280 - 10);
     }
 }
+
+TEST_CASE("Change the theme previews each theme live, Escape puts the old one back, and Enter keeps it") {
+    test::WholeWindow window(kBakery);
+    if (!window.works()) return;
+    REQUIRE(look::theme_id() == "guoi-dark");
+
+    window.press('P', kCtrlShift);
+    window.type("Change the theme");
+    window.press(keys::kEnter);
+    REQUIRE(window.shows("MaskAI"));
+    CHECK(look::theme_id() == "guoi-dark");
+
+    // Moving down previews the next theme without saving it.
+    window.press(keys::kDown);
+    CHECK(look::theme_id() == "maskai");
+    CHECK(settings::current().dark_theme == "guoi-dark");
+
+    // Escape closes the list and restores the real theme.
+    window.press(keys::kEscape);
+    CHECK(look::theme_id() == "guoi-dark");
+    CHECK(settings::current().dark_theme == "guoi-dark");
+
+    // Typing narrows and previews; no match falls back; Enter saves the chosen one.
+    window.press('P', kCtrlShift);
+    window.type("Change the theme");
+    window.press(keys::kEnter);
+    window.type("rice");
+    CHECK(look::theme_id() == "rice");
+    window.type("zzz");
+    CHECK(look::theme_id() == "guoi-dark");
+    for (int i = 0; i < 3; ++i) window.press(keys::kBackspace);
+    CHECK(look::theme_id() == "rice");
+    window.press(keys::kEnter);
+    CHECK(look::theme_id() == "rice");
+    CHECK(settings::current().theme == settings::Theme::light);
+    CHECK(settings::current().light_theme == "rice");
+}

@@ -6,6 +6,7 @@
 #include "text/columns.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <cmath>
 #include <utility>
@@ -67,6 +68,26 @@ Element keyboard_ring(float corners) {
     return div().absolute().left(0).top(0).right(0).bottom(0).rounded(corners).border(kFocusBorder, tokens().here).ignore_pointer();
 }
 
+// Counts such as "+14 −11" show what came in green and what went in red.
+// A bare "+" (as in the shortcut "Ctrl +") stays quiet.
+Element note_view(const std::string& text, Color weak) {
+    const Tokens& t = tokens();
+    Element out = label(text, weak, 11.5f).shrink(0);
+    std::vector<bamboo::TextRun> runs;
+    bool coloured = false;
+    for (std::size_t at = 0; at < text.size();) {
+        const std::size_t space = text.find(' ', at);
+        const std::size_t end = space == std::string::npos ? text.size() : space + 1;
+        const std::string part = text.substr(at, end - at);
+        const bool added = part.size() > 1 && part[0] == '+' && std::isdigit(static_cast<unsigned char>(part[1]));
+        const bool removed = part.size() > 3 && part.starts_with("\u2212") && std::isdigit(static_cast<unsigned char>(part[3]));
+        coloured = coloured || added || removed;
+        runs.push_back({.text = text::all_seen(part), .color = added ? t.added_sign : removed ? t.removed_sign : weak});
+        at = end;
+    }
+    return coloured ? Element(out.text_runs(std::move(runs))) : out;
+}
+
 // From left to right: the drawing, the words, their place and the note.
 void add_parts(Element& out, const Row& row) {
     const Tokens& t = tokens();
@@ -74,11 +95,12 @@ void add_parts(Element& out, const Row& row) {
     const Color words = row.chosen || row.raised ? t.text : at_rest;
     const Color weak = row.chosen || row.raised ? t.soft : t.faint; // faint is too weak on a raised surface
     const float drawn = row.pale && !row.chosen ? 0.7f : 1; // nobody has to read a drawing
-    if (!row.icon.empty()) out.child(icon(row.icon, 15, row.chosen ? t.text : t.soft).shrink(0).opacity(drawn));
+    const Color of_icon = row.icon.starts_with("Folder") ? t.folder : row.chosen ? t.text : t.soft;
+    if (!row.icon.empty()) out.child(icon(row.icon, 15, of_icon).shrink(0).opacity(drawn));
     if (!row.file.empty()) out.child(file_icon(row.file).shrink(0).opacity(drawn));
     out.child(marked_words(row, words));
     if (!row.place.empty()) out.child(words_of_place(row, weak));
-    if (!row.note.empty()) out.child(bamboo::spacer()).child(label(row.note, weak, 11.5f).shrink(0));
+    if (!row.note.empty()) out.child(bamboo::spacer()).child(note_view(row.note, weak));
 }
 
 void add_clicks(Ui& ui, Element& out, const Row& row) {
@@ -99,6 +121,7 @@ Element row(Ui& ui, const Row& row) {
     const float corners = row.raised ? 6 : 7;
     Element out = div().flex_row().items_center().gap(row.strong ? 6 : 8).h(px(kRow)).shrink(0).rounded(corners);
     out.pl(row.indent).pr(kRowRoom).bg(row.chosen ? chosen : bamboo::with_alpha(chosen, 0));
+    if (row.chosen && !row.raised) out.child(div().absolute().left(0).top(5).w(px(3)).h(px(16)).rounded(1.5f).bg(t.lead).ignore_pointer());
     if (row.keyboard) out.child(keyboard_ring(corners));
     add_parts(out, row);
     add_clicks(ui, out, row);

@@ -134,6 +134,7 @@ Element TabRow::one(Ui& ui, const Tab& tab, const TabName& name, bool chosen) {
     // cross would keep one, and nobody sees which tab the menu belongs to.
     if (chosen || dragged || has_cross) out.bg(below);
     else hover_colour(out, below);
+    if (chosen) out.child(div().absolute().left(10).right(10).bottom(-5).h(px(2)).rounded(1).bg(tokens().lead).ignore_pointer().allow_overlap());
     if (dragged) out.index(kDragged);
     out.child(std::move(words));
     if (has_cross) out.child(cross(ui, below, [this, id = tab.id] { m_hooks.close(id); }));

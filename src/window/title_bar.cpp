@@ -49,7 +49,7 @@ Element search_box(Ui& ui, const TitleBar& bar) {
 // Run and the small arrow beside it are one piece: the arrow chooses what runs.
 Element run_button(Ui& ui, const TitleBar& bar) {
     Element start = div().flex_row().items_center().gap(6).h(px(kControl)).pl(9).pr(bar.room.run_word ? 8 : 6).rounded(8);
-    start.child(look::icon(bar.running ? "RecordStop" : "Play", 14, tokens().text));
+    start.child(look::icon(bar.running ? "RecordStop" : "Play", 14, bar.running ? tokens().removed_sign : tokens().added_sign));
     if (bar.room.run_word) start.child(look::label(bar.running ? "Stop" : "Run", tokens().text));
     start.on_click(bar.run).cursor(bamboo::Cursor::Hand);
     hover_colour(start, tokens().pick);

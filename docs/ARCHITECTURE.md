@@ -86,6 +86,12 @@ corners stay filled. A window that fills the screen has square ones.
   with the user's own keys in it. None of them runs while a menu or a question
   is open. While the field that finds everything or the dialog for folders is
   open, only the one that closes the window does, and the keys of that field.
+* Themes (`src/look/themes.*`) define UI, code and terminal colours together,
+  and `tests/look/contrast_test.cpp` checks every text in every theme for
+  readability. `settings.json` remembers `dark_theme` and `light_theme` so
+  following the desktop switches between the user's chosen pair. "Change the
+  theme" in `Ctrl+K` previews each theme live while moving through the list and
+  restores the saved one on Escape.
 * Files are read on a helper thread, and the page before stays until the new one
   is there, so nothing blinks. Pictures are unpacked there as well.
 * **Saving never loses words.** A text counts as saved only once the new file is
@@ -266,7 +272,7 @@ the code on screen:
 | --- | --- |
 | languages | `languages/languages.json` |
 | language servers | `languages/servers.json` |
-| colours and sizes | `src/look/tokens.*` |
+| colours, themes and sizes | `src/look/tokens.*`, `src/look/themes*` |
 | versions of everything downloaded | `cmake/Versions.cmake` |
 | the user's settings | `~/.config/guoi/settings.json` |
 | what Guoi remembers, unsaved work | `~/.local/state/guoi/` |

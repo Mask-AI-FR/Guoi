@@ -1,0 +1,120 @@
+// Guoi's own six themes: four dark, two light.
+#include "look/themes.hpp"
+
+#include <array>
+
+namespace guoi::look::detail {
+
+namespace {
+
+constexpr std::array<Palette, 6> kOwn = {{
+    {
+        .id = "guoi-dark",
+        .name = "Guoi Dark",
+        .shade = Shade::dark,
+        .frame = 0x19191c, .slab = 0x111113, .raise = 0x27272c, .pick = 0x383840,
+        .lift = 0x222226, .lift_pick = 0x35353d, .line = 0x28282d, .edge = 0x3a3a42,
+        .text = 0xececf1, .soft = 0xa9a9b4, .faint = 0x84848f, .here = 0x4aa8ff, .mark = 0x74bcff, .solid = 0x1767c4,
+        .green = 0x8fd17c, .red = 0xff7b7b, .warning = 0xe8b84f, .info = 0x6db8ff, .danger = 0xb25656,
+        .found = 0xd2a33646, .found_now = 0xd2a3368c,
+        .keyword = 0xc499fc, .function = 0x7fc1fe, .type = 0x64ded7, .string = 0x96e18e, .number = 0xf8b064, .constant = 0xf8b064,
+        .parameter = 0xfeaba0, .property = 0xafd8f0, .variable = 0xececf1, .tag = 0xf98696, .attribute = 0xe3ca69, .decorator = 0xe3ca69,
+        .punctuation = 0xa6a6b3, .comment = 0x83838f,
+        .term_letters = {0x111113, 0xff7b7b, 0x8fd17c, 0xe8b84f, 0x6db8ff, 0xc79bff, 0x56d6cc, 0xc9c9d1,
+                         0x83838e, 0xff9d9d, 0xb0e6a0, 0xf6d27e, 0x9accff, 0xdabdff, 0x92ebe2, 0xf6f6fa},
+        .term_behind = {0x27272c, 0xb5383e, 0x35731f, 0x836000, 0x1567a8, 0x7c50ad, 0x06726c, 0xc5c5c9,
+                        0x383840, 0xa2494c, 0x3f7030, 0x7e6002, 0x396895, 0x745994, 0x00726b, 0xececf1},
+    },
+    {
+        .id = "maskai",
+        .name = "MaskAI",
+        .shade = Shade::dark,
+        .frame = 0x061124, .slab = 0x0c1d38, .raise = 0x173058, .pick = 0x234373,
+        .lift = 0x12274b, .lift_pick = 0x1f3a68, .line = 0x172d52, .edge = 0x2c4a7c,
+        .text = 0xe3e8ee, .soft = 0xa9b9d3, .faint = 0x8296b8, .here = 0x41abfc, .mark = 0x7cc6ff, .solid = 0x0b6bc2,
+        .green = 0x7fd99a, .red = 0xff8792, .warning = 0xf2c464, .info = 0x5cc1ff, .danger = 0xb15d65,
+        .found = 0xd0a34145, .found_now = 0xd0a3418a,
+        .keyword = 0xbba4ff, .function = 0x5cc1ff, .type = 0x5fdccf, .string = 0xa5e39a, .number = 0xffb870, .constant = 0xffb870,
+        .parameter = 0xffb5a4, .property = 0xa9d3fb, .variable = 0xe3e8ee, .tag = 0xff8fa3, .attribute = 0xf2d67a, .decorator = 0xf2d67a,
+        .punctuation = 0x94a7c8, .comment = 0x7b90b4,
+        .term_letters = {0x061124, 0xff8792, 0x7fd99a, 0xf2c464, 0x5cb6ff, 0xbba4ff, 0x5fdccf, 0xc3cfe2,
+                         0x8296b8, 0xffa7af, 0xa5e9b8, 0xf8d890, 0x92d0ff, 0xd3c4ff, 0x98ece3, 0xf4f8ff},
+        .term_behind = {0x173058, 0xaa3b4b, 0x027139, 0x7e5c02, 0x0265a2, 0x6c53a7, 0x026e66, 0xbcc3cd,
+                        0x234373, 0x974953, 0x2c6f44, 0x7b5e0e, 0x296790, 0x685a8e, 0x096e68, 0xe3e8ee},
+    },
+    {
+        .id = "bamboo",
+        .name = "Bamboo Night",
+        .shade = Shade::dark,
+        .frame = 0x121b16, .slab = 0x0c130f, .raise = 0x1e2c24, .pick = 0x2d4035,
+        .lift = 0x19251e, .lift_pick = 0x2a3c31, .line = 0x1d2a23, .edge = 0x2e4236,
+        .text = 0xe4ede6, .soft = 0xa2b4a8, .faint = 0x7b9083, .here = 0x8fce5a, .mark = 0xa4dc72, .solid = 0x3f7a2e,
+        .green = 0x8fce5a, .red = 0xff8a75, .warning = 0xe6c15a, .info = 0x76cfe0, .danger = 0xb16051,
+        .found = 0xcba63c46, .found_now = 0xcba63c8c,
+        .keyword = 0x62d6a4, .function = 0xb4e071, .type = 0x7cd3e6, .string = 0xe8d08c, .number = 0xf2ab6d, .constant = 0xf2ab6d,
+        .parameter = 0xf3b9a2, .property = 0xb9dcc4, .variable = 0xe4ede6, .tag = 0xf5927f, .attribute = 0xd5b0f2, .decorator = 0xd5b0f2,
+        .punctuation = 0x8ea396, .comment = 0x72897b,
+        .term_letters = {0x0c130f, 0xff8a75, 0x8fce5a, 0xe6c15a, 0x76b8e8, 0xd5b0f2, 0x62d6c4, 0xc6d3ca,
+                         0x7b9083, 0xffab9b, 0xb4e071, 0xf3d98a, 0xa2d2f5, 0xe5cbf9, 0x96ebdd, 0xf2f8f3},
+        .term_behind = {0x1e2c24, 0xac3f2e, 0x407102, 0x7b6002, 0x256894, 0x785691, 0x047064, 0xbdc6bf,
+                        0x2d4035, 0x994f42, 0x4d6d00, 0x7a6202, 0x3c6988, 0x725b83, 0x0b7065, 0xe4ede6},
+    },
+    {
+        .id = "ink",
+        .name = "Ink",
+        .shade = Shade::dark,
+        .frame = 0x0a0a0b, .slab = 0x000000, .raise = 0x1c1c1f, .pick = 0x2e2e33,
+        .lift = 0x161618, .lift_pick = 0x2a2a2f, .line = 0x1d1d20, .edge = 0x34343a,
+        .text = 0xf3f3f5, .soft = 0xa8a8b0, .faint = 0x80808a, .here = 0xc4c4ce, .mark = 0xffffff, .solid = 0xe9e9ee,
+        .on_solid = 0x0a0a0b, .folder = 0xa8a8b0,
+        .green = 0x8bd49c, .red = 0xff7a85, .warning = 0xf0c674, .info = 0x8cc8ff, .danger = 0xff7a85,
+        .found = 0xcda45246, .found_now = 0xcda4528c,
+        .keyword = 0xc5b3ff, .function = 0xffffff, .type = 0x93d7ea, .string = 0xa5dba6, .number = 0xf3c07d, .constant = 0xf3c07d,
+        .parameter = 0xd9c3b4, .property = 0xc3c9d6, .variable = 0xf3f3f5, .tag = 0xff9aa8, .attribute = 0xc3c9d6, .decorator = 0xf3c07d,
+        .punctuation = 0x85858f, .comment = 0x797983,
+        .term_letters = {0x000000, 0xff7a85, 0x8bd49c, 0xf0c674, 0x8cc8ff, 0xc5b3ff, 0x8adbd8, 0xcdcdd4,
+                         0x80808a, 0xffa1a8, 0xb2e8bd, 0xfadc9c, 0xb5dbff, 0xdacfff, 0xb4efec, 0xffffff},
+        .term_behind = {0x1c1c1f, 0xba3c4c, 0x2d7644, 0x876200, 0x326c9e, 0x705ea3, 0x1d7573, 0xc7c7c9,
+                        0x2e2e33, 0xa44f58, 0x42744e, 0x816627, 0x4a6d8d, 0x6d628d, 0x39716f, 0xf3f3f5},
+    },
+    {
+        .id = "guoi-light",
+        .name = "Guoi Light",
+        .shade = Shade::light,
+        .frame = 0xf4f4f6, .slab = 0xffffff, .raise = 0xe8e8ec, .pick = 0xd8d8df,
+        .lift = 0xfbfbfd, .lift_pick = 0xe5e5eb, .line = 0xe2e2e7, .edge = 0xcdcdd5,
+        .text = 0x1b1b20, .soft = 0x595965, .faint = 0x6c6c78, .here = 0x0b6bc2, .mark = 0x0b5cab, .solid = 0x0b6bc2,
+        .green = 0x28772c, .red = 0xc32f2a, .warning = 0x896004, .info = 0x0a66ba, .danger = 0xc32f2a,
+        .found = 0xf2b63c55, .found_now = 0xf0a51eb4,
+        .keyword = 0x7438c9, .function = 0x1161bb, .type = 0x007270, .string = 0x2f751d, .number = 0xa75400, .constant = 0xa75400,
+        .parameter = 0xa74639, .property = 0x305e8b, .variable = 0x1b1b20, .tag = 0xc32851, .attribute = 0x836412, .decorator = 0x836412,
+        .punctuation = 0x5c5c68, .comment = 0x6f6f7b,
+        .term_letters = {0x1b1b20, 0xc4302b, 0x2f7d32, 0x8a6100, 0x0b5cab, 0x8036a3, 0x0b6a6e, 0x5b5c63,
+                         0x6b6c74, 0xb3261e, 0x3d681b, 0x7a5200, 0x0a66ba, 0x9333b8, 0x08787d, 0x1b1b20},
+        .term_behind = {0xe8e8ec, 0xffc8c1, 0xbbe5b9, 0xedd4ac, 0xbddafe, 0xe9cafb, 0xb7e1e2, 0x444448,
+                        0xd8d8df, 0xffc9c0, 0xc6e1b7, 0xecd3b0, 0xbddbfe, 0xeac9fa, 0xb3e2e4, 0x1b1b20},
+    },
+    {
+        .id = "rice",
+        .name = "Rice Paper",
+        .shade = Shade::light,
+        .frame = 0xefe9da, .slab = 0xf9f5ea, .raise = 0xe5dcc7, .pick = 0xd8ccb1,
+        .lift = 0xfdfaf2, .lift_pick = 0xe8dfca, .line = 0xdfd6c1, .edge = 0xc9bd9f,
+        .text = 0x2c2a25, .soft = 0x615b4d, .faint = 0x706856, .here = 0x4f7d2b, .mark = 0x3d681b, .solid = 0x4f7d2b,
+        .green = 0x336e1c, .red = 0xaf3528, .warning = 0x805a01, .info = 0x1f6292, .danger = 0xaf3528,
+        .found = 0xf2b63c55, .found_now = 0xf0a51eb4,
+        .keyword = 0x8b3a72, .function = 0x1d5f92, .type = 0x17706a, .string = 0x4d6e16, .number = 0xa54a07, .constant = 0xa54a07,
+        .parameter = 0x84501f, .property = 0x46587a, .variable = 0x2c2a25, .tag = 0xad372d, .attribute = 0x7b5d00, .decorator = 0x7b5d00,
+        .punctuation = 0x6b6454, .comment = 0x726a58,
+        .term_letters = {0x2c2a25, 0xb3392c, 0x3f7a2a, 0x8a6100, 0x1d5f92, 0x8b3a72, 0x17706a, 0x615b4d,
+                         0x746c5a, 0xc2452f, 0x4d6e16, 0x7b5d00, 0x2a6fa5, 0x9a4a82, 0x1f7d76, 0x2c2a25},
+        .term_behind = {0xe5dcc7, 0xffc9bf, 0xc1e3b6, 0xedd4ac, 0xb9dcfc, 0xf9c6e6, 0xb8e1dd, 0x514f48,
+                        0xd8ccb1, 0xfec9be, 0xcbe0b3, 0xe8d6ae, 0xb8dcfd, 0xf8c6e6, 0xb6e2dd, 0x2c2a25},
+    },
+}};
+
+} // namespace
+
+std::span<const Palette> own_palettes() { return kOwn; }
+
+} // namespace guoi::look::detail

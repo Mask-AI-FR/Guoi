@@ -31,6 +31,8 @@ struct Tokens {
     Color stem;   // the bar beside the line numbers
     Color here;   // the accent on lines and the caret
     Color mark;   // the accent for words: typed letters in a list, small numbers
+    Color lead;   // the small bar beside a chosen row and under the active tab
+    Color folder; // folder icons in a list
     Color solid;  // the accent as a background: the main button
     Color on_solid;
     Color select; // selected text
@@ -49,7 +51,9 @@ struct Tokens {
 [[nodiscard]] const Tokens& tokens();
 [[nodiscard]] Shade shade();
 [[nodiscard]] Accent accent();
-// Also hands the colours to bamboui's own parts.
+[[nodiscard]] std::string_view theme_id();
+// Also hands the colours to bamboui's own parts. Unknown names fall back to the default dark theme.
+void choose(std::string_view id);
 void choose(Shade shade, Accent accent);
 
 [[nodiscard]] Color code_colour(syntax::Kind kind);

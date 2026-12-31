@@ -130,7 +130,7 @@ TEST_CASE("the mouse is a hand wherever a click does something, and the sign for
     check_icons("the dialog to open something");
     window.press(keys::kEscape);
     window.press(',', keys::kCtrl);
-    REQUIRE(window.shows("Accent colour"));
+    REQUIRE(window.shows("Guoi Dark"));
     check_icons("the settings");
     look::open_menu(300, 100, {{.words = "Bread", .run = [] {}}, {}, {.words = "Cake", .run = [] {}}});
     window.settle();

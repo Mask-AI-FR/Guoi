@@ -36,7 +36,7 @@ Open a folder and start. Guoi is a single C++ program that your graphics card dr
 nothing while nothing changes, so the rest of your computer stays quick.
 
 > [!NOTE]
-> **Guoi is new,** and its first version is out. Here is how to [get it](#get-it).
+> **Guoi is new.** Download the newest release from [Get it](#get-it).
 
 ## What it does
 
@@ -74,6 +74,18 @@ Results come while you type, and they follow what you edit. Replacing changes on
   </picture>
 </p>
 
+### Sixteen themes, dark and light
+
+Pick a theme in Settings, or press <kbd>Ctrl</kbd> <kbd>K</kbd> and type `Change the theme` to preview every theme live.
+With desktop following on, choose one dark theme and one light theme and they take turns.
+
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/themes-dark.webp">
+    <img src="docs/screenshots/themes-light.webp" width="100%" alt="The settings page showing sixteen built-in themes: twelve dark and four light small window previews, with a switch to follow the desktop">
+  </picture>
+</p>
+
 ### And the rest
 
 - **Suggestions while you type**, from your own words, from ready-made pieces, and from helpers that know your language.
@@ -86,7 +98,7 @@ Results come while you type, and they follow what you edit. Replacing changes on
 - **Quick hands.** Many cursors, folding, moving lines, patterns in every search.
 - **Nothing gets lost.** Words you did not save are kept on the disk and offered again, even after a crash. Deleted files
   go to the trash.
-- **Dark, light, or as your desktop is.** Letters as big as you like, with <kbd>Ctrl</kbd> <kbd>+</kbd>.
+- **Sixteen built-in themes**, dark and light, with desktop following. Letters as big as you like, with <kbd>Ctrl</kbd> <kbd>+</kbd>.
 
 ## All kinds of code
 

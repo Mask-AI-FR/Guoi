@@ -43,7 +43,7 @@ Element view_button(Ui& ui, const SideBar& bar, const Entry& entry) {
     const bool chosen = entry.view == bar.view;
     Element out = div().flex_row().items_center().justify_center().w(px(36)).h(px(30)).rounded(8).shrink(0);
     if (chosen) out.bg(tokens().raise);
-    out.child(look::icon(entry.icon, 17, chosen ? tokens().text : tokens().faint));
+    out.child(look::icon(entry.icon, 17, chosen ? tokens().mark : tokens().faint));
     const int count = entry.view == SideView::changes ? bar.changes : entry.view == SideView::problems ? bar.problems : 0;
     if (count > 0) out.child(badge(count, chosen ? tokens().raise : tokens().frame));
     out.on_click([choose = bar.choose, view = entry.view] { choose(view); }).cursor(bamboo::Cursor::Hand);
