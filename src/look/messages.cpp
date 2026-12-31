@@ -5,9 +5,6 @@
 #include "look/keyboard.hpp"
 #include "look/widgets.hpp"
 #include "platform/tasks.hpp"
-#include "text/columns.hpp"
-
-#include <bamboo/components/text/TextApi.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -83,8 +80,7 @@ Element close_cross(int id) {
 
 Element message_view(Ui& ui, const Message& message) {
     const Tokens& t = tokens();
-    const auto size = bamboo::txt::api::measure(text::all_seen(message.words), kTextSize, kWords);
-    const float width = std::min(kWords, std::ceil(size.width) + 1);
+    const float width = std::min(kWords, std::ceil(room_for(message.words, kTextSize, kWords).width) + 1);
     Element words = label(message.words, t.text).text_wrap(bamboo::TextWrap::Wrap).line_clamp(0).leading(1.4f).w(px(width)).shrink(0);
     Element out = floating_box(0, 10).w(bamboo::fit_length()).flex_row().items_start().gap(8).pl(12).pr(7).py(8);
     if (message.problem) out.child(div().pt(1).shrink(0).child(icon("AlertTriangle", 15, t.warning)));

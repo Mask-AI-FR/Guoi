@@ -108,3 +108,20 @@ TEST_CASE("a picture that changes on disk is shown anew under another spelling o
     CHECK(window.shows("400 × 200"));
     CHECK(place_of_picture("bakery/./plot.gif").w == doctest::Approx(400));
 }
+
+TEST_CASE("a page has its whole height, also beside more files than fit in the window") {
+    test::WholeWindow::Files files;
+    for (int i = 100; i < 160; ++i) files.emplace_back("note-" + std::to_string(i) + ".md", "# Note\n");
+    test::WholeWindow window(files);
+    if (!window.works()) return;
+    window.write("loaf.gif", gif(300, 200, 1));
+    window.write("recipes.zip", std::string("PK\3\4\0\0", 6));
+    window.start_again();
+    open(window, "loaf.gif");
+    const bamboo::Rect picture = place_of_picture("loaf.gif");
+    CHECK(picture.w == doctest::Approx(300)); // it fits, so nobody makes it smaller
+    CHECK(picture.y > 250);
+
+    open(window, "recipes.zip");
+    CHECK_MESSAGE(window.stage().place_of("Archive, ").y > 350, window.stage().words());
+}

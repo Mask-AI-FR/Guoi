@@ -83,13 +83,19 @@ public:
     // For what other programs do, which no helper thread waits for. Only a
     // broken test waits long.
     [[nodiscard]] bool soon(const std::function<bool()>& happened) {
-        const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+        using Clock = std::chrono::steady_clock;
+        const auto end = Clock::now() + std::chrono::seconds(10);
+        auto before = Clock::now();
         while (!happened()) {
-            if (std::chrono::steady_clock::now() > end) return false;
-            constexpr std::chrono::duration<float> kStep = std::chrono::milliseconds(2);
-            std::this_thread::sleep_for(kStep);
+            if (Clock::now() > end) return false;
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
             platform::run_window_tasks();
-            m_stage->wait(kStep.count()); // some news is only told after a pause
+            // Some news is only told after a pause, and a busy computer may draw longer
+            // than 2 ms: the clock of the stage has to go as fast as the real one.
+            const auto now = Clock::now();
+            const std::chrono::duration<float> passed = now - before;
+            before = now;
+            m_stage->wait(passed.count());
             m_stage->draw();
         }
         return true;

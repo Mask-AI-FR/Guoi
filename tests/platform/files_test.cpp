@@ -1,4 +1,5 @@
 #include "platform/files.hpp"
+#include "platform/unfinished.hpp"
 
 #include <doctest/doctest.h>
 
@@ -11,6 +12,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <cstdlib>
 #include <fstream>
@@ -83,6 +85,23 @@ TEST_CASE("a file is written, read and replaced") {
     CHECK(*read_file(file) == "second one");
     CHECK(stamp(file) != before);
     CHECK(std::distance(fs::directory_iterator(file.parent_path()), fs::directory_iterator()) == 1);
+}
+
+TEST_CASE("a file that is being written when the app ends is whole") {
+    const Folder folder;
+    const fs::path file = folder.path / "long.txt";
+    REQUIRE(write_file(file, "old"));
+    const std::string words(32 * 1024 * 1024, 'a');
+    std::atomic<bool> ended = false;
+    std::thread writer([&] {
+        (void)write_file(file, words);
+        ended = true;
+    });
+    // The new text begins its life beside the old one.
+    while (!ended && std::distance(fs::directory_iterator(folder.path), fs::directory_iterator()) == 1) std::this_thread::yield();
+    wait_for_the_unfinished();
+    CHECK(fs::file_size(file) == words.size());
+    writer.join();
 }
 
 TEST_CASE("permissions, links and second names survive a save") {

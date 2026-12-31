@@ -165,7 +165,9 @@ Element PicturePage::foot(bamboo::Ui& ui) {
 Element PicturePage::build(bamboo::Ui& ui) {
     if (m_next) load(ui, *std::exchange(m_next, std::nullopt));
     take_scale(ui);
-    Element out = div().flex_col().size_full();
+    // Never a height in percent here: beside more files than fit in the window it is
+    // as little as the foot needs, and then nothing of the picture is seen.
+    Element out = div().flex_col().grow().min_h(px(0));
     if (m_state == State::damaged) {
         out.child(div().flex_col().items_center().justify_center().grow().child(look::label("This picture is damaged", tokens().soft)));
     } else {

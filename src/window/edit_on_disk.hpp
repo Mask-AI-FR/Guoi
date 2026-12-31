@@ -4,6 +4,7 @@
 
 #include "lsp/servers.hpp"
 
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -15,5 +16,9 @@ struct EditedFiles {
 };
 // Blocks: only from a helper thread.
 [[nodiscard]] EditedFiles edit_on_disk(const std::vector<lsp::FileEdit>& edits);
+// The same on a helper thread, then `then` on the window thread. The app does not
+// end in the middle of it: a new name in half of the files would be worse than
+// the old one in all.
+void edit_in_background(std::vector<lsp::FileEdit> edits, std::function<void(const EditedFiles&)> then);
 
 } // namespace guoi::window

@@ -2,9 +2,6 @@
 
 #include "git/plain_words.hpp"
 #include "look/widgets.hpp"
-#include "text/columns.hpp"
-
-#include <bamboo/components/text/TextApi.hpp>
 
 #include <algorithm>
 #include <filesystem>
@@ -52,7 +49,7 @@ Element tick(const ChangesList& list, int at, bool chosen) {
     return out.child(std::move(box));
 }
 
-float wide(std::string_view words, float size) { return bamboo::txt::api::measure(text::all_seen(words), size).width; }
+float wide(std::string_view words, float size) { return look::room_for(words, size).width; }
 
 // The folder is shown when there is room for some of it. Where there is not,
 // the name gets all of it, and the whole path is in the tip.

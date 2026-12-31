@@ -8,6 +8,7 @@
 #include "window/menus.hpp"
 #include "window/place_text.hpp"
 #include "window/side_bar.hpp"
+#include "window/small_parts.hpp"
 #include "window/status_parts.hpp"
 #include "window/tab_row.hpp"
 #include "window/title_bar.hpp"
@@ -207,9 +208,9 @@ Element MainWindow::State::build() {
     const Layout layout = fitted(now.workspace->layout(), now.ui.width(), now.ui.height());
     // A click on an empty spot of the frame leaves the keyboard in the code.
     Element root = div().flex_col().size_full().bg(tokens().frame).press_keeps_focus();
-    const bool fills_the_screen = now.ui.window_is_maximized() || bamboo::is_fullscreen(now.ui);
-    if (!fills_the_screen) root.border(1, tokens().edge).rounded(kCorner);
-    bamboo::cut_window_corners(now.ui, fills_the_screen ? 0 : kCorner);
+    const bool big = fills_the_screen(now.ui);
+    if (!big) root.border(1, tokens().edge).rounded(kCorner);
+    bamboo::cut_window_corners(now.ui, big ? 0 : kCorner);
     const TitleBar bar = title(layout);
     root.child(title_bar(now.ui, bar));
     Element middle = div().flex_row().grow().min_h(px(0));

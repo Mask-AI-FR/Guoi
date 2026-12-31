@@ -82,7 +82,7 @@ void fill_or_go_back(Ui& ui, bamboo::WindowAbilities desktop) {
 }
 
 Element window_buttons(Ui& ui, bamboo::WindowAbilities desktop) {
-    const bool big = ui.window_is_maximized() || bamboo::is_fullscreen(ui);
+    const bool big = fills_the_screen(ui);
     Element out = div().flex_row().items_center().gap(kWindowGap).shrink(0);
     // Some desktops have no place where a window could go: no button that does nothing.
     if (desktop.minimize) out.child(window_button(ui, "Subtract", 15, "Minimise").on_click([&ui] { ui.window_minimize(); }));
@@ -96,7 +96,10 @@ Element window_buttons(Ui& ui, bamboo::WindowAbilities desktop) {
 
 float run_button_end(const Ui& ui, bamboo::WindowAbilities desktop) {
     const float buttons = desktop.minimize ? 3 : 2;
-    return ui.width() - kRightEdge - buttons * kWindowButton - (buttons - 1) * kWindowGap - kBesideRun;
+    // The thin line around the window: the bar ends before it on the right, and
+    // what floats counts from behind it on the left.
+    const float lines = fills_the_screen(ui) ? 0 : 2;
+    return ui.width() - lines - kRightEdge - buttons * kWindowButton - (buttons - 1) * kWindowGap - kBesideRun;
 }
 
 Element title_bar(Ui& ui, const TitleBar& bar) {

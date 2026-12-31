@@ -19,7 +19,31 @@ void open(test::WholeWindow& window, const std::string& name) {
     window.press(keys::kEnter);
 }
 
+// Where the box around these words ends on the right: a menu, or a button in the title bar.
+float end_of_the_box_around(std::string_view words) {
+    constexpr float kWidestBox = 400;
+    const bamboo::Frame& frame = bamboo::detail::frame();
+    for (const test::SeenText& text : test::seen_texts(frame)) {
+        if (text.words != words) continue;
+        bamboo::NodeId box = text.id;
+        for (bamboo::NodeId next = box; next != bamboo::kInvalidNode && frame.node(next).rect.w < kWidestBox; next = frame.node(next).parent) box = next;
+        return frame.node(box).rect.x + frame.node(box).rect.w;
+    }
+    return 0;
+}
+
 } // namespace
+
+TEST_CASE("the menu beside Run ends where its button ends") {
+    test::WholeWindow window({{"start.sh", "echo bread\n"}});
+    if (!window.works()) return;
+    open(window, "start.sh");
+    const float button = end_of_the_box_around("Run");
+    REQUIRE(button > 1000);
+    window.press(kF5, keys::kCtrl);
+    REQUIRE(window.shows("Another command"));
+    CHECK(end_of_the_box_around("Another command") == button);
+}
 
 TEST_CASE("Run starts nothing before somebody has seen the command, and later one press is enough") {
     test::WholeWindow window({{"start.sh", "echo bread >> made.txt\n"}});
@@ -84,7 +108,7 @@ TEST_CASE("the commands of the terminal are there while one sees it, and stay ou
     open(window, "bread.py");
     window.press('J', keys::kCtrl);
     window.press('J', keys::kCtrl | keys::kShift); // a second one
-    CHECK(window.soon([&] { return window.shows("bakery 2"); }));
+    CHECK_MESSAGE(window.soon([&] { return window.shows("bakery 2"); }), window.stage().words());
     window.press('1', keys::kCtrl);
     window.press('W', keys::kCtrl | keys::kShift);
     CHECK(window.window().tab_names() == std::vector<std::string>{"bread.py"});

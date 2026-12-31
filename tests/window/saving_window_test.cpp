@@ -1,5 +1,6 @@
 // Saving and letting go, in the whole window.
 #include "platform/process.hpp"
+#include "project/support.hpp"
 #include "whole_window.hpp"
 
 #include <doctest/doctest.h>
@@ -150,6 +151,27 @@ TEST_CASE("leaving with several unsaved files names them all, and saves them all
     CHECK(window.read("a.txt") == "1 a\n");
     CHECK(window.read("b.txt") == "b\n");
     CHECK(window.read("c.txt") == "3 c\n");
+}
+
+TEST_CASE("who closes the window in the middle of replacing everywhere does not get half of it") {
+    test::WholeWindow window({{"prices.py", "BREAD = 320\n"}, {"readme.md", "BREAD is good\n"}});
+    if (!window.works()) return;
+    window.press('H', keys::kCtrl | keys::kShift);
+    window.type("BREAD");
+    REQUIRE(window.soon([&] { return window.shows("2 matches in 2 files"); }));
+    REQUIRE(window.click("Replace with"));
+    window.type("CAKE");
+    window.press(keys::kEnter, keys::kCtrl);
+    REQUIRE(window.shows("Replace 2 matches in 2 files?"));
+    {
+        const test::SlowDisk slow;
+        window.stage().press(keys::kEnter);
+        CHECK_FALSE(window.window().may_close());
+        CHECK(window.read("readme.md") == "BREAD is good\n");
+    }
+    CHECK(window.soon([&] { return window.read("prices.py") == "CAKE = 320\n" && window.read("readme.md") == "CAKE is good\n"; }));
+    window.settle();
+    CHECK(window.window().may_close());
 }
 
 TEST_CASE("Ctrl+Shift+S saves every text") {

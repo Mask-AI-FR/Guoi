@@ -1,5 +1,7 @@
 #include "platform/files.hpp"
 
+#include "platform/unfinished.hpp"
+
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <sys/xattr.h>
@@ -268,6 +270,7 @@ bool takes_rights_of(const OldFile& old, const FileHandle& file, const std::stri
 // is written over at once. `known` and what comes back: see replace_file().
 Result<std::uint64_t> write(const fs::path& path, std::string_view bytes, mode_t rights, std::optional<std::uint64_t> known = {}) {
     using Out = Result<std::uint64_t>;
+    const auto whole = must_finish(); // also for whoever closes the window in the middle of it
     const Result<OldFile> found = old_file(path);
     if (!found) return Out::failed(found.reason());
     const OldFile& old = *found;

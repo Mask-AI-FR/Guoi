@@ -1,11 +1,14 @@
 // A language server changes files nobody has open.
 #include "platform/files.hpp"
+#include "platform/tasks.hpp"
+#include "platform/unfinished.hpp"
 #include "window/edit_on_disk.hpp"
 #include "window/temporary_folder.hpp"
 
 #include <doctest/doctest.h>
 
 #include <string>
+#include <vector>
 
 using namespace guoi;
 using guoi::text::Range;
@@ -29,4 +32,16 @@ TEST_CASE("a closed file keeps its line endings and its encoding, or stays as it
     CHECK(done.changed == 0);
     CHECK(done.failed == std::vector<std::string>{"old.txt"});
     CHECK(folder.read("old.txt") == "caf\xE9\r\ncr\xE8me\r\nmilk\r\n");
+}
+
+TEST_CASE("who closes the app right after giving a new name still has it in every file") {
+    const test::TemporaryFolder folder;
+    constexpr int kFiles = 40;
+    const auto name = [](int number) { return "part" + std::to_string(number) + ".py"; };
+    std::vector<lsp::FileEdit> edits;
+    for (int i = 0; i < kFiles; ++i) edits.push_back({folder.write(name(i), "price = 3\n"), {{Range{{0, 0}, {0, 5}}, "cost"}}});
+    window::edit_in_background(edits, [](const window::EditedFiles&) {});
+    platform::wait_for_the_unfinished(); // as the end of the app does
+    for (int i = 0; i < kFiles; ++i) CHECK(folder.read(name(i)) == "cost = 3\n");
+    platform::settle();
 }

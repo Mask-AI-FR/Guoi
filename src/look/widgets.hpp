@@ -8,6 +8,7 @@
 
 #include "look/icons.hpp"
 
+#include <bamboo/components/text/TextTypes.hpp>
 #include <bamboo/core/app.hpp>
 
 #include <functional>
@@ -22,6 +23,11 @@ using bamboo::Element;
 using bamboo::Ui;
 
 [[nodiscard]] Element label(std::string_view words, Color colour, float size = kTextSize);
+// How much room these words need as a label, in lines of at most `most`; 0 is
+// one line. What label() shows is measured, or the end of a name is cut: the
+// picture of a sign that nobody can see takes room too, and bamboui's short
+// measure() reads the signs in `__init__.py` as "bold" and leaves them out.
+[[nodiscard]] bamboo::txt::Metrics room_for(std::string_view words, float size = kTextSize, float most = 0);
 // As wide as its words, `most` at most. A label with max_w() keeps the room of
 // all its words, so a long name has a hole behind its dots.
 [[nodiscard]] Element label_up_to(float most, std::string_view words, Color colour, float size = kTextSize);

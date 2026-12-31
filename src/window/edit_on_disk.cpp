@@ -1,6 +1,8 @@
 #include "window/edit_on_disk.hpp"
 
 #include "platform/files.hpp"
+#include "platform/tasks.hpp"
+#include "platform/unfinished.hpp"
 #include "text/encoding.hpp"
 
 #include <algorithm>
@@ -46,6 +48,10 @@ EditedFiles edit_on_disk(const std::vector<lsp::FileEdit>& edits) {
         else out.failed.push_back(std::filesystem::path(edit.path).filename().string());
     }
     return out;
+}
+
+void edit_in_background(std::vector<lsp::FileEdit> edits, std::function<void(const EditedFiles&)> then) {
+    platform::in_background([edits = std::move(edits), whole = platform::must_finish()] { return edit_on_disk(edits); }, std::move(then));
 }
 
 } // namespace guoi::window

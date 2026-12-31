@@ -44,6 +44,10 @@ Without that Guoi keeps what a closed file took: 800 MB after one of 5 MB.
 A callback may arrive after its owner is gone. Owners keep their state in a
 `std::shared_ptr` and give callbacks a `std::weak_ptr`.
 
+The app ends without waiting for its helper threads. Work that must not stop half
+way keeps a `platform::must_finish()` as long as it runs, and the end waits for
+that: every file that is being written, and a new name in many files.
+
 ## Drawing
 
 bamboui builds the whole tree of the window again after `platform::repaint()`,
@@ -101,13 +105,19 @@ corners stay filled. A window that fills the screen has square ones.
   has no minimising, and it lets X11 programs fill the screen only as full
   screen. There the title bar has no button to minimise, and its square and a
   double click use full screen: no button does nothing.
+* A narrow window does without the less important parts of its bars, each as a
+  whole: half a word at the edge helps nobody. `title_room` says what goes first
+  at the top, `make_fit` in `status_bar.cpp` what goes first at the bottom. The
+  tab in front stays in sight when it grows or its row gets shorter; only the
+  wheel takes it away.
 * What holds on to the window (`Ui&`) ends before the window does
   (`bamboo::before_window_ends`), and after it is off the screen: closing takes
   no time to look at.
-* The program ends with `std::_Exit`, after the last settings are on the disk and
-  the language servers had a moment to leave (`lsp::wait_for_farewells`). A
-  helper thread that is still reading ends with it. A plain `return` would take
-  apart the lists it reads from first.
+* The program ends with `std::_Exit`, after the last settings are on the disk,
+  what must be finished is (`platform::wait_for_the_unfinished`) and the language
+  servers had a moment to leave (`lsp::wait_for_farewells`). A helper thread that
+  is still reading ends with it. A plain `return` would take apart the lists it
+  reads from first.
 
 ## The code on screen
 

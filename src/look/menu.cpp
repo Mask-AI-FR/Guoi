@@ -7,9 +7,6 @@
 #include "look/tips.hpp"
 #include "look/widgets.hpp"
 #include "platform/tasks.hpp"
-#include "text/columns.hpp"
-
-#include <bamboo/components/text/TextApi.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -98,7 +95,7 @@ void jump(Menu& menu, char32_t sign) {
     }
 }
 
-float wide(std::string_view words, float size) { return std::ceil(bamboo::txt::api::measure(text::all_seen(words), size).width); }
+float wide(std::string_view words, float size) { return std::ceil(room_for(words, size).width); }
 
 bool has_drawings(const Menu& menu) {
     return std::ranges::any_of(menu.items, [](const MenuItem& item) { return !item.icon.empty() || item.on; });

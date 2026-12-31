@@ -38,8 +38,10 @@ struct Bar {
             bamboo::Element out = bamboo::div().size_full().flex_col().p(12).bg(look::tokens().frame);
             if (servers && page) out.child(look::scroll_area("page").child(servers_page(ui, *servers)));
             if (servers && !page) {
-                std::optional<bamboo::Element> line = server_line(ui, *servers, python);
-                out.child(bamboo::div().flex_row().child(line ? std::move(*line) : look::label("nothing to say", look::tokens().soft)));
+                const std::optional<ServerLine> line = server_line(ui, *servers, python);
+                bamboo::Element part = bamboo::div().flex_row().child(look::label(line ? line->words : "nothing to say", look::tokens().soft));
+                if (line && line->click) part.on_click(line->click);
+                out.child(std::move(part));
             }
             return out.child(look::overlays(ui));
         });

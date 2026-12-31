@@ -44,10 +44,11 @@ void add_git(WindowState& state, StatusBar& bar) {
     if (!repository || !repository->status().known) return;
     // With several projects in one folder a branch alone does not say whose it is.
     const std::string whose = parts.repositories->all().size() > 1 ? repository->name() + ": " : std::string();
-    bar.left.push_back({whose + branch_words(*repository), "BranchFork2", state.keys.tip("Branches, push and pull", "view.branches"), [&state](float) { show_branches(state); }});
+    bar.branch = StatusPart{.words = whose + branch_words(*repository), .icon = "BranchFork2",
+                            .tip = state.keys.tip("Branches, push and pull", "view.branches"), .click = [&state](float) { show_branches(state); }};
     const int changed = static_cast<int>(repository->status().files.size());
     const std::string words = changed == 0 ? "No changes" : counted(changed, "file changed", "files changed");
-    bar.left.push_back({words, {}, state.keys.tip("Show the changes", "view.changes"), [&state](float) { show_changes(state); }});
+    bar.changes = StatusPart{.words = words, .tip = state.keys.tip("Show the changes", "view.changes"), .click = [&state](float) { show_changes(state); }};
 }
 
 void add_text(WindowState& state, StatusBar& bar) {
@@ -55,11 +56,13 @@ void add_text(WindowState& state, StatusBar& bar) {
     if (!file) return;
     const text::Position at = file->view().caret();
     const std::string column = std::to_string(column_for_people(file->text(), at));
-    bar.right.push_back({"Line " + std::to_string(at.line + 1) + ", column " + column, {}, state.keys.tip("Go to a line", "go.line"), [&state](float) { state.palette.open(":"); }});
-    bar.right.push_back({file->language().name, {}, state.keys.tip("Choose the language", "file.language"), [&state](float) { choose_language(state); }});
-    bar.notice = [&servers = *state.workspace->parts().servers, &language = file->language()](bamboo::Ui& ui) {
-        return lsp::server_line(ui, servers, language);
-    };
+    bar.place = StatusPart{.words = "Line " + std::to_string(at.line + 1) + ", column " + column,
+                           .tip = state.keys.tip("Go to a line", "go.line"), .click = [&state](float) { state.palette.open(":"); }};
+    bar.language = StatusPart{.words = file->language().name, .tip = state.keys.tip("Choose the language", "file.language"), .click = [&state](float) { choose_language(state); }};
+    const auto help = lsp::server_line(state.ui, *state.workspace->parts().servers, file->language());
+    if (!help) return;
+    bar.smart_help = StatusPart{.words = help->words, .icon = std::string(help->icon), .tip = help->tip};
+    if (help->click) bar.smart_help->click = [click = help->click](float) { click(); };
 }
 
 // "No problems" is only true when somebody looked for them. Without smart help
@@ -79,7 +82,7 @@ StatusBar status_now(WindowState& state) {
     const int problems = state.workspace->parts().problems->count();
     const std::string words = problem_words(state, problems);
     if (!state.workspace->root().empty() || problems > 0) {
-        out.left.push_back({words, {}, state.keys.tip("Show the problems", "view.problems"), [&state](float) { state.workspace->show_side(SideView::problems); }});
+        out.problems = StatusPart{.words = words, .tip = state.keys.tip("Show the problems", "view.problems"), .click = [&state](float) { state.workspace->show_side(SideView::problems); }};
     }
     add_text(state, out);
     return out;

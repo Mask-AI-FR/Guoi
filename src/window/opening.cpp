@@ -108,8 +108,13 @@ void ask_about_programs(WindowState& state, const std::function<void()>& then) {
     look::ask(std::move(question));
 }
 
+// "Replace all" comes first: it changes open files too, and in the middle of it
+// some files would have the new words and others the old ones.
 void leave(WindowState& state, const std::function<void()>& then) {
-    state.workspace->closing().leave([&state, then] { ask_about_programs(state, then); });
+    const auto go_on = [&state, then] { state.workspace->closing().leave([&state, then] { ask_about_programs(state, then); }); };
+    const auto& search = state.workspace->parts().search; // only with a folder
+    if (search) search->when_replaced(state.lifetime.guard(go_on));
+    else go_on();
 }
 
 // The end came right behind a save: the words are safe, only their copy was still

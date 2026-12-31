@@ -36,6 +36,10 @@ const std::vector<Project> kProjects = {
     {"CMake", {{"CMakeLists.txt", "project(a)\n"}}, "cmake -B build && cmake --build build"},
     {"Python", {{"pyproject.toml", "[project]\nname = \"a\"\n"}, {"main.py", "print(1)\n"}}, "python3 main.py"},
     {"Python with its own environment", {{"main.py", "print(1)\n"}, {".venv/bin/python", ""}}, ".venv/bin/python main.py"},
+    {"Python with a command of its own and uv", {{"pyproject.toml", "[project]\nname = \"shop\"\n\n[project.scripts]\nshop = \"shop.main:run\"\n"}, {"uv.lock", ""}, {"main.py", ""}}, "uv run shop"},
+    {"Python with a command of its own and Poetry", {{"pyproject.toml", "[tool.poetry.scripts]\n  \"shop-web\" = \"shop.web:run\"\n"}, {"poetry.lock", ""}}, "poetry run shop-web"},
+    {"Python with a command that is installed", {{"pyproject.toml", "[project.scripts]\nshop = \"shop.main:run\"\n"}, {".venv/bin/python", ""}, {".venv/bin/shop", ""}}, ".venv/bin/shop"},
+    {"Python with a command that is not installed", {{"pyproject.toml", "[project.scripts]\nshop = \"shop.main:run\"\n"}, {"app.py", ""}}, "python3 app.py"},
     {"Django", {{"manage.py", ""}, {"app.py", ""}}, "python3 manage.py runserver"},
     {"compose", {{"docker-compose.yml", "services: {}\n"}}, "docker compose up"}};
 
@@ -77,5 +81,7 @@ TEST_CASE("names from a project cannot become commands") {
     CHECK(shell_word("it's $(x)") == "'it'\\''s $(x)'");
     const TemporaryFolder folder;
     folder.write("package.json", "{ this is no json");
+    folder.write("uv.lock", "");
+    folder.write("pyproject.toml", "[project.scripts]\n\"a; rm -rf b\" = \"a:b\"\n--help = \"a:b\"\n = \"a:b\"\n[other]\nno_command = 1\n");
     CHECK(best(folder).empty());
 }

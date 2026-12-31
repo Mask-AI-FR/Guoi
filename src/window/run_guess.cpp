@@ -86,6 +86,47 @@ void rust(Look& look) {
     look.add("cargo test", "Cargo.toml");
 }
 
+std::string_view without_edges(std::string_view words, std::string_view edges) {
+    words.remove_prefix(std::min(words.find_first_not_of(edges), words.size()));
+    return words.substr(0, words.find_last_not_of(edges) + 1);
+}
+
+// A project can bring many; the menu beside Run lists them all.
+constexpr std::size_t kMostCommands = 5;
+
+// The name before "=". Nothing when it is no plain one, such as "--help" or one
+// with blanks: it becomes a part of what a shell reads.
+std::string command_in(std::string_view line) {
+    const std::size_t end = line.find('=');
+    if (end == std::string_view::npos) return {};
+    const std::string_view name = without_edges(line.substr(0, end), " \t\"'");
+    if (name.empty() || !std::isalnum(static_cast<unsigned char>(name.front()))) return {};
+    const auto plain = [](unsigned char c) { return std::isalnum(c) || c == '-' || c == '_' || c == '.'; };
+    return std::ranges::all_of(name, plain) ? std::string(name) : std::string();
+}
+
+// The commands a Python project gives itself, such as `shop = "shop.main:run"`.
+std::vector<std::string> own_commands(std::string_view pyproject) {
+    std::vector<std::string> out;
+    bool inside = false;
+    for (const std::string_view line : lines_of(pyproject)) {
+        if (line.starts_with('[')) inside = line.starts_with("[project.scripts]") || line.starts_with("[tool.poetry.scripts]");
+        std::string command = inside ? command_in(line) : std::string();
+        if (!command.empty() && out.size() < kMostCommands) out.push_back(std::move(command));
+    }
+    return out;
+}
+
+// They exist only where the project was installed, or with a tool that does it.
+std::string way_to(const std::string& own_command, const Look& look) {
+    if (look.has("uv.lock")) return "uv run " + own_command;
+    if (look.has("poetry.lock")) return "poetry run " + own_command;
+    for (const std::string folder : {".venv/bin/", "venv/bin/"}) {
+        if (look.has(folder + own_command)) return folder + own_command;
+    }
+    return {};
+}
+
 void python(Look& look) {
     std::string with = "python3 ";
     if (look.has("uv.lock")) with = "uv run ";
@@ -93,6 +134,10 @@ void python(Look& look) {
     else if (look.has(".venv/bin/python")) with = ".venv/bin/python ";
     else if (look.has("venv/bin/python")) with = "venv/bin/python ";
     if (look.has("manage.py")) look.add(with + "manage.py runserver", "manage.py");
+    for (const std::string& name : own_commands(look.text("pyproject.toml"))) {
+        const std::string command = way_to(name, look);
+        if (!command.empty()) look.add(command, "pyproject.toml");
+    }
     for (const std::string_view name : {"main.py", "app.py", "__main__.py"}) {
         if (look.has(name)) look.add(with + std::string(name), name);
     }

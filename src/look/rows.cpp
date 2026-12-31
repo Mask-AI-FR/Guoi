@@ -5,8 +5,6 @@
 #include "platform/tasks.hpp"
 #include "text/columns.hpp"
 
-#include <bamboo/components/text/TextApi.hpp>
-
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -58,7 +56,7 @@ Element words_of_place(const Row& row, Color colour) {
     out.child(div().w(px(0)).h(px(kPlaceLine)).shrink(0));
     // "src" and "api" are shorter than that as a whole, and have to be seen too.
     const std::string place = text::all_seen(in_one_line(row.place));
-    const float whole = std::floor(bamboo::txt::api::measure(place, kSmallText).width);
+    const float whole = std::floor(room_for(place, kSmallText).width);
     return out.child(label(place, colour, kSmallText).min_w(px(std::min(whole, kShortestPlace))));
 }
 

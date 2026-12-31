@@ -28,6 +28,8 @@ constexpr float kWheelStep = 60;
 constexpr int kMiddleButton = 2;
 constexpr float kLongestName = 260;
 constexpr float kLongestFolder = 160;
+// The cross covers 28 of the words, and less than 12 cannot be read.
+constexpr float kReadableFolder = 28 + 12;
 // To bring a tab into view. A new or a wider one makes the row longer, and how far
 // it can scroll is known only after that: the first try may fall short, the second
 // one gets there.
@@ -81,15 +83,29 @@ bool takes_dragged(const Tab& tab) { return is_dragging() && !is_dragged(tab) &&
 // or none of them would know that it can land there.
 Element part_of(const Tab& tab, Element element) { return is_dragged(tab) ? Element(element.ignore_pointer()) : element; }
 
+// How a tab stands there at this moment.
+struct Standing {
+    bool chosen = false;
+    bool has_cross = false;
+};
+
+// A short one goes as a whole when the cross comes: half a letter of it would
+// look like a sign that means something. The tip has all of the path.
+Element folder_of(const TabName& name, const Standing& standing) {
+    Element out = look::label_up_to(kLongestFolder, name.folder, tokens().faint, look::kSmallText);
+    if (standing.has_cross && look::room_for(name.folder, look::kSmallText).width < kReadableFolder) out.opacity(0);
+    return out;
+}
+
 // The name with its picture and its signs.
-Element words_of(const Tab& tab, const TabName& name, bool chosen) {
+Element words_of(const Tab& tab, const TabName& name, const Standing& standing) {
     // A guest is a little paler: the next click in the tree takes its place.
     const bamboo::Color shown = tab.guest ? tokens().soft : tokens().text;
-    const bamboo::Color colour = is_gone(tab) ? tokens().error : chosen ? shown : tokens().faint;
+    const bamboo::Color colour = is_gone(tab) ? tokens().error : standing.chosen ? shown : tokens().faint;
     Element out = part_of(tab, div().flex_row().items_center().gap(8).h(px(28)).shrink(0));
     out.child(part_of(tab, icon_of(tab, name.name)));
     out.child(part_of(tab, look::label_up_to(kLongestName, name.name, colour)));
-    if (!name.folder.empty()) out.child(part_of(tab, look::label_up_to(kLongestFolder, name.folder, tokens().faint, look::kSmallText)));
+    if (!name.folder.empty()) out.child(part_of(tab, folder_of(name, standing)));
     if (is_gone(tab)) out.child(part_of(tab, look::label("deleted", tokens().error, look::kSmallText)));
     if (is_unsaved(tab)) out.child(part_of(tab, div().w(px(7)).h(px(7)).rounded(3.5f).mx(1).shrink(0).bg(tokens().soft)));
     return out;
@@ -107,17 +123,20 @@ Element landing_line(bool before) {
 
 Element TabRow::one(Ui& ui, const Tab& tab, const TabName& name, bool chosen) {
     const bool dragged = is_dragged(tab);
-    Element words = words_of(tab, name, chosen);
+    const bool has_cross = m_under_pointer == tab.id && !is_dragging();
+    Element words = words_of(tab, name, {.chosen = chosen, .has_cross = has_cross});
     // On the words and not on the tab, which watches the pointer for its cross.
     if (!tab.path.empty() && !is_dragging()) look::tip(ui, words, platform::shown(tab.path));
 
     Element out = part_of(tab, div().key(key_of(tab.id)).flex_row().items_center().h(px(28)).px(10).rounded(7).shrink(0));
     const bamboo::Color below = chosen || dragged ? tokens().raise : bamboo::mix(tokens().slab, tokens().raise, 0.6f);
-    if (chosen || dragged) out.bg(below);
+    // Its menu lies between it and the pointer: without its own colour only the
+    // cross would keep one, and nobody sees which tab the menu belongs to.
+    if (chosen || dragged || has_cross) out.bg(below);
     else hover_colour(out, below);
     if (dragged) out.index(kDragged);
     out.child(std::move(words));
-    if (m_under_pointer == tab.id && !is_dragging()) out.child(cross(ui, below, [this, id = tab.id] { m_hooks.close(id); }));
+    if (has_cross) out.child(cross(ui, below, [this, id = tab.id] { m_hooks.close(id); }));
     if (takes_dragged(tab)) out.child(landing_line(bamboo::dragdrop::side() == bamboo::DropSide::Before));
     add_pointer(ui, out, tab.id);
     return out;
@@ -164,13 +183,15 @@ void TabRow::bring_into_view(Ui& ui, bamboo::Rect tab) {
     const std::pair widths(tab.w, m_room.w);
     if (std::exchange(m_widths, widths) != widths) m_tries = kTries;
     if (m_tries == 0 || m_room.w <= 0) return;
-    --m_tries;
     const float before = m_room.x + kPad - tab.x;
     // Of a tab that is wider than the room its beginning can be read.
     const float after = std::min(tab.x + tab.w - (m_room.x + m_room.w - kPad), -before);
-    if (before > 0) ui.set_scroll_offset_x(kScroll, std::max(0.0f, ui.scroll_offset_x(kScroll) - before));
-    else if (after > 0) ui.set_scroll_offset_x(kScroll, ui.scroll_offset_x(kScroll) + after);
-    else return;
+    if (before <= 0 && after <= 0) {
+        m_tries = 0; // or the next turn of the wheel would be taken back
+        return;
+    }
+    --m_tries;
+    ui.set_scroll_offset_x(kScroll, std::max(0.0f, ui.scroll_offset_x(kScroll) + (before > 0 ? -before : after)));
     platform::repaint();
 }
 

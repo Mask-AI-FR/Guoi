@@ -55,6 +55,21 @@ struct Page {
 
 } // namespace
 
+TEST_CASE("a label as wide as its words has room for every sign of a name such as __init__.py") {
+    constexpr const char* kName = "__init__.py";
+    bool by_itself = true; // it takes the room it needs
+    test::Stage stage([&by_itself](bamboo::Ui&) {
+        const bamboo::Color colour = look::tokens().text;
+        return bamboo::div().flex_row().items_start().child(by_itself ? look::label(kName, colour).shrink(0) : look::label_up_to(500, kName, colour));
+    });
+    if (!stage.works()) return;
+    const float needed = stage.place_of(kName).w;
+    REQUIRE(needed > 0);
+    by_itself = false;
+    stage.draw();
+    CHECK(stage.place_of(kName).w >= needed);
+}
+
 TEST_CASE("Tab goes through all controls that can be used, in the order they are seen") {
     Page page;
     test::Stage stage(test::with_overlays([&](bamboo::Ui& ui) { return page.build(ui); }));

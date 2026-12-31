@@ -173,12 +173,11 @@ bool Workspace::edit_files(const std::vector<lsp::FileEdit>& edits) {
         if (!edit_open_file(edit)) closed.push_back(edit);
     }
     if (closed.empty()) return true;
-    platform::in_background([closed = std::move(closed)] { return edit_on_disk(closed); },
-                            m_lifetime.guard([this](const EditedFiles& done) {
-                                if (!done.failed.empty()) look::say("Could not change " + listed(done.failed), true);
-                                else look::say("Also changed " + files_in_words(done.changed) + " on disk");
-                                changed_on_disk({});
-                            }));
+    edit_in_background(std::move(closed), m_lifetime.guard([this](const EditedFiles& done) {
+        if (!done.failed.empty()) look::say("Could not change " + listed(done.failed), true);
+        else look::say("Also changed " + files_in_words(done.changed) + " on disk");
+        changed_on_disk({});
+    }));
     return true;
 }
 

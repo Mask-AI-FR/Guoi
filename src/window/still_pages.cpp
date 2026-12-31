@@ -14,7 +14,8 @@ using bamboo::Element;
 using bamboo::div;
 using look::tokens;
 
-Element in_the_middle() { return div().flex_col().items_center().justify_center().gap(8).size_full().bg(tokens().slab); }
+// No height in percent, for the same reason as in PicturePage::build().
+Element in_the_middle() { return div().flex_col().items_center().justify_center().gap(8).grow().min_h(bamboo::px(0)).bg(tokens().slab); }
 
 } // namespace
 

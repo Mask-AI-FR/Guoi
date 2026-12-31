@@ -5,7 +5,6 @@
 #include "platform/tasks.hpp"
 #include "text/columns.hpp"
 
-#include <bamboo/components/text/TextApi.hpp>
 #include <bamboo/core/window_extras.hpp>
 
 #include <algorithm>
@@ -171,7 +170,7 @@ Element tip_view(Ui& ui) {
     });
     const Tokens& t = tokens();
     const std::string seen = text::all_seen(tip.words); // often the name of a file, and a stranger may have given it
-    const auto size = bamboo::txt::api::measure(seen, kSmallText, kMaxWidth);
+    const auto size = room_for(seen, kSmallText, kMaxWidth);
     const float width = std::ceil(size.width) + 18;
     const float height = std::ceil(size.height) + 10;
     const float left = std::clamp(pointer.x - 12, 6.0f, std::max(6.0f, ui.width() - width - 6));

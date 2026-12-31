@@ -48,10 +48,12 @@ Element label(std::string_view words, Color colour, float size) {
     return bamboo::text(text::all_seen(words)).text_size(size).text_color(colour).text_selectable(false).ellipsis();
 }
 
+bamboo::txt::Metrics room_for(std::string_view words, float size, float most) {
+    return bamboo::txt::api::measure(text::all_seen(words), size, most, kTextFont, bamboo::FontWeight::Regular, false);
+}
+
 Element label_up_to(float most, std::string_view words, Color colour, float size) {
-    // What label() shows, and not the words themselves: the picture of a sign that
-    // nobody can see takes room, and without it the end of the name was cut.
-    const float width = std::ceil(bamboo::txt::api::measure(text::all_seen(words), size).width) + 1;
+    const float width = std::ceil(room_for(words, size).width) + 1;
     return label(words, colour, size).w(px(std::min(width, most))).shrink(0);
 }
 
