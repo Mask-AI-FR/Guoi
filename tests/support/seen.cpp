@@ -2,6 +2,14 @@
 
 #include <algorithm>
 
+// What bamboui finds under the pointer. Its header is not handed out.
+namespace bamboo::input {
+NodeId hit_test(const Frame& frame, float x, float y);
+NodeId text_at(const Frame& frame, float x, float y);
+NodeId clickable_at(const Frame& frame, float x, float y);
+Cursor resolve_cursor(const Frame& frame, NodeId hit, Cursor automatic);
+} // namespace bamboo::input
+
 namespace guoi::test {
 
 namespace {
@@ -70,6 +78,21 @@ NodeId element_at(const Frame& frame, float x, float y) {
     Search search{frame, x, y};
     if (frame.root() != bamboo::kInvalidNode) look_in(search, frame.root(), 0);
     return search.best;
+}
+
+// The order is the one of update_cursor() in bamboui, which needs a real window. The
+// first line is the surprise in it: all of an area with a keyboard counts as text.
+bamboo::Cursor mouse_icon_at(const Frame& frame, float x, float y) {
+    using bamboo::Cursor;
+    const NodeId hit = bamboo::input::hit_test(frame, x, y);
+    bool has_keyboard = false;
+    for (NodeId id = hit; id != bamboo::kInvalidNode; id = frame.node(id).parent) has_keyboard = has_keyboard || frame.node(id).focusable;
+    const NodeId text = bamboo::input::text_at(frame, x, y);
+    const bool is_text = text != bamboo::kInvalidNode && (frame.node(text).editable || !frame.node(text).has_hover_style);
+    const bool is_field = is_text && frame.node(text).editable;
+    const bool is_button = bamboo::input::clickable_at(frame, x, y) != bamboo::kInvalidNode;
+    const Cursor by_itself = has_keyboard || is_field ? Cursor::IBeam : is_button ? Cursor::Hand : is_text ? Cursor::IBeam : Cursor::Arrow;
+    return bamboo::input::resolve_cursor(frame, hit, by_itself);
 }
 
 NodeId element_named(const Frame& frame, std::string_view key) {

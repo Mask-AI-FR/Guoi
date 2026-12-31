@@ -1,5 +1,6 @@
 #include "editor/hands.hpp"
 #include "editor/page.hpp"
+#include "support/seen.hpp"
 
 #include <doctest/doctest.h>
 
@@ -63,6 +64,37 @@ TEST_CASE("select brings a place into the window and opens what hides it") {
     CHECK(hands.view.selected_text() == "line");
     CHECK(hands.scrolled() > 180 * 21);
     CHECK(hands.scrolled() < 200 * 21);
+}
+
+TEST_CASE("the mouse icon beside the code: a hand where a click folds a part, else an arrow, and the sign for text over the code") {
+    guoi::test::Page page("flour = 1\n\ndef bake():\n    mix()\n    wait()\n", "cake.py");
+    page.syntax.reset(page.document.text());
+    page.settle();
+    if (!page.stage.works()) return;
+    const auto middle = [&](std::string_view words) { return page.stage.place_of(words).y + 10; };
+    const auto icon = [](float x, float y) { return guoi::test::mouse_icon_at(bamboo::detail::frame(), x, y); };
+    const auto click = [&](float x, float y) {
+        page.stage.hold_pointer(x, y);
+        page.stage.release_pointer();
+    };
+    const float code = page.stage.place_of("flour").x;
+    const float below = middle("flour") + 300; // the file has only six lines
+    CHECK(icon(code + 5, middle("flour")) == bamboo::Cursor::IBeam);
+    CHECK(icon(code + 5, below) == bamboo::Cursor::IBeam); // a click there goes to the end of the file
+    int folding = 0;
+    for (float x = 1; x < code - 5; x += 2) {
+        INFO("at ", x);
+        CHECK(icon(x, middle("flour")) == bamboo::Cursor::Arrow);
+        CHECK(icon(x, below) == bamboo::Cursor::Arrow);
+        const bamboo::Cursor shown = icon(x, middle("mix()"));
+        click(x, middle("mix()"));
+        const bool folds = !page.stage.shows("mix()");
+        CHECK(shown == (folds ? bamboo::Cursor::Hand : bamboo::Cursor::Arrow));
+        if (folds) click(x, middle("def bake")); // opens it again
+        REQUIRE(page.stage.shows("mix()"));
+        folding += folds ? 1 : 0;
+    }
+    CHECK(folding > 3);
 }
 
 TEST_CASE("the scroll place can be read and set") {

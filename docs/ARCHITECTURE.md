@@ -59,6 +59,12 @@ after the shortcut that opens it. Keys therefore wait after `focus_edit()`,
 `fill_field()` and `request_focus()` until the keyboard is there. Who asks for it
 only while building calls `look::hold_typing()` when it opens.
 
+bamboui shows the mouse icon for text over all of an area that has the keyboard,
+also when that is a list or the settings page. So everything that is no text asks
+for its own: the arrow, and the hand where a click does something. The tests in
+`tests/window/long_lists_test.cpp` go over the whole window and find a place that
+forgot it.
+
 The desktop draws no title bar and no edge, so the round corners are our own.
 `bamboo::cut_window_corners()` takes away what lies outside of them, as the last
 step before a frame is shown, and one sees what is behind the window there. It

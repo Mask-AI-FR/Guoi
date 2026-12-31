@@ -1,5 +1,6 @@
-// What every list with more rows than room has in common, in the whole window:
-// where its bar stands, and that only what can be seen takes a click.
+// What every list has in common, in the whole window: where its bar stands when it has
+// more rows than room, that only what can be seen takes a click, and that the mouse
+// icon says where one can click.
 #include "whole_window.hpp"
 
 #include <doctest/doctest.h>
@@ -12,6 +13,7 @@
 // The hit tests of bamboui, which every real click goes through. Those of the
 // stage are our own: they would hide a fault of these.
 namespace bamboo::input {
+NodeId hit_test(const Frame& frame, float x, float y);
 NodeId clickable_at(const Frame& frame, float x, float y);
 NodeId scrollbar_thumb_at(const Frame& frame, float x, float y);
 } // namespace bamboo::input
@@ -68,7 +70,78 @@ int places_that_reach_a_hidden_row(NodeId list) {
     return out;
 }
 
+// Something there, or around it, says which mouse icon it wants.
+bool asks_for_an_icon(NodeId id) {
+    const bamboo::Frame& frame = bamboo::detail::frame();
+    while (id != bamboo::kInvalidNode && frame.node(id).cursor == bamboo::Cursor::Auto) id = frame.node(id).parent;
+    return id != bamboo::kInvalidNode;
+}
+
+// A box that only keeps clicks from what lies below it asks for the arrow itself.
+bool does_something(NodeId button) {
+    return button != bamboo::kInvalidNode && bamboo::detail::frame().node(button).cursor != bamboo::Cursor::Arrow;
+}
+
+// The sign for text where there is no text, or no hand where a click does something.
+std::vector<bamboo::Rect> places_with_a_wrong_icon() {
+    const bamboo::Frame& frame = bamboo::detail::frame();
+    std::vector<bamboo::Rect> out;
+    for (float y = 3; y < 800; y += 7) {
+        for (float x = 3; x < 1280; x += 13) {
+            const NodeId hit = bamboo::input::hit_test(frame, x, y);
+            const bamboo::Cursor icon = test::mouse_icon_at(frame, x, y);
+            const bool no_text = icon == bamboo::Cursor::IBeam && !asks_for_an_icon(hit);
+            const bool no_hand = icon == bamboo::Cursor::Arrow && does_something(bamboo::input::clickable_at(frame, x, y));
+            if (no_text || no_hand) out.push_back({x, y, 0, 0});
+        }
+    }
+    return out;
+}
+
+void check_icons(const std::string& open) {
+    const std::vector<bamboo::Rect> wrong = places_with_a_wrong_icon();
+    const bamboo::Rect first = wrong.empty() ? bamboo::Rect{} : wrong.front();
+    CHECK_MESSAGE(wrong.empty(), open, ": ", wrong.size(), " places, the first at ", first.x, ", ", first.y);
+}
+
+// Beside what lies over the window a click only closes it: an arrow, wherever that is.
+void check_beside(const std::string& open) {
+    INFO("open is ", open);
+    CHECK(test::mouse_icon_at(bamboo::detail::frame(), 1100, 700) == bamboo::Cursor::Arrow);
+}
+
 } // namespace
+
+TEST_CASE("the mouse is a hand wherever a click does something, and the sign for text only on text") {
+    test::WholeWindow window({{"bread.py", "flour = 1\n"}, {"shop/orders.py", "flour = 2\n"}});
+    if (!window.works()) return;
+    check_icons("the tree of files");
+    window.click_in_side_bar("bread.py");
+    check_icons("a file");
+    window.press('F', kCtrlShift);
+    window.type("flour");
+    CHECK(window.soon([&window] { return window.shows("orders.py"); }));
+    check_icons("what was found");
+    window.press('K', keys::kCtrl);
+    check_icons("the list of Ctrl+K");
+    check_beside("the list of Ctrl+K");
+    window.press(keys::kEscape);
+    window.press('O', keys::kCtrl);
+    check_icons("the dialog to open something");
+    window.press(keys::kEscape);
+    window.press(',', keys::kCtrl);
+    REQUIRE(window.shows("Accent colour"));
+    check_icons("the settings");
+    look::open_menu(300, 100, {{.words = "Bread", .run = [] {}}, {}, {.words = "Cake", .run = [] {}}});
+    window.settle();
+    check_icons("a menu");
+    check_beside("a menu");
+    look::close_overlays();
+    look::ask({.title = "Bake it?", .answers = {{.words = "Bake", .main = true}}});
+    window.settle();
+    check_icons("a question");
+    check_beside("a question");
+}
 
 TEST_CASE("the bar of a list stands beside its rows and not over their ends") {
     test::WholeWindow::Files files;
@@ -110,6 +183,7 @@ TEST_CASE("the bar of a list stands beside its rows and not over their ends") {
     window.stage().wait(1);
     window.settle();
     check_bar("suggestions");
+    check_icons("suggestions");
 }
 
 TEST_CASE("a row that is scrolled out of its list takes no click") {

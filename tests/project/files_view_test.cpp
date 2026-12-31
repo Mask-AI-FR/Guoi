@@ -37,6 +37,22 @@ TEST_CASE("a click opens a folder in the tree and a file in the window") {
     CHECK(desk.loses("orders.py"));
 }
 
+TEST_CASE("the mouse is a hand over folders and files, and an arrow below the last one") {
+    Desk desk;
+    desk.bakery.write("shop/orders.py");
+    desk.bakery.write("README.md");
+    desk.open();
+    if (!desk.stage->works()) return;
+    REQUIRE(desk.sees("README.md"));
+    const auto icon_over = [&desk](std::string_view words) {
+        const bamboo::Rect place = desk.stage->place_of(words);
+        return test::mouse_icon_at(bamboo::detail::frame(), place.x + 2, place.y + place.h / 2);
+    };
+    CHECK(icon_over("shop") == bamboo::Cursor::Hand);
+    CHECK(icon_over("README.md") == bamboo::Cursor::Hand);
+    CHECK(test::mouse_icon_at(bamboo::detail::frame(), 125, 490) == bamboo::Cursor::Arrow);
+}
+
 TEST_CASE("Delete asks first, then the file is in the trash") {
     Desk desk;
     desk.bakery.write("orders.py", "all orders\n");

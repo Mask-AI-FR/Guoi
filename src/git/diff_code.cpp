@@ -46,7 +46,7 @@ Element code_of(const CodeBox& box, Side side, int line, bool changed) {
     const Comparison& all = box.comparison;
     const std::vector<std::string_view>& texts = old ? all.before : all.now;
     const auto at = static_cast<std::size_t>(line);
-    Element out = div().grow().min_w(px(0)).h(px(box.row)).clip();
+    Element out = div().grow().min_w(px(0)).h(px(box.row)).clip().cursor(bamboo::Cursor::IBeam);
     if (at >= texts.size()) return out;
 
     const std::string_view shown = shown_line(texts[at]);

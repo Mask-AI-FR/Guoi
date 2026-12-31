@@ -153,7 +153,7 @@ Element draw_rows(bamboo::Ui& ui, List& list, const std::function<void(int)>& ta
     rows.virtualized().virtual_row_height(look::kRow).virtual_overscan_rows(2);
     rows.child(div().h(px(static_cast<float>(first) * look::kRow)).shrink(0));
     for (int i = first; i < last; ++i) {
-        rows.child(draw_row(list.rows[static_cast<std::size_t>(i)], i == list.chosen, list.width).on_click([take, i] { take(i); }));
+        rows.child(draw_row(list.rows[static_cast<std::size_t>(i)], i == list.chosen, list.width).on_click([take, i] { take(i); }).cursor(bamboo::Cursor::Hand));
     }
     rows.child(div().h(px(static_cast<float>(count - last) * look::kRow)).shrink(0));
     return look::bar_beside(std::move(rows), kPadding).grow(0).h(px(seen)).shrink(0);

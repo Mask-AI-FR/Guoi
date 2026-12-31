@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <string>
+#include <utility>
 
 namespace guoi::editor {
 
@@ -52,25 +53,35 @@ void draw_bars(const Scene& scene, Element& block) {
         const bool to_end = bar.last_line + 1 >= pane.text().line_count();
         const int end = std::max(to_end ? pane.layout.rows() : pane.layout.row_of_line(bar.last_line + 1), first + 1);
         // Only the part near the window: a class can be thousands of rows long.
-        const float top = std::max(scene.y_of(first), -sizes.row) + 2;
-        const float bottom = std::min(scene.y_of(end), scene.height() + sizes.row) - 2;
-        if (bottom <= top) continue;
+        const float top = std::max(scene.y_of(first), -sizes.row);
+        const float bottom = std::min(scene.y_of(end), scene.height() + sizes.row);
+        const float length = bottom - top - 4; // some air between two bars
+        if (length <= 0) continue;
         const bool here = &bar == active;
         const look::Color colour = here ? look::tokens().here : look::tokens().stem;
-        block.child(div().absolute().left(sizes.bar).top(top).w(px(3)).h(px(bottom - top)).rounded(here ? 0.0f : 2.0f).bg(colour));
-        if (!here) continue;
-        block.child(div().absolute().left(sizes.bar - 3).top(top).w(px(9)).h(px(3)).rounded(1).bg(colour));
-        block.child(div().absolute().left(sizes.bar - 3).top(bottom - 3).w(px(9)).h(px(3)).rounded(1).bg(colour));
+        // As big as the place where a click folds these lines, see press_margin().
+        Element part = div().absolute().left(sizes.bar - 5).top(top).w(px(sizes.text - sizes.bar + 1)).h(px(bottom - top)).cursor(bamboo::Cursor::Hand);
+        part.child(div().absolute().left(5).top(2).w(px(3)).h(px(length)).rounded(here ? 0.0f : 2.0f).bg(colour));
+        if (here) {
+            part.child(div().absolute().left(2).top(2).w(px(9)).h(px(3)).rounded(1).bg(colour));
+            part.child(div().absolute().left(2).top(length - 1).w(px(9)).h(px(3)).rounded(1).bg(colour));
+        }
+        block.child(std::move(part));
     }
 }
 
 } // namespace
 
 void draw_margin(const Scene& scene, Element& block) {
-    // Over the numbers the pointer is an arrow, not the sign for text.
-    block.child(div().absolute().left(0).top(0).w(px(scene.pane.screen.sizes().text - 4)).h(px(scene.height())).cursor(bamboo::Cursor::Arrow));
-    draw_numbers(scene, block);
-    draw_bars(scene, block);
+    // Beside the code the pointer is an arrow, not the sign for text, down to the end of
+    // the page. The numbers stand in this element: beside it they would lie over it, and
+    // the pointer would only see them.
+    const Screen& screen = scene.pane.screen;
+    const float height = screen.content_height() - screen.top_of(scene.first_row);
+    Element margin = div().absolute().left(0).top(0).w(px(screen.sizes().text - 4)).h(px(height)).cursor(bamboo::Cursor::Arrow);
+    draw_numbers(scene, margin);
+    draw_bars(scene, margin);
+    block.child(std::move(margin));
 }
 
 } // namespace guoi::editor

@@ -15,11 +15,13 @@ bamboo::Element floating_box(float width, float corner) {
     const bamboo::ShadowLayer far{0, 16, 40, 0, bamboo::with_alpha(bamboo::colors::black, dark ? 0.6f : 0.13f)};
     out.shadow_stack({far, near});
     // Without a click of its own, a press here would count for the catcher below.
-    return out.on_click([] {}).on_right_click([](float, float) {}).press_keeps_focus();
+    // It does nothing, so the mouse stays an arrow.
+    return out.on_click([] {}).on_right_click([](float, float) {}).press_keeps_focus().cursor(bamboo::Cursor::Arrow);
 }
 
 bamboo::Element catcher(float width, float height) {
-    bamboo::Element out = div().absolute().left(0).top(0).w(px(width)).h(px(height)).press_keeps_focus();
+    // An arrow: a click beside the menu closes it, but there is nothing to press.
+    bamboo::Element out = div().absolute().left(0).top(0).w(px(width)).h(px(height)).press_keeps_focus().cursor(bamboo::Cursor::Arrow);
     return out.on_wheel([](float, float) { return true; });
 }
 

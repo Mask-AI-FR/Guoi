@@ -45,13 +45,14 @@ Element choice(Ui& ui, const std::vector<std::string>& options, int chosen, std:
     const int count = static_cast<int>(options.size());
     const std::string key = control_key("choice", options.empty() ? std::string() : options.front());
     Element out = div().flex_row().items_center().gap(2).p(3 - kFocusBorder).rounded(9).bg(t.raise).shrink(0).key(key).focusable();
-    out.press_keeps_focus().border(kFocusBorder, shows_keyboard(ui, key) ? t.here : t.raise);
+    // The hand is for the whole of it: between two words it would flicker.
+    out.press_keeps_focus().border(kFocusBorder, shows_keyboard(ui, key) ? t.here : t.raise).cursor(bamboo::Cursor::Hand);
     for (int i = 0; i < count; ++i) {
         const bool on = i == chosen;
         Element one = div().flex_row().items_center().h(px(24)).px(11).rounded(6).shrink(0).press_keeps_focus();
         one.child(label(options[static_cast<std::size_t>(i)], on ? t.text : t.soft));
         if (on) one.bg(t.pick);
-        one.on_click([i, on, change] { if (!on) change(i); }).cursor(bamboo::Cursor::Hand);
+        one.on_click([i, on, change] { if (!on) change(i); });
         if (!on) colour_when_hovered(one, bamboo::with_alpha(t.pick, 0.45f));
         out.child(std::move(one));
     }

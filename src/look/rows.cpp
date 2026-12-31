@@ -82,7 +82,7 @@ void add_parts(Element& out, const Row& row) {
 }
 
 void add_clicks(Ui& ui, Element& out, const Row& row) {
-    if (row.click) out.on_click(row.click).press_keeps_focus();
+    if (row.click) out.on_click(row.click).press_keeps_focus().cursor(bamboo::Cursor::Hand);
     if (row.double_click) out.on_double_click(row.double_click);
     if (!row.menu) return;
     out.on_right_click([&ui, menu = row.menu](float, float) {
@@ -121,12 +121,14 @@ Element scroll_area(std::string_view key) {
 // The area is wider than its place, and the rows end where they would without
 // that. It has to be absolute: of everything else bamboui takes a press only
 // inside the parent, and nobody could take hold of the bar.
+// A list is no text, but bamboui shows the mouse icon for text over everything
+// that has the keyboard and asks for no other one.
 Element bar_beside(Element area, float room) {
     bamboo::Frame& frame = bamboo::detail::frame();
     for (const bamboo::NodeId row : frame.node(area.id()).children) frame.node(row).style.margin.right = room;
     area.style().scroll.inset = room - kScrollBar; // from the edge: it begins where the rows end
     area.absolute().left(0).top(0).right(-room).bottom(0);
-    return div().flex_col().grow().min_h(px(0)).min_w(px(0)).child(std::move(area));
+    return div().flex_col().grow().min_h(px(0)).min_w(px(0)).cursor(bamboo::Cursor::Arrow).child(std::move(area));
 }
 
 Element empty_state(Ui&, std::string_view name, std::string_view words) {

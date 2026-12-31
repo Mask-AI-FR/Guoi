@@ -3,6 +3,7 @@
 #include "git/diff_view.hpp"
 #include "keys/keys.hpp"
 #include "look/widgets.hpp"
+#include "support/seen.hpp"
 #include "support/stage.hpp"
 
 using namespace guoi;
@@ -84,6 +85,11 @@ TEST_CASE("a click on a line number goes to that line of the file, and so does a
     // The old line is gone: the one that came in its place.
     seen.stage.click(20, seen.height_of("    return int(price * (1 + rate))") + 5);
     CHECK(seen.opened.back().second == 7);
+    // The mouse says so: a hand over the number, the sign for text over the line, an arrow over the bar above.
+    const float line = seen.height_of("    return round(price * (1 + rate))") + 5;
+    const auto icon_at = [](float x, float y) { return test::mouse_icon_at(bamboo::detail::frame(), x, y); };
+    const std::vector<bamboo::Cursor> icons = {icon_at(20, line), icon_at(300, line), icon_at(450, 20)};
+    CHECK(icons == std::vector<bamboo::Cursor>{bamboo::Cursor::Hand, bamboo::Cursor::IBeam, bamboo::Cursor::Arrow});
 }
 
 TEST_CASE("a thin row stands for the equal lines and opens them") {

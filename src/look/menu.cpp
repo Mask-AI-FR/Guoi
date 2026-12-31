@@ -133,7 +133,7 @@ Element item_view(Ui& ui, const Menu& menu, int at) {
     const Color weak = chosen ? (item.risky ? t.on_solid : t.text) : t.soft;
     if (!item.shortcut.empty()) out.child(label(item.shortcut, weak, kSmallText).shrink(0));
     if (!can_choose(item)) return out.opacity(0.42f);
-    out.press_keeps_focus().on_click([at] { run_item(at); });
+    out.press_keeps_focus().on_click([at] { run_item(at); }).cursor(bamboo::Cursor::Hand);
     out.on_hover_enter([&ui, at] {
         if (!open_one() || !open_one()->pointer.moved(ui) || open_one()->chosen == at) return;
         open_one()->chosen = at;

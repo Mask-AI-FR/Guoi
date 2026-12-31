@@ -162,7 +162,8 @@ bool move_page(Ui& ui, float height, int key) {
 // that has no use for comes here as well.
 void listen_to_keys(Ui& ui, Element& page) {
     const auto height = std::make_shared<float>(0.0f);
-    page.key(kPage).focusable().on_layout([height](bamboo::Rect box) { *height = box.h; });
+    // An arrow, or bamboui takes the page for text because it has the keyboard.
+    page.key(kPage).focusable().cursor(bamboo::Cursor::Arrow).on_layout([height](bamboo::Rect box) { *height = box.h; });
     page.on_key([&ui, height](int key, int action, int mods) {
         if (action == kReleased) return false;
         if (key == keys::kTab && (mods & ~keys::kShift) == 0) return look::next_control(ui, mods != 0), true;

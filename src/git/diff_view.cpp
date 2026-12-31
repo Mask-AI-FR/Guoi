@@ -360,7 +360,8 @@ bamboo::Element DiffView::build(bamboo::Ui& ui) {
     // Never a height in percent here: beside a list that is longer than the window
     // it is as little as the bar above needs, and then no line of the file is seen.
     Element out = div().flex_col().grow().min_h(px(0)).bg(tokens().slab);
-    out.key(s.key()).focusable().on_key([&ui, weak = std::weak_ptr(m_state)](int pressed, int action, int mods) {
+    // Of all this only the lines are text; code_of() asks for that icon.
+    out.key(s.key()).focusable().cursor(bamboo::Cursor::Arrow).on_key([&ui, weak = std::weak_ptr(m_state)](int pressed, int action, int mods) {
         const auto self = weak.lock();
         return self && action != 0 && self->press(ui, pressed, mods);
     });

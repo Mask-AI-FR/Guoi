@@ -22,5 +22,8 @@ struct SeenText {
 [[nodiscard]] bamboo::NodeId element_named(const bamboo::Frame& frame, std::string_view key);
 // These words are on the screen in exactly this colour: nothing around them is half see-through.
 [[nodiscard]] bool painted_in(const bamboo::Frame& frame, std::string_view words, bamboo::Color colour);
+// The mouse icon that a real window shows there. Only the edges of the window, scroll
+// bars and what is being dragged are left out.
+[[nodiscard]] bamboo::Cursor mouse_icon_at(const bamboo::Frame& frame, float x, float y);
 
 } // namespace guoi::test
