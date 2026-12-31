@@ -111,9 +111,9 @@ terminal in that folder, and install:
 
 | Your Linux | Download | Install |
 | --- | --- | --- |
-| Arch | `guoi-…-x86_64.pkg.tar.zst` | `sudo pacman -U guoi-*.pkg.tar.zst` |
-| Debian 13, Ubuntu 24.04, or newer | `guoi_…_amd64.deb` | `sudo apt install ./guoi_*.deb` |
-| Any other | `guoi-…-linux-x64.tar.gz` | nothing to install: unpack it and start `bin/guoi` |
+| Arch | the `.pkg.tar.zst` file | `sudo pacman -U guoi-*.pkg.tar.zst` |
+| Debian 13, Ubuntu 24.04, or newer | the `.deb` file | `sudo apt install ./guoi_*.deb` |
+| Any other | the `.tar.gz` file | nothing to install: unpack it and start `bin/guoi` |
 
 To be sure that a download is whole, take `SHA256SUMS` too and run `sha256sum --check --ignore-missing SHA256SUMS`.
 
