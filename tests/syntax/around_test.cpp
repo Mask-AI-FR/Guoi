@@ -66,6 +66,13 @@ TEST_CASE("brackets are found in plain text and right after an edit") {
     platform::settle();
     file.edit(0, 0, "long_");
     CHECK(partner(file, {0, 9}) == "1:12");
+    // A bracket that was just removed belongs to nothing, whatever stands there now.
+    file.edit(11, 1, "");
+    CHECK(partner(file, {0, 9}) == "none");
+    file.edit(11, 0, "]");
+    CHECK(partner(file, {0, 9}) == "none");
+    file.edit(12, 0, " + 2)");
+    CHECK(partner(file, {0, 9}) == "1:17");
 }
 
 TEST_CASE("growing goes from the word to the whole file, a bit more each time") {

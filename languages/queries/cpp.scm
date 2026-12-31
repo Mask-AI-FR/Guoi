@@ -5,6 +5,7 @@
 (destructor_name (identifier) @function)
 (operator_name) @function
 (auto) @keyword
+(concept_definition name: (identifier) @type)
 ["operator" "static_assert" "decltype" "asm"] @keyword
 ; CUDA is read as C++, and a word in front of the type confuses the parser
 ((type_identifier) @keyword (#any-of? @keyword "__global__" "__device__" "__host__" "__shared__" "__constant__" "__managed__"))

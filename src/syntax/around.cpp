@@ -197,6 +197,8 @@ std::optional<Pair> brackets_at(const text::Text& text, const TSTree* tree, cons
         const char sign = byte_at(text, place);
         if (partner(sign) == '\0') continue;
         std::optional<std::size_t> other = tree ? partner_by_tree(tree, place, sign) : std::nullopt;
+        // Right after an edit the tree still has a bracket that was removed, where something else stands now.
+        if (other && byte_at(text, *other) != partner(sign)) other = std::nullopt;
         // "<" is a bracket only where the parser says so.
         if (!other && sign != '<' && sign != '>') {
             if (const auto found = Counter(text, colours, sign).find(text.position(place))) other = text.offset(*found);

@@ -104,8 +104,18 @@ TEST_CASE("folds and functions move with their lines before the parser is asked"
     // Lines that are gone take their fold with them.
     file.edit(file.text.line_start(7), file.text.size() - file.text.line_start(7), "");
     CHECK(file.folds() == "4-5");
+    CHECK(file.parts() == "function one 4-5\n");
     platform::settle();
     CHECK(file.parts() == "function one 4-5\n");
+}
+
+TEST_CASE("two parts that begin in one line after an edit are one fold, the outer one") {
+    File file("python", "def one():\n    if ready:\n        return 1\n    return 2\n");
+    platform::settle();
+    REQUIRE(file.folds() == "1-4 2-3");
+    file.edit(file.text.line_end(0), 5, "");
+    CHECK(file.folds() == "1-3");
+    CHECK(file.parts() == "function one 1-3\n");
 }
 
 TEST_CASE("the functions of a script belong to its page") {

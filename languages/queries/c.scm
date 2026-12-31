@@ -11,6 +11,8 @@
 ; Also in a line that is not finished yet
 ["signed" "unsigned" "long" "short"] @type
 (ms_declspec_modifier "__declspec" @keyword)
+; sizeof(Order) could be the size of a value too, and that is what the parser takes it for
+((sizeof_expression value: (parenthesized_expression (identifier) @type)) (#match? @type "^([A-Z]$|[A-Z][A-Za-z0-9_]*[a-z]|.*_t$)"))
 ; OpenCL is read as C, and a word in front of the type confuses the parser
 ((type_identifier) @keyword (#any-of? @keyword "__kernel" "__global" "__local" "__constant" "__private"))
 ((identifier) @keyword (#any-of? @keyword "__kernel" "__global" "__local" "__constant" "__private"))

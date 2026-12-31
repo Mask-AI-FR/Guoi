@@ -173,7 +173,8 @@ void Syntax::State::forget(const LineSet& lines) {
     for (const Lines& part : now.parts()) colours.forget(part);
 }
 
-// Folds and symbols go with their lines.
+// Folds and symbols go with their lines, and what was removed is gone at once: in
+// a big file the next look at them waits until somebody stops typing.
 void Syntax::State::move_outline(const text::Change& change) {
     // Text put in at the very start of a line pushes that line down.
     const auto line = [&](int at) {
@@ -182,11 +183,15 @@ void Syntax::State::move_outline(const text::Change& change) {
     };
     for (Fold& fold : folds) fold = {line(fold.first_line), line(fold.last_line)};
     std::erase_if(folds, [](const Fold& fold) { return fold.first_line >= fold.last_line; });
+    // Two of them can begin in one line now. The outer one comes first, and stays.
+    const auto inner = std::ranges::unique(folds, {}, &Fold::first_line);
+    folds.erase(inner.begin(), inner.end());
     for (Symbol& symbol : symbols) {
         symbol.first_line = line(symbol.first_line);
         symbol.last_line = line(symbol.last_line);
         symbol.name_range = {moved(symbol.name_range.start, change), moved(symbol.name_range.end, change)};
     }
+    std::erase_if(symbols, [](const Symbol& symbol) { return symbol.name_range.empty(); });
 }
 
 void Syntax::State::ask(int line) {

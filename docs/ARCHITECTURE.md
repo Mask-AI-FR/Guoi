@@ -160,8 +160,9 @@ corners stay filled. A window that fills the screen has square ones.
 * Every open file has a `Reader` (`src/syntax/reader.hpp`) that works in rounds
   on a helper thread: read the text, colour what is on the screen, find folds
   and functions, colour the rest. Edits that come in between wait for the next
-  round. Until then colours and folds move along with the text, so nothing
-  flickers and `line()` never waits.
+  round. Until then colours, folds and functions move along with the text, and
+  those that were removed are gone at once, so nothing flickers and `line()`
+  never waits.
 * When the first round takes longer than 25 ms, a guess is shown: only the part
   on the screen, read on its own. In files over 20,000 lines only the lines near
   the ones somebody looks at are coloured.

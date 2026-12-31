@@ -1,5 +1,7 @@
 (table_constructor ["{" "}"] @punctuation)
-(object_type (identifier) @variable)
+; { name: Item }: the name stands in front of the colon, everything else is a type
+(object_type (identifier) @type)
+(object_type (identifier) @variable . ":")
 ; Also in a statement that is not finished yet
 [
   "and" "do" "else" "elseif" "end" "export" "for" "function" "if" "in" "local" "not" "or" "repeat" "return" "then" "type" "until" "while"

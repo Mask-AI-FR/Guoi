@@ -106,6 +106,28 @@ TEST_CASE("the packages in front of a type are plain, and the type is not") {
     }));
 }
 
+TEST_CASE("a type has its colour also where a value or a name could stand") {
+    check(std::to_array<Place>({
+        {"cpp", "template <class T>\nconcept Priced = sizeof(T) > 4;", "Priced", Kind::type},
+        {"cpp", "template <class T>\nconcept Priced = sizeof(T) > 4;", "T", Kind::type},
+        {"c", "int size = sizeof(Order);", "Order", Kind::type},
+        {"c", "int size = sizeof(order_t);", "order_t", Kind::type},
+        {"c", "int size = sizeof(ORDERS);", "ORDERS", Kind::constant},
+        {"c", "int size = sizeof(order);", "order"},
+        {"luau", "type Basket = { Item }", "Item", Kind::type},
+        {"luau", "type Basket = { Name: Item }", "Item", Kind::type},
+        {"luau", "type Basket = { Name: Item }", "Name"},
+    }));
+}
+
+TEST_CASE("the arrow in a text of PHP is as quiet as in the code around it") {
+    check(std::to_array<Place>({
+        {"php", "<?php\n$a = \"{$x->item->sum(1)}\";", "->sum"},
+        {"php", "<?php\n$a = \"{$x?->sum(1)}\";", "?->"},
+        {"php", "<?php\n$a = \"{$x->sum(1)}\";", "sum", Kind::function},
+    }));
+}
+
 TEST_CASE("names for the thing itself read like any other name") {
     check(std::to_array<Place>({
         {"python", "class A:\n    def f(self): return self.x", "self."},

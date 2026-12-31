@@ -18,7 +18,8 @@
 (binary_expression "instanceof" [(name) @type (qualified_name (name) @type)])
 (nullsafe_member_call_expression name: (name) @function)
 (unset_statement "unset" @function)
-(encapsed_string (member_access_expression "->" @operator))
+; Also inside of a text: "{$order->total()}"
+["->" "?->"] @operator
 
 ; Attribute::TARGET_CLASS, Store::class
 ((class_constant_access_expression . (name) @type) (#match? @type "^[A-Z]"))

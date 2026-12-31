@@ -63,7 +63,7 @@ public:
 
     // What is known now. None of these waits.
     [[nodiscard]] const std::vector<Span>& line(int number) const;
-    [[nodiscard]] const std::vector<Fold>& folds() const;     // ordered by first line
+    [[nodiscard]] const std::vector<Fold>& folds() const;     // ordered by first line, which no two of them share
     [[nodiscard]] const std::vector<Symbol>& symbols() const; // ordered by first line
     // The two brackets that belong together, when `at` is next to one of them.
     [[nodiscard]] std::optional<std::pair<text::Range, text::Range>> brackets(text::Position at) const;
