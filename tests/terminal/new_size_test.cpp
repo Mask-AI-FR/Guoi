@@ -7,10 +7,38 @@
 #include <random>
 #include <string>
 #include <string_view>
+#include <vector>
 
 using namespace guoi::terminal;
 using guoi::test::everything;
 using guoi::test::on_screen;
+
+namespace {
+
+// The lines as they were written, however many rows each of them takes. What is
+// copied out of the terminal has its line breaks at the same places.
+std::vector<std::string> lines(const Screen& screen) {
+    std::vector<std::string> out;
+    for (auto number = screen.first_row(); number < screen.end_row(); ++number) {
+        const Line row = screen.row(number);
+        if (row.continues && !out.empty()) out.back() += whole_text_of(row);
+        else out.push_back(whole_text_of(row));
+    }
+    while (!out.empty() && out.back().empty()) out.pop_back();
+    return out;
+}
+
+// Rows with nothing in them behind the caret, while older ones are hidden above.
+std::int64_t wasted_rows(const Screen& screen) {
+    return screen.screen_row() == screen.first_row() ? 0 : screen.end_row() - 1 - screen.caret().row;
+}
+
+struct Dice {
+    std::mt19937 engine;
+    int operator()(int from, int to) { return from + static_cast<int>(engine() % static_cast<unsigned>(to - from + 1)); }
+};
+
+} // namespace
 
 TEST_CASE("a long line stays one line when the width changes") {
     Screen screen({10, 4});
@@ -37,6 +65,66 @@ TEST_CASE("a line that is half above the screen survives a new size") {
         }
         CHECK(letters == "abcdefghijklmnopqrstuvwxyzonetwo");
         CHECK(text_of(screen.row(screen.caret().row)).ends_with(size.columns < 3 ? "o" : "two"));
+    }
+}
+
+TEST_CASE("every line is one line still, after any number of new sizes") {
+    Dice between{std::mt19937(7)};
+    for (int round = 0; round < 60; ++round) {
+        Screen screen({between(8, 60), between(3, 14)});
+        std::vector<std::string> written;
+        for (int line = 0; line < 12; ++line) {
+            written.emplace_back(static_cast<std::size_t>(between(1, 70)), static_cast<char>('a' + line));
+            screen.feed(written.back() + "\r\n");
+        }
+        written.emplace_back("end");
+        screen.feed("end");
+        for (int step = 0; step < 12; ++step) {
+            screen.resize({between(8, 60), between(3, 14)});
+            CAPTURE(round);
+            CAPTURE(step);
+            REQUIRE(lines(screen) == written);
+            REQUIRE(text_of(screen.row(screen.caret().row)) == "end");
+            REQUIRE(wasted_rows(screen) == 0);
+        }
+    }
+}
+
+TEST_CASE("a terminal that was narrow for a moment shows the same rows again") {
+    Screen screen({40, 9});
+    for (char sign = 'a'; sign < 'h'; ++sign) screen.feed(std::string(55, sign) + "\r\n");
+    screen.feed("end");
+    const std::string before = on_screen(screen);
+    CHECK(before.starts_with("ddddd"));
+    for (const int columns : {23, 17, 31, 40}) {
+        screen.resize({columns, 9});
+        CAPTURE(columns);
+        CHECK(screen.caret().row == screen.end_row() - 1);
+    }
+    CHECK(on_screen(screen) == before);
+}
+
+TEST_CASE("a screen somebody emptied stays empty at a new width") {
+    Screen screen({20, 6});
+    for (int i = 0; i < 9; ++i) screen.feed("old row " + std::to_string(i) + "\r\n");
+    screen.feed("\x1b[H\x1b[2J$ ls"); // what a shell sends at Ctrl+L
+    for (const int columns : {12, 30, 8, 20}) {
+        screen.resize({columns, 6});
+        CHECK(on_screen(screen) == "$ ls|");
+        CHECK(screen.caret().row == screen.screen_row());
+    }
+}
+
+TEST_CASE("a screen emptied in the middle of a long line stays empty at a new width") {
+    Screen screen({20, 4});
+    screen.feed(std::string(90, 'a') + "\r\nend"); // begins two rows above the screen
+    REQUIRE(screen.row(screen.screen_row()).continues);
+    screen.feed("\x1b[H\x1b[2J$ ls");
+    for (const int columns : {12, 30, 8, 20}) {
+        CAPTURE(columns);
+        screen.resize_at_prompt({columns, 4});
+        CHECK(on_screen(screen) == "$ ls|");
+        CHECK(lines(screen) == std::vector<std::string>{std::string(40, 'a'), "$ ls"});
     }
 }
 
@@ -80,23 +168,18 @@ TEST_CASE("a prompt in two rows is drawn again in its place, and takes nothing w
     }
 }
 
-TEST_CASE("a prompt of any length survives any new size, with every word above it") {
-    std::mt19937 dice(11);
-    const auto between = [&dice](int from, int to) { return from + static_cast<int>(dice() % static_cast<unsigned>(to - from + 1)); };
-    const auto without_breaks = [](std::string rows) {
-        std::erase(rows, '|');
-        return rows;
-    };
+TEST_CASE("a prompt of any length survives any new size, with every line above it") {
+    Dice between{std::mt19937(11)};
     for (int round = 0; round < 40; ++round) {
         // Six rows at least, so that the whole prompt has room at any width.
         Screen screen({between(12, 50), between(6, 12)});
-        std::string output;
+        std::vector<std::string> written;
         for (int line = 0; line < 8; ++line) {
-            const std::string words(static_cast<std::size_t>(between(1, 70)), static_cast<char>('a' + line));
-            screen.feed(words + "\r\n");
-            output += words;
+            written.emplace_back(static_cast<std::size_t>(between(1, 70)), static_cast<char>('a' + line));
+            screen.feed(written.back() + "\r\n");
         }
         const std::string prompt(static_cast<std::size_t>(between(1, 60)), '$');
+        written.push_back(prompt);
         screen.feed(prompt);
         for (int step = 0; step < 10; ++step) {
             const int up = (static_cast<int>(prompt.size()) - 1) / screen.size().columns;
@@ -104,9 +187,38 @@ TEST_CASE("a prompt of any length survives any new size, with every word above i
             screen.feed("\r" + (up > 0 ? "\x1b[" + std::to_string(up) + "A" : std::string()) + "\x1b[J" + prompt);
             CAPTURE(round);
             CAPTURE(step);
-            REQUIRE(without_breaks(everything(screen)) == output + prompt);
+            REQUIRE(lines(screen) == written);
+            // What the prompt gives back when it needs fewer rows stays free, five at most.
+            const int rows = (static_cast<int>(prompt.size()) - 1) / screen.size().columns + 1;
+            REQUIRE(wasted_rows(screen) + rows <= 5);
         }
     }
+}
+
+TEST_CASE("a long line in Python's own editor is drawn again in its place") {
+    // Each of its rows but the last ends with a backslash, and none tells that it
+    // goes on in the next. At a new width it writes only what is different, by
+    // the rows it had before. Recorded from Python 3.14, without the colours.
+    const auto start = [](Screen& screen) {
+        screen.feed("hello\r\n>>> abcdefghijklmno\x1b[19D\n\x1b[1A>>> abcdefghijklmno\\\x1b[20D\x1b[1Bpqrstuvwxyz");
+        CHECK(everything(screen) == "hello|>>> abcdefghijklmno\\|pqrstuvwxyz|");
+    };
+    constexpr std::string_view kFrom20To12 = "\x1b[11D\n\x1b[2A\x1b[K>>> abcdefg\\\x1b[12D\x1b[1Bhijklmnopqr\\\x1b[12D\x1b[1Bstuvwxyz";
+    constexpr std::string_view kFrom12To26 = "\x1b[8D\x1b[2A>>> abcdefghijklmnopqrstu\\\x1b[26D\x1b[1B\x1b[Kvwxyz\x1b[5D\x1b[1B\x1b[K\x1b[5C\x1b[1A";
+    constexpr std::string_view kFrom26To12 = "\x1b[5D\n\x1b[2A\x1b[K>>> abcdefg\\\x1b[12D\x1b[1Bhijklmnopqr\\\x1b[12D\x1b[1Bstuvwxyz";
+    const std::string narrow = "hello|>>> abcdefg\\|hijklmnopqr\\|stuvwxyz|";
+    Screen screen({20, 8});
+    start(screen);
+    screen.resize_at_prompt({12, 8});
+    screen.feed(kFrom20To12);
+    CHECK(everything(screen) == narrow);
+    screen.resize_at_prompt({26, 8});
+    screen.feed(kFrom12To26);
+    CHECK(everything(screen) == "hello|>>> abcdefghijklmnopqrstu\\|vwxyz|");
+    // An edge that is pulled: several widths until Python comes to it.
+    for (const int columns : {22, 17, 12}) screen.resize_at_prompt({columns, 8});
+    screen.feed(kFrom26To12);
+    CHECK(everything(screen) == narrow);
 }
 
 TEST_CASE("git can clear its hint after a new size in the editor it opened") {

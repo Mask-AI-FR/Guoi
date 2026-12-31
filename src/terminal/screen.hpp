@@ -92,6 +92,9 @@ public:
 private:
     struct Engine; // libvterm and what it calls
     void answer_colours(int question, std::string_view words);
+    [[nodiscard]] int rows_above() const; // that belong to the first line on the screen
+    [[nodiscard]] int free_rows() const;  // behind the last word and the caret
+    void set_rows(int rows);              // at the width of now
 
     std::unique_ptr<Engine> m_engine;
     History m_history;

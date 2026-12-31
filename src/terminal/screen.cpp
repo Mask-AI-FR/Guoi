@@ -113,10 +113,11 @@ struct Screen::Engine {
         // It would lose its end, or the other parts of its line.
         if (static_cast<int>(newest->cells.size()) > own.m_engine->widest_back) return 0;
         if (own.m_engine->whole_back && newest->continues) return 0;
+        const int answer = newest->continues ? 2 : 1;
         UsualColours usual{};
         vterm_state_get_default_colors(own.m_engine->state, &usual.letters, &usual.behind);
         to_cells(*own.m_history.take(), usual, columns, cells);
-        return 1;
+        return answer;
     }
 
     static int history_cleared(void* to) {
@@ -168,21 +169,55 @@ std::string Screen::take_answers() { return std::exchange(m_answers, {}); }
 
 bool Screen::take_bell() { return std::exchange(m_bell, false); }
 
+int Screen::rows_above() const {
+    constexpr int kMost = 200; // nobody sees where a line breaks that fills the screen several times
+    // What a program like vim shows has nothing above it.
+    bool goes_on = !m_full_screen && vterm_state_get_lineinfo(m_engine->state, 0)->continuation;
+    int out = 0;
+    for (std::int64_t number = m_history.end() - 1; goes_on && number >= m_history.first(); --number) {
+        if (++out > kMost) return 0;
+        goes_on = m_history.row(number).continues;
+    }
+    return out;
+}
+
+int Screen::free_rows() const {
+    const std::int64_t end = end_row();
+    std::int64_t used = end;
+    while (used > caret().row + 1 && row(used - 1).cells.empty()) --used;
+    return static_cast<int>(end - used);
+}
+
+void Screen::set_rows(int rows) {
+    m_engine->whole_back = false;
+    m_engine->widest_back = m_size.columns;
+    if (rows != m_size.rows) vterm_set_size(m_engine->term, rows, m_size.columns);
+    m_size.rows = rows;
+}
+
 std::int64_t Screen::resize(Size size, std::int64_t follow) {
     size = {std::max(size.columns, 2), std::max(size.rows, 1)};
     if (size == m_size) return follow;
     if (size.columns != m_size.columns) {
+        const int were_free = free_rows();
+        // A line that began above the screen comes back to it for this moment. In
+        // two halves it could not be joined, and it would stay broken there.
+        set_rows(m_size.rows + rows_above());
         // Before the height, which moves rows between the screen and the
         // history: while the width changes, both have rows of the old one.
         m_engine->whole_back = true;
         m_engine->widest_back = std::min(m_size.columns, size.columns);
+        const std::int64_t top = screen_row();
         vterm_set_size(m_engine->term, m_size.rows, size.columns);
+        const bool some_left = screen_row() > top;
         follow = m_history.set_columns(m_size.columns, size.columns, follow);
+        m_size.columns = size.columns;
+        // Lines that need fewer rows now leave room at the end, and so does one that
+        // left whole though a part of it still fits. Older rows come down into it.
+        // Not into what was free before: somebody may have emptied the screen.
+        set_rows(m_size.rows - std::max(0, free_rows() - (some_left ? 0 : were_free)));
     }
-    m_engine->whole_back = false;
-    m_engine->widest_back = size.columns;
-    if (size.rows != m_size.rows) vterm_set_size(m_engine->term, size.rows, size.columns);
-    m_size = size;
+    set_rows(size.rows);
     ++m_changes;
     return std::max(follow, first_row()); // the history may have lost it
 }

@@ -1,0 +1,28 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Guoi builder <builder@guoi.invalid>
+Date: Thu, 31 Dec 2026 01:01:34 +0100
+Subject: [PATCH] Terminal: an emptied row no longer goes on from the one above
+
+Terminal: an emptied row no longer goes on from the one above. After Ctrl+L with a long line across the top edge of the screen, the old row above it came back at the next new width, without its end, and copying joined it with the new line.
+---
+ third_party/libvterm/src/state.c | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/third_party/libvterm/src/state.c b/third_party/libvterm/src/state.c
+index b400846..ad2a07f 100644
+--- a/third_party/libvterm/src/state.c
++++ b/third_party/libvterm/src/state.c
+@@ -49,6 +49,10 @@ static void erase(VTermState *state, VTermRect rect, int selective)
+      */
+     for(int row = rect.start_row + 1; row < rect.end_row + 1 && row < state->rows; row++)
+       state->lineinfo[row].continuation = 0;
++    /* Nor does an empty row go on from the one above, which may have left the
++     * screen already: what is written there next is a line of its own */
++    if(rect.start_col == 0 && rect.start_row < rect.end_row)
++      state->lineinfo[rect.start_row].continuation = 0;
+   }
+ 
+   if(state->callbacks && state->callbacks->erase)
+-- 
+2.98.0
+

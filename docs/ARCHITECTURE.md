@@ -352,11 +352,16 @@ stopped (`MERGE_HEAD` and the like). Without it, every changed file is copied.
 * Rows that left the screen, ten thousand at most, keep the colours the program
   asked for by name. They become real colours when they are drawn, so a new
   theme changes them too, and words can be read on any background.
-* A new width breaks long lines anew. Not the line with the caret while the
-  program in front edits it itself, as a shell does at its prompt; the settings
-  of the terminal tell which one does. It draws that line again and goes up by
-  the rows it had before. The upper lines of a prompt of several lines are not
-  known as such: they have to fit.
+* A new width breaks long lines anew. One that began above the screen comes back
+  to it for that moment, or its two halves would stay apart (`Screen::resize`).
+  Where lines need less room than before, older ones come down from above. Rows
+  that were free before stay free: a screen somebody emptied stays empty.
+* Not so the line with the caret while the program in front edits it itself, as a
+  shell does at its prompt; the settings of the terminal tell which one does. It
+  draws that line again and goes up by the rows it had before. Python's own editor
+  writes each row by itself: the backslash in the last column is what tells that
+  they are one line. The upper lines of a prompt of several lines are not known as
+  such: they have to fit.
 * Stopping a run asks everything it started to end, leaves alone what those
   start to clean up, and insists after five seconds or at the second press. The
   shell is paused first: it would go on with the rest of its line.

@@ -1,0 +1,89 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Guoi builder <builder@guoi.invalid>
+Date: Thu, 31 Dec 2026 00:21:57 +0100
+Subject: [PATCH] Terminal: a line in several rows stays one line at a new
+ width
+
+Terminal: a line in several rows stays one line at a new width. Python's own editor ends each row of a long line with a backslash and tells nobody that it goes on below: only the last of them kept its place, and pieces of the others stayed on the screen. And a row that comes back from above the screen, or that is the first one on it, keeps the mark that it goes on from the one before.
+
+diff --git a/third_party/libvterm/include/vterm.h b/third_party/libvterm/include/vterm.h
+index 501eba3..265eb6c 100644
+--- a/third_party/libvterm/include/vterm.h
++++ b/third_party/libvterm/include/vterm.h
+@@ -545,6 +545,7 @@ typedef struct {
+   int (*bell)(void *user);
+   int (*resize)(int rows, int cols, void *user);
+   int (*sb_pushline)(int cols, const VTermScreenCell *cells, void *user);
++  /* 0: there is none. 2 instead of 1: it goes on from the one above it */
+   int (*sb_popline)(int cols, VTermScreenCell *cells, void *user);
+   int (*sb_clear)(void* user);
+   /* ABI-compat this is only used if vterm_screen_callbacks_has_pushline4() is called */
+diff --git a/third_party/libvterm/src/screen.c b/third_party/libvterm/src/screen.c
+index 3998f98..0f52cf4 100644
+--- a/third_party/libvterm/src/screen.c
++++ b/third_party/libvterm/src/screen.c
+@@ -560,13 +560,21 @@ static void straighten_buffer(VTermScreen *screen, int bufidx)
+   vterm_allocator_free(screen->vt, turned);
+ }
+ 
++/* Whether the line in this row goes on in the next one. Python's own editor tells
++ * nobody that it does: it ends a row with a backslash in the last column, and
++ * begins the next one itself. */
++static bool goes_on(const ScreenCell *buffer, const VTermLineInfo *lineinfo, int cols, int row)
++{
++  return lineinfo[row + 1].continuation || buffer[(row + 1) * cols - 1].chars[0] == '\\';
++}
++
+ /* The rows of the line that goes through this one */
+-static void find_line(const VTermLineInfo *lineinfo, int rows, int row, int *first, int *last)
++static void find_line(const ScreenCell *buffer, const VTermLineInfo *lineinfo, int rows, int cols, int row, int *first, int *last)
+ {
+   *first = *last = row;
+-  while(*first > 0 && lineinfo[*first].continuation)
++  while(*first > 0 && goes_on(buffer, lineinfo, cols, *first - 1))
+     (*first)--;
+-  while(*last < rows - 1 && lineinfo[*last + 1].continuation)
++  while(*last < rows - 1 && goes_on(buffer, lineinfo, cols, *last))
+     (*last)++;
+ }
+ 
+@@ -602,7 +610,7 @@ static void resize_buffer(VTermScreen *screen, int bufidx, int new_rows, int new
+   /* These stay as they are, see vterm_screen_keep_cursor_line() */
+   int first_kept = old_rows, last_kept = -1;
+   if(screen->keep_cursor_line && active && old_lineinfo)
+-    find_line(old_lineinfo, old_rows, old_cursor.row, &first_kept, &last_kept);
++    find_line(old_buffer, old_lineinfo, old_rows, old_cols, old_cursor.row, &first_kept, &last_kept);
+ 
+   while(old_row >= 0) {
+     int old_row_end = old_row;
+@@ -727,10 +735,14 @@ static void resize_buffer(VTermScreen *screen, int bufidx, int new_rows, int new
+         new_col++;
+       }
+ 
+-      /* A kept row that has got room at its end does not go on in the next one any more */
+-      new_lineinfo[new_row].continuation = kept
+-        ? old_row_start > first_kept && new_cols <= old_cols
+-        : new_row > new_row_start;
++      if(new_cols == old_cols)
++        /* Also the first row of the screen, which may go on from one above it */
++        new_lineinfo[new_row].continuation = new_row > new_row_start || old_lineinfo[old_row_start].continuation;
++      else
++        /* A kept row that has got room at its end does not go on in the next one any more */
++        new_lineinfo[new_row].continuation = kept
++          ? old_row_start > first_kept && new_cols < old_cols
++          : new_row > new_row_start;
+     }
+ 
+     old_row = old_row_start - 1;
+@@ -774,8 +786,10 @@ static void resize_buffer(VTermScreen *screen, int bufidx, int new_rows, int new
+       screen->callbacks && screen->callbacks->sb_popline) {
+     /* Try to backfill rows by popping scrollback buffer */
+     while(new_row >= 0) {
+-      if(!(screen->callbacks->sb_popline(old_cols, screen->sb_buffer, screen->cbdata)))
++      int came = screen->callbacks->sb_popline(old_cols, screen->sb_buffer, screen->cbdata);
++      if(!came)
+         break;
++      new_lineinfo[new_row].continuation = came == 2;
+ 
+       VTermPos pos = { .row = new_row };
+       for(pos.col = 0; pos.col < old_cols && pos.col < new_cols; pos.col += screen->sb_buffer[pos.col].width) {
